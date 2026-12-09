@@ -95,18 +95,22 @@ function initNetworkMonitor() {
         wifiSvg.classList.remove('sig-med', 'sig-low', 'sig-off');
         if (!online) {
             wifiSvg.classList.add('sig-off');
-            if (onlineVal) onlineVal.textContent = navigator.onLine ? 'Disconnected (ZynkOS)' : 'Offline / Airplane Mode';
+            if (onlineVal) onlineVal.textContent = navigator.onLine ? 'Disconnected (ZynkOS)' : 'Offline / No Internet';
             return;
         }
         if (onlineVal) onlineVal.textContent = 'Online';
         const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (conn) {
             const eff = (conn.effectiveType || '4g').toUpperCase();
-            const dl = conn.downlink ? `${conn.downlink} Mbps` : 'Fast';
+            const dl = typeof conn.downlink === 'number' ? `${conn.downlink} Mbps` : 'Active';
+            const rtt = typeof conn.rtt === 'number' ? conn.rtt : 50;
             if (typeVal) typeVal.textContent = eff;
             if (speedVal) speedVal.textContent = dl;
-            if (conn.effectiveType === '3g') wifiSvg.classList.add('sig-med');
-            if (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g') wifiSvg.classList.add('sig-low');
+            if (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g' || rtt > 600 || (typeof conn.downlink === 'number' && conn.downlink < 1.5)) {
+                wifiSvg.classList.add('sig-low');
+            } else if (conn.effectiveType === '3g' || rtt > 250 || (typeof conn.downlink === 'number' && conn.downlink < 5)) {
+                wifiSvg.classList.add('sig-med');
+            }
         }
     }
 
@@ -115,6 +119,7 @@ function initNetworkMonitor() {
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (conn) conn.addEventListener('change', syncNet);
     syncNet();
+    setInterval(syncNet, 5000);
 }
 initNetworkMonitor();
 
@@ -132,32 +137,71 @@ function toggleZynkCloudNetwork() {
     if (ccBtn) ccBtn.classList.toggle('active', zynkCloudConnected);
     document.getElementById('sb-wifi-icon').classList.toggle('sig-off', !zynkCloudConnected);
 }
+function playChargingDing() {
+    if (!soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(523.25, now);
+    osc1.frequency.setValueAtTime(783.99, now + 0.12);
+    osc2.frequency.setValueAtTime(1046.5, now + 0.12);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(ctx.destination);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.56);
+    osc2.stop(now + 0.56);
+}
+
 function initDeviceBattery() {
     const pctEl = document.getElementById('bat-pct');
     const fillEl = document.getElementById('battery-fill');
+    const boltEl = document.getElementById('battery-bolt');
     const setEl = document.getElementById('set-bat-pct');
     const detailPct = document.getElementById('bat-detail-pct');
     const detailState = document.getElementById('bat-detail-state');
+    let lastChargingState = null;
 
-    function applyBattery(level, charging) {
+    function applyBattery(level, charging, playSound = false) {
         const pct = Math.round(level * 100);
         pctEl.textContent = pct + '%';
         fillEl.style.width = pct + '%';
         fillEl.classList.toggle('charging', charging);
         fillEl.classList.toggle('low', !charging && !lowPowerMode && pct <= 20);
+        if (boltEl) boltEl.classList.toggle('hidden', !charging);
         if (setEl) setEl.textContent = pct + '%';
         if (detailPct) detailPct.textContent = pct + '%';
         if (detailState) detailState.textContent = charging ? 'Charging via Power Adapter' : 'On Battery Power';
+        if (playSound && charging && lastChargingState === false) {
+            playChargingDing();
+            triggerNotification('Charging', `${pct}% Charged`, 'settings');
+        }
+        lastChargingState = charging;
     }
 
     if ('getBattery' in navigator) {
         navigator.getBattery().then((battery) => {
-            applyBattery(battery.level, battery.charging);
-            battery.addEventListener('levelchange', () => applyBattery(battery.level, battery.charging));
-            battery.addEventListener('chargingchange', () => applyBattery(battery.level, battery.charging));
-        }).catch(() => applyBattery(1, false));
+            applyBattery(battery.level, battery.charging, false);
+            battery.addEventListener('levelchange', () => applyBattery(battery.level, battery.charging, false));
+            battery.addEventListener('chargingchange', () => applyBattery(battery.level, battery.charging, true));
+        }).catch(() => {
+            pctEl.textContent = '--%';
+            if (setEl) setEl.textContent = '--%';
+            if (detailPct) detailPct.textContent = 'Unavailable';
+        });
     } else {
-        applyBattery(1, false);
+        pctEl.textContent = '--%';
+        if (setEl) setEl.textContent = '--%';
+        if (detailPct) detailPct.textContent = 'Unavailable';
     }
 }
 initDeviceBattery();
@@ -425,6 +469,70 @@ function prevTrack(e) {
     if (!isPlaying) togglePlay();
     else { playAmbientPad(0); syncTrackUI(); }
 }
+
+function setWeatherUnavailable(reason) {
+    document.getElementById('w-weather-city').textContent = 'WEATHER';
+    document.getElementById('w-weather-temp').textContent = '--°';
+    document.getElementById('w-weather-desc').textContent = 'Weather Unavailable';
+    document.getElementById('weather-loc-name').textContent = 'Location Off';
+    document.getElementById('weather-big-temp').textContent = '--°';
+    document.getElementById('weather-big-desc').textContent = 'Weather Unavailable';
+    document.getElementById('weather-wind-hum').textContent = reason || 'Location permission disabled';
+    document.getElementById('weather-enable-btn').classList.remove('hidden');
+}
+
+function decodeWmoCode(code) {
+    if (code === 0) return 'Clear Sky';
+    if (code <= 3) return 'Partly Cloudy';
+    if (code <= 48) return 'Foggy';
+    if (code <= 67) return 'Rain';
+    if (code <= 77) return 'Snow';
+    if (code <= 82) return 'Rain Showers';
+    return 'Thunderstorm';
+}
+
+function requestLiveWeather(userInitiated = false) {
+    if (userInitiated) playUiTap();
+    if (!('geolocation' in navigator)) {
+        setWeatherUnavailable('Geolocation not supported by browser');
+        return;
+    }
+    document.getElementById('weather-big-desc').textContent = 'Locating...';
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            const lat = pos.coords.latitude.toFixed(4);
+            const lon = pos.coords.longitude.toFixed(4);
+            try {
+                const [wRes, gRes] = await Promise.all([
+                    fetch(`https://open-meteo.com{lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph`),
+                    fetch(`https://openstreetmap.org{lat}&lon=${lon}`)
+                ]);
+                const wData = await wRes.json();
+                const gData = await gRes.json();
+                const city = gData?.address?.city || gData?.address?.town || gData?.address?.village || 'Local Area';
+                const cur = wData.current;
+                const temp = Math.round(cur.temperature_2m) + '°';
+                const desc = decodeWmoCode(cur.weather_code);
+
+                document.getElementById('w-weather-city').textContent = city.toUpperCase();
+                document.getElementById('w-weather-temp').textContent = temp;
+                document.getElementById('w-weather-desc').textContent = desc;
+                document.getElementById('weather-loc-name').textContent = city;
+                document.getElementById('weather-big-temp').textContent = temp;
+                document.getElementById('weather-big-desc').textContent = desc;
+                document.getElementById('weather-wind-hum').textContent = `Wind: ${Math.round(cur.wind_speed_10m)} mph • Humidity: ${cur.relative_humidity_2m}%`;
+                document.getElementById('weather-enable-btn').classList.add('hidden');
+            } catch (e) {
+                setWeatherUnavailable('Weather service unreachable');
+            }
+        },
+        () => {
+            setWeatherUnavailable('Weather Unavailable — Enable location in browser settings');
+        },
+        { enableHighAccuracy: false, timeout: 8000 }
+    );
+}
+requestLiveWeather(false);
 let openAppsStack = [];
 const appMetaMap = {
     messages: { name: 'zMessages', grad: 'msg-grad' },
@@ -439,6 +547,8 @@ const appMetaMap = {
     camera: { name: 'Camera', grad: 'cam-grad' },
     photos: { name: 'Photos', grad: 'photos-grad' },
     voicememos: { name: 'Voice Memos', grad: 'voice-grad' },
+    terminal: { name: 'Terminal', grad: 'term-grad' },
+    sketch: { name: 'Sketchpad', grad: 'sketch-grad' },
     settings: { name: 'Settings', grad: 'settings-grad' }
 };
 
@@ -475,27 +585,15 @@ function filterAppLibrary(query) {
         const btn = document.createElement('button');
         btn.className = 'app-item';
         btn.innerHTML = `<div class="app-squircle ${meta.grad}"></div><span class="app-label">${meta.name}</span>`;
-        btn.onclick = () => openApp(id, btn);
+        btn.onclick = () => openApp(id);
         grid.appendChild(btn);
     });
 }
 filterAppLibrary('');
 
-function setZoomOriginFromEl(el) {
-    if (!el || typeof el.getBoundingClientRect !== 'function') {
-        document.documentElement.style.setProperty('--zoom-x', '50%');
-        document.documentElement.style.setProperty('--zoom-y', '50%');
-        return;
-    }
-    const rect = el.getBoundingClientRect();
-    document.documentElement.style.setProperty('--zoom-x', Math.round(rect.left + rect.width / 2) + 'px');
-    document.documentElement.style.setProperty('--zoom-y', Math.round(rect.top + rect.height / 2) + 'px');
-}
-
-function openApp(appId, triggerEl) {
+function openApp(appId) {
     playUiTap();
     closeAppSwitcher();
-    setZoomOriginFromEl(triggerEl);
 
     if (appMetaMap[appId] && !openAppsStack.includes(appId)) {
         openAppsStack.unshift(appId);
@@ -526,10 +624,9 @@ function openApp(appId, triggerEl) {
     }
 }
 
-function openSettingsSub(subId, triggerEl) {
+function openSettingsSub(subId) {
     playUiTap();
     closeAppSwitcher();
-    if (triggerEl) setZoomOriginFromEl(triggerEl);
     if (!openAppsStack.includes('settings')) openAppsStack.unshift('settings');
     document.querySelectorAll('.app-window').forEach(win => {
         win.classList.add('hidden');
@@ -551,8 +648,9 @@ function closeApp() {
     setTimeout(() => {
         activeWin.classList.add('hidden');
         activeWin.classList.remove('closing');
-    }, 230);
+    }, 220);
 }
+
 function openAppSwitcher() {
     playUiTap();
     closeApp();
@@ -574,10 +672,9 @@ function openAppSwitcher() {
                 <div style="font-size:17px;font-weight:700;">${meta.name}</div>
                 <div class="dim-text" style="font-size:12px;">Tap to open • Drag up or × to close</div>
             `;
-            card.onclick = () => openApp(appId, card);
+            card.onclick = () => openApp(appId);
 
-            let startY = 0;
-            let dragging = false;
+            let startY = 0, dragging = false;
             const onStart = (y) => { startY = y; dragging = true; };
             const onMove = (y) => {
                 if (!dragging) return;
@@ -615,7 +712,6 @@ function terminateAppFromSwitcher(e, appId) {
     openAppSwitcher();
 }
 function closeAllRunningApps() { playUiTap(); openAppsStack = []; closeAppSwitcher(); }
-
 const homeBar = document.getElementById('home-indicator-area');
 let barStartY = 0;
 let barActive = false;
@@ -652,22 +748,6 @@ function setWallpaper(wallClass) {
 }
 const savedWall = localStorage.getItem('zynkos_wall');
 if (savedWall) document.body.className = savedWall;
-
-async function fetchLiveWeather() {
-    try {
-        const res = await fetch('https://open-meteo.com');
-        const data = await res.json();
-        const cur = data.current;
-        const temp = Math.round(cur.temperature_2m) + '°';
-        const desc = cur.weather_code === 0 ? 'Clear Sky' : cur.weather_code < 4 ? 'Partly Cloudy' : 'Cloudy / Rain';
-        document.getElementById('w-weather-temp').textContent = temp;
-        document.getElementById('w-weather-desc').textContent = desc;
-        document.getElementById('weather-big-temp').textContent = temp;
-        document.getElementById('weather-big-desc').textContent = desc;
-        document.getElementById('weather-wind-hum').textContent = `Wind: ${Math.round(cur.wind_speed_10m)} mph • Humidity: ${cur.relative_humidity_2m}%`;
-    } catch (e) {}
-}
-fetchLiveWeather();
 
 function loadBrowserUrl(url) {
     playUiTap();
@@ -722,7 +802,7 @@ function renderPhotosGallery() {
     const grid = document.getElementById('photos-grid');
     const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
     if (!photos.length) {
-        grid.innerHTML = '<div class="dim-text">No photos yet. Open Camera to take one!</div>';
+        grid.innerHTML = '<div class="dim-text">No photos yet. Open Camera or Sketchpad to save one!</div>';
         return;
     }
     grid.innerHTML = photos.map(src => `<img src="${src}" style="width:100%;border-radius:14px;border:1px solid rgba(255,255,255,0.2);">`).join('');
@@ -768,6 +848,66 @@ async function toggleVoiceRecording() {
         status.textContent = 'Microphone access denied';
     }
 }
+
+function runTerminalCmd(e) {
+    e.preventDefault();
+    const input = document.getElementById('term-input');
+    const out = document.getElementById('term-output');
+    const cmd = input.value.trim();
+    if (!cmd) return;
+    playUiTap();
+    input.value = '';
+    const low = cmd.toLowerCase();
+    let reply = `Unknown command: ${cmd}. Type "help".`;
+    if (low === 'help') reply = 'Commands: help, whoami, status, date, clear, open [app]';
+    else if (low === 'whoami') reply = currentUser ? `${currentUser.username} (${currentUser.zynk_email})` : 'guest@zynkos.me';
+    else if (low === 'status') reply = `ZynkOS 2.0.6 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
+    else if (low === 'date') reply = new Date().toString();
+    else if (low === 'clear') { out.innerHTML = ''; return; }
+    else if (low.startsWith('open ')) {
+        const appName = low.slice(5).trim();
+        if (appMetaMap[appName]) { openApp(appName); reply = `Launching ${appName}...`; }
+    }
+    out.innerHTML += `<div style="margin-top:6px;color:#fff;">zynk@os:~$ ${cmd}</div><div>${reply}</div>`;
+    out.scrollTop = out.scrollHeight;
+}
+
+let sketchColor = '#ffffff';
+let sketchDrawing = false;
+function setSketchColor(c) { playUiTap(); sketchColor = c; }
+function clearSketchCanvas() {
+    playUiTap();
+    const cvs = document.getElementById('sketch-canvas');
+    if (cvs) cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
+}
+function saveSketchToPhotos() {
+    playUiTap();
+    const cvs = document.getElementById('sketch-canvas');
+    if (!cvs) return;
+    const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
+    photos.unshift(cvs.toDataURL('image/png'));
+    localStorage.setItem('zynkos_photos', JSON.stringify(photos.slice(0, 12)));
+    triggerNotification('Photos', 'Drawing saved to Photos', 'photos');
+}
+(function initSketchPad() {
+    const cvs = document.getElementById('sketch-canvas');
+    if (!cvs) return;
+    const ctx = cvs.getContext('2d');
+    const pos = (e) => {
+        const r = cvs.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return { x: (t.clientX - r.left) * (cvs.width / r.width), y: (t.clientY - r.top) * (cvs.height / r.height) };
+    };
+    const start = (e) => { sketchDrawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    const move = (e) => { if (!sketchDrawing) return; const p = pos(e); ctx.strokeStyle = sketchColor; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); };
+    const end = () => { sketchDrawing = false; };
+    cvs.addEventListener('mousedown', start);
+    cvs.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    cvs.addEventListener('touchstart', start, { passive: true });
+    cvs.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('touchend', end);
+})();
 let notesData = JSON.parse(localStorage.getItem('zynkos_notes') || '[{"id":1,"title":"Welcome to ZynkOS","body":"Tap New to create notes saved automatically on your device."}]');
 let activeNoteId = notesData[0]?.id || null;
 
@@ -826,11 +966,7 @@ function deleteCurrentNote() {
 }
 renderNotes();
 
-let calcCurrent = '0';
-let calcPrev = null;
-let calcOperator = null;
-let calcResetNext = false;
-
+let calcCurrent = '0', calcPrev = null, calcOperator = null, calcResetNext = false;
 function updateCalcDisplay() { document.getElementById('calc-display').textContent = calcCurrent; }
 function calcDigit(d) {
     playUiTap();
@@ -864,25 +1000,19 @@ function calcEquals() {
     if (calcOperator === '*') res = calcPrev * curr;
     if (calcOperator === '/') res = curr === 0 ? 'Error' : calcPrev / curr;
     calcCurrent = typeof res === 'number' ? String(Number(res.toFixed(8))) : res;
-    calcOperator = null;
-    calcPrev = null;
-    calcResetNext = true;
+    calcOperator = null; calcPrev = null; calcResetNext = true;
     updateCalcDisplay();
 }
 let calEvents = JSON.parse(localStorage.getItem('zynkos_events') || '[]');
 function renderCalendar() {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const today = now.getDate();
+    const year = now.getFullYear(), month = now.getMonth(), today = now.getDate();
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     document.getElementById('cal-month-title').textContent = `${months[month]} ${year}`;
-
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const grid = document.getElementById('cal-days-grid');
     grid.innerHTML = '';
-
     for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
     for (let d = 1; d <= daysInMonth; d++) {
         const cell = document.createElement('div');
@@ -890,47 +1020,33 @@ function renderCalendar() {
         cell.textContent = d;
         grid.appendChild(cell);
     }
-
     const evList = document.getElementById('cal-events-list');
     evList.innerHTML = '';
     calEvents.forEach((ev, idx) => {
         const row = document.createElement('button');
         row.className = 'list-row';
         row.innerHTML = `<span>${ev}</span><span class="dim-text">Remove</span>`;
-        row.onclick = () => {
-            calEvents.splice(idx, 1);
-            localStorage.setItem('zynkos_events', JSON.stringify(calEvents));
-            renderCalendar();
-        };
+        row.onclick = () => { calEvents.splice(idx, 1); localStorage.setItem('zynkos_events', JSON.stringify(calEvents)); renderCalendar(); };
         evList.appendChild(row);
     });
-
     document.getElementById('w-cal-sub').textContent = calEvents.length ? `${calEvents.length} Event${calEvents.length > 1 ? 's' : ''} Saved` : 'No Events Today';
 }
-
 function addCalendarEvent() {
     const input = document.getElementById('cal-event-input');
     const val = input.value.trim();
     if (!val) return;
-    playUiTap();
-    calEvents.push(val);
+    playUiTap(); calEvents.push(val);
     localStorage.setItem('zynkos_events', JSON.stringify(calEvents));
-    input.value = '';
-    renderCalendar();
+    input.value = ''; renderCalendar();
 }
 renderCalendar();
 
 const worldCities = [
-    { name: 'New York', tz: 'America/New_York' },
-    { name: 'Chicago', tz: 'America/Chicago' },
-    { name: 'Los Angeles', tz: 'America/Los_Angeles' },
-    { name: 'London', tz: 'Europe/London' },
-    { name: 'Paris', tz: 'Europe/Paris' },
-    { name: 'Dubai', tz: 'Asia/Dubai' },
-    { name: 'Tokyo', tz: 'Asia/Tokyo' },
-    { name: 'Sydney', tz: 'Australia/Sydney' }
+    { name: 'New York', tz: 'America/New_York' }, { name: 'Chicago', tz: 'America/Chicago' },
+    { name: 'Los Angeles', tz: 'America/Los_Angeles' }, { name: 'London', tz: 'Europe/London' },
+    { name: 'Paris', tz: 'Europe/Paris' }, { name: 'Dubai', tz: 'Asia/Dubai' },
+    { name: 'Tokyo', tz: 'Asia/Tokyo' }, { name: 'Sydney', tz: 'Australia/Sydney' }
 ];
-
 function renderWorldClocks() {
     const list = document.getElementById('world-clocks-list');
     if (!list) return;
@@ -956,19 +1072,14 @@ function formatStopwatch(ms) {
 function toggleStopwatch() {
     playUiTap();
     if (swRunning) {
-        clearInterval(swInterval);
-        swRunning = false;
+        clearInterval(swInterval); swRunning = false;
         document.getElementById('sw-toggle-btn').textContent = 'Start';
         document.getElementById('sw-lap-btn').textContent = 'Reset';
     } else {
-        swRunning = true;
-        const start = Date.now() - swElapsedMs;
+        swRunning = true; const start = Date.now() - swElapsedMs;
         document.getElementById('sw-toggle-btn').textContent = 'Stop';
         document.getElementById('sw-lap-btn').textContent = 'Lap';
-        swInterval = setInterval(() => {
-            swElapsedMs = Date.now() - start;
-            document.getElementById('sw-readout').textContent = formatStopwatch(swElapsedMs);
-        }, 30);
+        swInterval = setInterval(() => { swElapsedMs = Date.now() - start; document.getElementById('sw-readout').textContent = formatStopwatch(swElapsedMs); }, 30);
     }
 }
 function lapOrResetStopwatch() {
@@ -977,9 +1088,7 @@ function lapOrResetStopwatch() {
         swLaps.unshift(formatStopwatch(swElapsedMs));
         document.getElementById('sw-laps-list').innerHTML = swLaps.map((l, i) => `<div class="list-row dim"><span>Lap ${swLaps.length - i}</span><span style="color:#fff;">${l}</span></div>`).join('');
     } else {
-        swElapsedMs = 0; swLaps = [];
-        document.getElementById('sw-readout').textContent = '00:00.00';
-        document.getElementById('sw-laps-list').innerHTML = '';
+        swElapsedMs = 0; swLaps = []; document.getElementById('sw-readout').textContent = '00:00.00'; document.getElementById('sw-laps-list').innerHTML = '';
     }
 }
 
@@ -1018,6 +1127,7 @@ function toggleTimer() {
         }, 1000);
     }
 }
+
 let isSignUpMode = false;
 let currentUser = JSON.parse(localStorage.getItem('zynkos_user') || 'null');
 let savedPasscode = localStorage.getItem('zynkos_passcode') || '';
