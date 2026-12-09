@@ -9,8 +9,32 @@
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="wall-aurora" style="background:#090d16;color:#ffffff;">
-    <div class="wallpaper-layer"></div>
+<body class="wall-plum" style="background:#0f0a18;color:#ffffff;">
+    <div class="wallpaper-layer">
+        <div class="paper-wave wave-top"></div>
+        <div class="paper-wave wave-left"></div>
+        <div class="paper-wave wave-bottom"></div>
+        <div class="paper-logo-cutout">
+            <svg viewBox="0 0 240 160" width="160" height="108">
+                <defs>
+                    <filter id="paperDrop" x="-30%" y="-30%" width="160%" height="160%">
+                        <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000000" flood-opacity="0.58"/>
+                    </filter>
+                </defs>
+                <g filter="url(#paperDrop)" fill="currentColor">
+                    <rect x="34" y="46" width="28" height="9" rx="4.5"/>
+                    <circle cx="22" cy="50.5" r="4.5"/>
+                    <rect x="24" y="64" width="38" height="9" rx="4.5"/>
+                    <rect x="38" y="82" width="24" height="9" rx="4.5"/>
+                    <circle cx="16" cy="86.5" r="4.5"/>
+                    <rect x="26" y="100" width="36" height="9" rx="4.5"/>
+                    <circle cx="14" cy="104.5" r="4.5"/>
+                    <path d="M74 28h88c7 0 11 8 6 14l-58 68h58c6 0 10 5 10 11s-4 11-10 11H76c-7 0-11-8-6-14l58-68H74c-6 0-10-5-10-11s4-11 10-11z"/>
+                    <path d="M168 54l24 26-24 26c-4 4-10 4-14 0s-4-10 0-14l11-12-11-12c-4-4-4-10 0-14s10-4 14 0z"/>
+                </g>
+            </svg>
+        </div>
+    </div>
     <div class="brightness-overlay" id="brightness-overlay"></div>
 
     <section class="lock-screen hidden" id="lock-screen">
@@ -20,8 +44,8 @@
                     <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
                 </svg>
             </div>
-            <div class="ls-date" id="ls-date">Tuesday, December 8</div>
-            <div class="ls-time" id="ls-time">9:33</div>
+            <div class="ls-date" id="ls-date">Wednesday, December 9</div>
+            <div class="ls-time" id="ls-time">4:39</div>
         </div>
 
         <div class="ls-passcode-area">
@@ -45,7 +69,7 @@
     </section>
 
     <div class="status-bar">
-        <div class="sb-left" id="sb-time">9:33</div>
+        <div class="sb-left" id="sb-time">4:39</div>
         <button class="sb-right cc-trigger" onclick="toggleControlCenter()" aria-label="Control Center">
             <svg class="sb-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2V10h-2v10zm4 0h2V7h-2v13zm4 0h2V4h-2v16z"/></svg>
             <svg class="sb-icon wifi-svg" id="sb-wifi-icon" viewBox="0 0 24 24" fill="currentColor">
@@ -151,19 +175,20 @@
         </div>
         <div class="switcher-track" id="switcher-track" onclick="event.stopPropagation()"></div>
     </section>
+
     <main class="home-screen" id="home-screen">
         <div class="home-pager" id="home-pager" onscroll="updateHomePageDots()">
             <div class="home-page">
                 <div class="widget-row">
                     <div class="glass-widget clock-widget" onclick="openApp('calendar', this)">
-                        <div class="w-day" id="w-day">TUESDAY</div>
-                        <div class="w-date" id="w-date">8</div>
+                        <div class="w-day" id="w-day">WEDNESDAY</div>
+                        <div class="w-date" id="w-date">9</div>
                         <div class="w-sub" id="w-cal-sub">No Events Today</div>
                     </div>
                     <div class="glass-widget weather-widget" onclick="openApp('weather', this)">
                         <div class="w-tag" id="w-weather-city">WEATHER</div>
-                        <div class="w-track" id="w-weather-temp">72°</div>
-                        <div class="w-sub" id="w-weather-desc">Clear Sky</div>
+                        <div class="w-track" id="w-weather-temp">--°</div>
+                        <div class="w-sub" id="w-weather-desc">Tap for location</div>
                     </div>
                 </div>
 
@@ -225,13 +250,17 @@
                         <div class="app-squircle voice-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg></div>
                         <span class="app-label">Voice Memos</span>
                     </button>
+                    <button class="app-item" onclick="openApp('terminal', this)">
+                        <div class="app-squircle term-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7.5 17l-1.4-1.4L9.7 12 6.1 8.4 7.5 7l5 5-5 5zm10.5 0h-6v-2h6v2z"/></svg></div>
+                        <span class="app-label">Terminal</span>
+                    </button>
+                    <button class="app-item" onclick="openApp('sketch', this)">
+                        <div class="app-squircle sketch-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></div>
+                        <span class="app-label">Sketchpad</span>
+                    </button>
                     <button class="app-item" onclick="openAppSwitcher()">
                         <div class="app-squircle switcher-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M4 6h12v12H4V6zm14 2h2v10h-2V8z"/></svg></div>
                         <span class="app-label">Multitask</span>
-                    </button>
-                    <button class="app-item" onclick="openAboutBlankCloak()">
-                        <div class="app-squircle cloak-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg></div>
-                        <span class="app-label">Cloak Tab</span>
                     </button>
                 </div>
             </div>
@@ -250,6 +279,10 @@
             <button class="app-item" onclick="openApp('messages', this)" aria-label="zMessages"><div class="app-squircle msg-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div></button>
             <button class="app-item" onclick="openApp('mail', this)" aria-label="ZynkMail"><div class="app-squircle mail-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></div></button>
             <button class="app-item" onclick="openApp('browser', this)" aria-label="Browser"><div class="app-squircle safari-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/></svg></div></button>
+            <button class="app-item" onclick="openApp('settings', this)" aria-label="Settings"><div class="app-squircle settings-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></div></button>
+        </div>
+    </main>
+
     <section class="app-window hidden" id="app-messages">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
@@ -280,8 +313,15 @@
         <div class="chat-stream" id="chat-stream"></div>
         <div class="chat-readonly-bar hidden" id="chat-readonly-bar">Announcements is read-only</div>
 
+        <div class="attach-preview-bar hidden" id="chat-attach-preview">
+            <span id="chat-attach-label">Image attached</span>
+            <button type="button" class="ios-link-btn" onclick="clearChatImage()">Remove</button>
+        </div>
+
         <form class="chat-compose-bar" id="chat-compose-form" onsubmit="sendChatMessage(event)">
-            <input type="text" class="chat-input" id="chat-input" placeholder="zMessage • #general" autocomplete="off">
+            <input type="file" accept="image/*" id="chat-file-input" class="hidden" onchange="handleChatImagePick(event)">
+            <button type="button" class="chat-attach-btn" onclick="document.getElementById('chat-file-input').click()" aria-label="Attach Image">+</button>
+            <input type="text" class="chat-input" id="chat-input" placeholder="zMessage or paste link • #general" autocomplete="off">
             <button type="submit" class="chat-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(-90 12 12)"/></svg></button>
         </form>
     </section>
@@ -312,34 +352,39 @@
                 <h3>New ZynkMail</h3>
                 <input type="text" class="ios-input" id="mail-to" placeholder="To: username@zynkos.me" required>
                 <input type="text" class="ios-input" id="mail-subject" placeholder="Subject" required>
-                <textarea class="ios-input ios-textarea" id="mail-body" placeholder="Write your message..." required></textarea>
-                <button type="submit" class="ios-btn full">Send ZynkMail</button>
+                <textarea class="ios-input ios-textarea" id="mail-body" placeholder="Write message or paste links..." required></textarea>
+                <input type="file" accept="image/*" id="mail-file-input" class="hidden" onchange="handleMailImagePick(event)">
+                <div style="display:flex;gap:10px;width:100%;">
+                    <button type="button" class="ios-btn secondary full" id="mail-attach-btn" onclick="document.getElementById('mail-file-input').click()">Attach Image</button>
+                    <button type="submit" class="ios-btn full">Send ZynkMail</button>
+                </div>
             </form>
         </div>
 
         <div class="app-body" id="mail-list-view"></div>
     </section>
-
     <section class="app-window hidden" id="app-weather">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Weather</h2>
-            <button class="back-btn" onclick="fetchLiveWeather()">Refresh</button>
+            <button class="back-btn" onclick="requestLiveWeather(true)">Locate</button>
         </div>
         <div class="app-body">
-            <div class="glass-card center-placeholder">
-                <div class="dim-text" id="weather-loc-name">Local Weather</div>
-                <div style="font-size:64px;font-weight:300;" id="weather-big-temp">72°</div>
-                <div style="font-size:17px;font-weight:600;" id="weather-big-desc">Clear Sky</div>
-                <div class="dim-text" id="weather-wind-hum">Wind: 6 mph • Humidity: 45%</div>
+            <div class="glass-card center-placeholder" id="weather-main-card">
+                <div class="dim-text" id="weather-loc-name">Location Permission Required</div>
+                <div style="font-size:64px;font-weight:300;" id="weather-big-temp">--°</div>
+                <div style="font-size:17px;font-weight:600;" id="weather-big-desc">Weather Unavailable</div>
+                <div class="dim-text" id="weather-wind-hum">Enable location access to view local weather</div>
+                <button class="ios-btn" id="weather-enable-btn" onclick="requestLiveWeather(true)">Enable Location</button>
             </div>
         </div>
     </section>
+
     <section class="app-window hidden" id="app-browser">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Browser</h2>
-            <div style="width: 65px;"></div>
+            <div style="width:65px;"></div>
         </div>
         <div class="app-body" style="display:flex;flex-direction:column;gap:12px;">
             <form style="display:flex;gap:8px;" onsubmit="navigateZynkBrowser(event)">
@@ -359,7 +404,7 @@
         <div class="app-header">
             <button class="back-btn" onclick="closeApp(); stopCameraStream();"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Camera</h2>
-            <div style="width: 65px;"></div>
+            <div style="width:65px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-card center-placeholder">
@@ -388,7 +433,7 @@
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Voice Memos</h2>
-            <div style="width: 65px;"></div>
+            <div style="width:65px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-card center-placeholder" style="margin-bottom:16px;">
@@ -398,22 +443,190 @@
             <div class="glass-list" id="voice-memos-list"></div>
         </div>
     </section>
-    <section class="app-window hidden" id="app-notes">...</section>
 
-    <section class="app-window hidden" id="app-calculator">...</section>
+    <section class="app-window hidden" id="app-terminal">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Terminal</h2>
+            <button class="back-btn" onclick="document.getElementById('term-output').innerHTML=''">Clear</button>
+        </div>
+        <div class="app-body" style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
+            <div class="glass-card" id="term-output" style="flex:1;min-height:280px;overflow-y:auto;font-family:monospace;font-size:13px;line-height:1.5;color:#34d399;user-select:text;">ZynkOS Kernel 2.0.6 — Type "help" for commands.</div>
+            <form style="display:flex;gap:8px;" onsubmit="runTerminalCmd(event)">
+                <input type="text" class="ios-input" id="term-input" placeholder="zynk@os:~$ help" autocomplete="off" style="font-family:monospace;">
+                <button type="submit" class="ios-btn">Run</button>
+            </form>
+        </div>
+    </section>
 
-    <section class="app-window hidden" id="app-calendar">...</section>
+    <section class="app-window hidden" id="app-sketch">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Sketchpad</h2>
+            <button class="back-btn" onclick="clearSketchCanvas()">Clear</button>
+        </div>
+        <div class="app-body">
+            <div class="glass-card center-placeholder">
+                <div style="display:flex;gap:10px;">
+                    <button class="av-choice" style="width:34px;height:34px;background:#ffffff;" onclick="setSketchColor('#ffffff')"></button>
+                    <button class="av-choice" style="width:34px;height:34px;background:#38bdf8;" onclick="setSketchColor('#38bdf8')"></button>
+                    <button class="av-choice" style="width:34px;height:34px;background:#f43f5e;" onclick="setSketchColor('#f43f5e')"></button>
+                    <button class="av-choice" style="width:34px;height:34px;background:#34d399;" onclick="setSketchColor('#34d399')"></button>
+                    <button class="av-choice" style="width:34px;height:34px;background:#facc15;" onclick="setSketchColor('#facc15')"></button>
+                </div>
+                <canvas id="sketch-canvas" width="320" height="360" style="background:#0b0f19;border-radius:18px;border:1px solid rgba(255,255,255,0.2);touch-action:none;max-width:100%;"></canvas>
+                <button class="ios-btn full" onclick="saveSketchToPhotos()">Save Drawing to Photos</button>
+            </div>
+        </div>
+    </section>
+    <section class="app-window hidden" id="app-notes">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Notes</h2>
+            <button class="back-btn" onclick="createNewNote()">New</button>
+        </div>
+        <div class="app-body">
+            <div class="glass-list" id="notes-list"></div>
+            <div class="glass-card hidden" id="note-editor-card">
+                <input type="text" class="ios-input" id="note-title-input" placeholder="Note Title" oninput="saveCurrentNote()">
+                <textarea class="ios-input ios-textarea" style="margin-top:10px;" id="note-body-input" placeholder="Start typing..." oninput="saveCurrentNote()"></textarea>
+                <button class="ios-btn danger full" style="margin-top:10px;" onclick="deleteCurrentNote()">Delete Note</button>
+            </div>
+        </div>
+    </section>
 
-    <section class="app-window hidden" id="app-clock">...</section>
+    <section class="app-window hidden" id="app-calculator">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Calculator</h2>
+            <div style="width:65px;"></div>
+        </div>
+        <div class="app-body calc-layout">
+            <div class="calc-display" id="calc-display">0</div>
+            <div class="calc-grid">
+                <button class="calc-btn fn" onclick="calcClear()">AC</button>
+                <button class="calc-btn fn" onclick="calcSign()">+/-</button>
+                <button class="calc-btn fn" onclick="calcPercent()">%</button>
+                <button class="calc-btn op" onclick="calcOp('/')">÷</button>
+                <button class="calc-btn" onclick="calcDigit('7')">7</button>
+                <button class="calc-btn" onclick="calcDigit('8')">8</button>
+                <button class="calc-btn" onclick="calcDigit('9')">9</button>
+                <button class="calc-btn op" onclick="calcOp('*')">×</button>
+                <button class="calc-btn" onclick="calcDigit('4')">4</button>
+                <button class="calc-btn" onclick="calcDigit('5')">5</button>
+                <button class="calc-btn" onclick="calcDigit('6')">6</button>
+                <button class="calc-btn op" onclick="calcOp('-')">−</button>
+                <button class="calc-btn" onclick="calcDigit('1')">1</button>
+                <button class="calc-btn" onclick="calcDigit('2')">2</button>
+                <button class="calc-btn" onclick="calcDigit('3')">3</button>
+                <button class="calc-btn op" onclick="calcOp('+')">+</button>
+                <button class="calc-btn zero" onclick="calcDigit('0')">0</button>
+                <button class="calc-btn" onclick="calcDot()">.</button>
+                <button class="calc-btn op" onclick="calcEquals()">=</button>
+            </div>
+        </div>
+    </section>
 
-    <section class="app-window hidden" id="app-music">...</section>
+    <section class="app-window hidden" id="app-calendar">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2 id="cal-month-title">December 2026</h2>
+            <div style="width:65px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-card" style="margin-bottom:18px;">
+                <div class="cal-weekdays"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+                <div class="cal-days-grid" id="cal-days-grid"></div>
+            </div>
+            <div class="glass-card auth-box">
+                <input type="text" class="ios-input" id="cal-event-input" placeholder="Add event for today...">
+                <button class="ios-btn full" onclick="addCalendarEvent()">Add Event</button>
+            </div>
+            <div class="glass-list" id="cal-events-list" style="margin-top:16px;"></div>
+        </div>
+    </section>
 
+    <section class="app-window hidden" id="app-clock">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Clock</h2>
+            <div style="width:65px;"></div>
+        </div>
+        <div class="chat-channels-bar">
+            <button class="ch-pill active" id="clk-tab-world" onclick="switchClockTab('world')">World Clock</button>
+            <button class="ch-pill" id="clk-tab-stopwatch" onclick="switchClockTab('stopwatch')">Stopwatch</button>
+            <button class="ch-pill" id="clk-tab-timer" onclick="switchClockTab('timer')">Timer</button>
+        </div>
+        <div class="app-body" id="clk-view-world">
+            <div class="settings-group-title">SYSTEM CLOCK REGION</div>
+            <div class="glass-card" style="margin-bottom:16px;">
+                <select class="ios-input" id="tz-selector" onchange="setSystemTimezone(this.value)">
+                    <option value="auto">Automatic (Device Local)</option>
+                    <option value="America/New_York">New York, USA (EST/EDT)</option>
+                    <option value="America/Chicago">Chicago, USA (CST/CDT)</option>
+                    <option value="America/Los_Angeles">Los Angeles, USA (PST/PDT)</option>
+                    <option value="Europe/London">London, United Kingdom</option>
+                    <option value="Europe/Paris">Paris, France</option>
+                    <option value="Asia/Dubai">Dubai, UAE</option>
+                    <option value="Asia/Tokyo">Tokyo, Japan</option>
+                    <option value="Australia/Sydney">Sydney, Australia</option>
+                </select>
+            </div>
+            <div class="glass-list" id="world-clocks-list"></div>
+        </div>
+        <div class="app-body hidden" id="clk-view-stopwatch">
+            <div class="glass-card center-placeholder">
+                <div class="timer-readout" id="sw-readout">00:00.00</div>
+                <div class="player-controls">
+                    <button class="ios-btn secondary" id="sw-lap-btn" onclick="lapOrResetStopwatch()">Reset</button>
+                    <button class="ios-btn" id="sw-toggle-btn" onclick="toggleStopwatch()">Start</button>
+                </div>
+            </div>
+            <div class="glass-list" id="sw-laps-list" style="margin-top:16px;"></div>
+        </div>
+        <div class="app-body hidden" id="clk-view-timer">
+            <div class="glass-card center-placeholder">
+                <div class="timer-readout" id="timer-readout">01:00</div>
+                <div class="timer-presets">
+                    <button class="ch-pill" onclick="setTimerSeconds(30)">30s</button>
+                    <button class="ch-pill" onclick="setTimerSeconds(60)">1m</button>
+                    <button class="ch-pill" onclick="setTimerSeconds(300)">5m</button>
+                    <button class="ch-pill" onclick="setTimerSeconds(600)">10m</button>
+                </div>
+                <div class="player-controls">
+                    <button class="ios-btn secondary" onclick="resetTimer()">Cancel</button>
+                    <button class="ios-btn" id="timer-toggle-btn" onclick="toggleTimer()">Start</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-window hidden" id="app-music">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Music</h2>
+            <div style="width:65px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-card player-card">
+                <div class="album-hero"><svg viewBox="0 0 24 24" fill="white" width="46" height="46"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></div>
+                <h3 id="player-title">Midnight Glass</h3>
+                <p id="player-artist">ZynkOS Ambient</p>
+                <div class="player-controls">
+                    <button class="ios-circle-btn" onclick="prevTrack(event)" aria-label="Previous"><svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+                    <button class="ios-circle-btn main" id="app-play-btn" onclick="togglePlay(event)" aria-label="Play or Pause"><svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M8 5v14l11-7z"/></svg></button>
+                    <button class="ios-circle-btn" onclick="nextTrack(event)" aria-label="Next"><svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+                </div>
+                <button class="ios-btn secondary" onclick="minimizeMusicToIsland()">Minimize to Dynamic Island</button>
+            </div>
+        </div>
+    </section>
 
     <section class="app-window hidden" id="app-settings">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Settings</h2>
-            <div style="width: 65px;"></div>
+            <div style="width:65px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-list">
@@ -441,7 +654,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
                 <button class="list-row" onclick="openSettingsSub('display')">
-                    <span class="row-left"><span class="set-icon blue"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/></svg></span>Display & Wallpaper</span>
+                    <span class="row-left"><span class="set-icon blue"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/></svg></span>Display & Paper Wallpapers</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
                 <button class="list-row" onclick="openSettingsSub('sounds')">
@@ -471,7 +684,7 @@
         <div class="app-header">
             <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
             <h2>Wi-Fi & Network</h2>
-            <div style="width: 75px;"></div>
+            <div style="width:75px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-list">
@@ -500,7 +713,7 @@
         <div class="app-header">
             <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
             <h2>ZynkOS ID</h2>
-            <div style="width: 75px;"></div>
+            <div style="width:75px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-card auth-box" id="auth-logged-out">
@@ -539,17 +752,16 @@
             </div>
         </div>
     </section>
-
     <section class="app-window hidden" id="app-settings-general">
         <div class="app-header">
             <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
             <h2>General</h2>
-            <div style="width: 75px;"></div>
+            <div style="width:75px;"></div>
         </div>
         <div class="app-body">
             <div class="glass-list">
                 <div class="list-row dim"><span>Name</span><span>ZynkOS</span></div>
-                <div class="list-row dim"><span>Software Version</span><span>ZynkOS 2.0.5</span></div>
+                <div class="list-row dim"><span>Software Version</span><span>ZynkOS 2.0.6</span></div>
                 <div class="list-row dim"><span>Domain</span><span>zynkos.linkpc.net</span></div>
                 <div class="list-row dim"><span>Screen Resolution</span><span id="about-res-val">Auto</span></div>
                 <button class="list-row" onclick="openApp('clock'); switchClockTab('world');">
@@ -559,23 +771,86 @@
             </div>
         </div>
     </section>
-    <!-- Display & Wallpaper Settings Section -->
+
     <section class="app-window hidden" id="app-settings-display">
-        <!-- Header, brightness slider (id="set-brightness-range"), and wallpaper selection buttons -->
+        <div class="app-header">
+            <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
+            <h2>Display & Paper Wallpapers</h2>
+            <div style="width:75px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="settings-group-title">BRIGHTNESS</div>
+            <div class="glass-card" style="margin-bottom:18px;">
+                <input type="range" min="35" max="100" value="100" id="set-brightness-range" class="cc-range" oninput="setScreenBrightness(this.value)">
+            </div>
+            <div class="settings-group-title">3D PAPER-CUT ZYNKOS WALLPAPERS</div>
+            <div class="glass-list">
+                <button class="list-row" onclick="setWallpaper('wall-plum')"><span>Velvet Plum Cutout</span><span class="swatch plum"></span></button>
+                <button class="list-row" onclick="setWallpaper('wall-ocean')"><span>Ocean Wave Cutout</span><span class="swatch ocean"></span></button>
+                <button class="list-row" onclick="setWallpaper('wall-emerald')"><span>Emerald Dune Cutout</span><span class="swatch emerald"></span></button>
+                <button class="list-row" onclick="setWallpaper('wall-sunset')"><span>Solar Sunset Cutout</span><span class="swatch sunset"></span></button>
+                <button class="list-row" onclick="setWallpaper('wall-obsidian')"><span>Obsidian Matte Cutout</span><span class="swatch obsidian"></span></button>
+                <button class="list-row" onclick="setWallpaper('wall-indigo')"><span>Royal Indigo Cutout</span><span class="swatch indigo"></span></button>
+            </div>
+        </div>
     </section>
 
     <section class="app-window hidden" id="app-settings-sounds">
+        <div class="app-header">
+            <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
+            <h2>Sounds & Haptics</h2>
+            <div style="width:75px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-list">
+                <button class="list-row" onclick="toggleSoundEffects()">
+                    <span>System UI Sounds</span>
+                    <span id="sound-status-lbl" style="color:#34d399;font-weight:600;">On</span>
+                </button>
+            </div>
+        </div>
     </section>
 
     <section class="app-window hidden" id="app-settings-battery">
+        <div class="app-header">
+            <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
+            <h2>Battery</h2>
+            <div style="width:75px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-list">
+                <div class="list-row dim"><span>Current Charge</span><span id="bat-detail-pct">100%</span></div>
+                <div class="list-row dim"><span>Power Source</span><span id="bat-detail-state">Battery / AC</span></div>
+                <button class="list-row" onclick="toggleLowPowerMode()">
+                    <span>Low Power Mode</span>
+                    <span id="lpm-status-lbl" style="font-weight:600;">Off</span>
+                </button>
+            </div>
+        </div>
     </section>
 
     <section class="app-window hidden" id="app-settings-passcode">
+        <div class="app-header">
+            <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
+            <h2>Passcode & Privacy</h2>
+            <div style="width:75px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-card auth-box">
+                <h3>Require Passcode on Open</h3>
+                <p class="dim-text">Locks ZynkOS with a 4-digit passcode every time you access the site while signed in.</p>
+                <input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" class="ios-input passcode-field" id="new-passcode-input" placeholder="4-digit PIN">
+                <button class="ios-btn full" onclick="saveNewPasscode()">Save Passcode</button>
+                <button class="ios-btn secondary full hidden" id="lock-now-btn" onclick="lockSystemNow()">Lock Screen Now</button>
+                <button class="ios-btn danger full hidden" id="remove-passcode-btn" onclick="removePasscode()">Turn Passcode Off</button>
+            </div>
+        </div>
     </section>
 
     <div class="home-indicator-area" id="home-indicator-area">
         <div class="home-indicator"></div>
     </div>
+
     <script src="https://jsdelivr.net" defer></script>
     <script src="app.js" defer></script>
     <script src="supabase.js" defer></script>
