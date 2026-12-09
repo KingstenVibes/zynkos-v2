@@ -1,7 +1,6 @@
 const island = document.getElementById('dynamic-island');
-const diIdle = document.getElementById('di-idle');
-const diNotifView = document.getElementById('di-notif-view');
-const diMusicView = document.getElementById('di-music-view');
+const diMiniArt = document.getElementById('di-mini-art');
+const diLens = document.getElementById('di-lens');
 const diMiniEq = document.getElementById('di-mini-eq');
 
 const playSvg = '<svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M8 5v14l11-7z"/></svg>';
@@ -29,12 +28,23 @@ function updateSystemClock() {
 updateSystemClock();
 setInterval(updateSystemClock, 1000);
 
+function updateIdlePillState() {
+    if (isPlaying) {
+        island.classList.add('live-pill');
+        diMiniArt.classList.remove('hidden');
+        diMiniEq.classList.remove('hidden');
+        diLens.classList.add('hidden');
+    } else {
+        island.classList.remove('live-pill');
+        diMiniArt.classList.add('hidden');
+        diMiniEq.classList.add('hidden');
+        diLens.classList.remove('hidden');
+    }
+}
+
 function resetIsland() {
     island.classList.remove('notif-open', 'music-open');
-    diNotifView.classList.add('hidden');
-    diMusicView.classList.add('hidden');
-    diIdle.classList.remove('hidden');
-    diMiniEq.classList.toggle('hidden', !isPlaying);
+    updateIdlePillState();
 }
 
 function triggerNotification(title, body) {
@@ -42,11 +52,7 @@ function triggerNotification(title, body) {
     document.getElementById('di-notif-title').textContent = title;
     document.getElementById('di-notif-body').textContent = body;
 
-    diIdle.classList.add('hidden');
-    diMusicView.classList.add('hidden');
-    diNotifView.classList.remove('hidden');
-
-    island.classList.remove('music-open');
+    island.classList.remove('music-open', 'live-pill');
     island.classList.add('notif-open');
 
     notifTimeout = setTimeout(() => {
@@ -56,12 +62,17 @@ function triggerNotification(title, body) {
 
 function expandMusicIsland() {
     clearTimeout(notifTimeout);
-    diIdle.classList.add('hidden');
-    diNotifView.classList.add('hidden');
-    diMusicView.classList.remove('hidden');
-
-    island.classList.remove('notif-open');
+    island.classList.remove('notif-open', 'live-pill');
     island.classList.add('music-open');
+}
+
+function minimizeMusicToIsland() {
+    closeApp();
+    if (!isPlaying) {
+        isPlaying = true;
+        syncTrackUI();
+    }
+    expandMusicIsland();
 }
 
 island.addEventListener('click', (e) => {
@@ -89,7 +100,10 @@ function syncTrackUI() {
     const activeIcon = isPlaying ? pauseSvg : playSvg;
     document.getElementById('di-play-btn').innerHTML = activeIcon;
     document.getElementById('app-play-btn').innerHTML = activeIcon;
-    diMiniEq.classList.toggle('hidden', !isPlaying);
+
+    if (!island.classList.contains('notif-open') && !island.classList.contains('music-open')) {
+        updateIdlePillState();
+    }
 }
 
 function togglePlay(e) {
