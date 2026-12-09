@@ -24,50 +24,61 @@
     <div class="island-anchor">
         <div class="dynamic-island" id="dynamic-island">
             <div class="di-idle" id="di-idle">
-                <div class="di-dot"></div>
-                <span class="di-idle-text">ZynkOS</span>
-                <div class="di-eq hidden" id="di-mini-eq">
-                    <span></span><span></span><span></span>
+                <div class="di-idle-left">
+                    <div class="di-mini-art hidden" id="di-mini-art">
+                        <svg viewBox="0 0 24 24" fill="white" width="12" height="12"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                    </div>
+                    <div class="di-camera-lens" id="di-lens"></div>
+                </div>
+                <div class="di-idle-right">
+                    <div class="di-eq hidden" id="di-mini-eq">
+                        <span></span><span></span><span></span><span></span>
+                    </div>
                 </div>
             </div>
 
-            <div class="di-expanded hidden" id="di-notif-view">
+            <div class="di-content di-notif-view" id="di-notif-view">
                 <div class="di-notif-row">
                     <div class="di-app-badge msg-grad">
-                        <svg viewBox="0 0 24 24" fill="white" width="20" height="20"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="white" width="22" height="22"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
                     </div>
                     <div class="di-notif-text">
-                        <div class="di-title" id="di-notif-title">Messages</div>
+                        <div class="di-kicker">MESSAGES • NOW</div>
+                        <div class="di-title" id="di-notif-title">Alex</div>
                         <div class="di-sub" id="di-notif-body">Welcome to ZynkOS 2.0</div>
                     </div>
                 </div>
             </div>
 
-            <div class="di-expanded hidden" id="di-music-view">
+            <div class="di-content di-music-view" id="di-music-view">
                 <div class="di-music-top">
                     <div class="di-album-art">
-                        <svg viewBox="0 0 24 24" fill="white" width="20" height="20"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="white" width="24" height="24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
                     </div>
                     <div class="di-track-info">
                         <div class="di-title" id="di-track-title">Midnight Glass</div>
                         <div class="di-sub" id="di-track-artist">ZynkOS Ambient</div>
                     </div>
                     <div class="di-eq active">
-                        <span></span><span></span><span></span><span></span>
+                        <span></span><span></span><span></span><span></span><span></span>
                     </div>
                 </div>
-                <div class="di-progress-bar">
-                    <div class="di-progress-fill" id="di-progress-fill"></div>
+                <div class="di-progress-wrap">
+                    <span class="di-time" id="di-time-cur">1:12</span>
+                    <div class="di-progress-bar">
+                        <div class="di-progress-fill" id="di-progress-fill"></div>
+                    </div>
+                    <span class="di-time">-2:08</span>
                 </div>
                 <div class="di-music-controls">
                     <button class="di-ctrl-btn" onclick="prevTrack(event)" aria-label="Previous">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
                     </button>
                     <button class="di-ctrl-btn play" id="di-play-btn" onclick="togglePlay(event)" aria-label="Play or Pause">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                     <button class="di-ctrl-btn" onclick="nextTrack(event)" aria-label="Next">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
                     </button>
                 </div>
             </div>
@@ -152,7 +163,7 @@
                     <svg viewBox="0 0 24 24" fill="white" width="36" height="36"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
                 </div>
                 <h3>ZynkOS Live Chat</h3>
-                <p>Ready for Phase 3 Supabase integration. Incoming messages will pop directly through your Dynamic Island.</p>
+                <p>Ready for Phase 3 Supabase integration. Incoming messages will morph directly out of your Dynamic Island.</p>
                 <button class="ios-btn" onclick="triggerNotification('Alex', 'Hey! Are you testing the new ZynkOS?')">Simulate Incoming Message</button>
             </div>
         </div>
@@ -185,7 +196,7 @@
                         <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
                     </button>
                 </div>
-                <button class="ios-btn secondary" onclick="closeApp(); expandMusicIsland();">Minimize to Dynamic Island</button>
+                <button class="ios-btn secondary" onclick="minimizeMusicToIsland()">Minimize to Dynamic Island</button>
             </div>
         </div>
     </section>
