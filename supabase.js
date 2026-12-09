@@ -3,12 +3,13 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-let activeChannel = 'general';
+let activeThread = 'ch:general';
 let activeMailBox = 'inbox';
 let chatSubscription = null;
 let mailSubscription = null;
 let unreadCount = 0;
 let unreadMailCount = 0;
+let lastPublicMsgTs = 0;
 
 function updateAppGates() {
     const loggedIn = Boolean(currentUser && currentUser.id);
@@ -30,19 +31,11 @@ function updateAppGates() {
 async function resolveLoginEmail(identifier) {
     const clean = identifier.trim().toLowerCase();
     if (clean.endsWith('@zynkos.me')) {
-        const { data } = await sbClient
-            .from('profiles')
-            .select('email')
-            .eq('zynk_email', clean)
-            .single();
+        const { data } = await sbClient.from('profiles').select('email').eq('zynk_email', clean).single();
         return data?.email || null;
     }
     if (!clean.includes('@')) {
-        const { data } = await sbClient
-            .from('profiles')
-            .select('email')
-            .eq('username', clean)
-            .single();
+        const { data } = await sbClient.from('profiles').select('email').eq('username', clean).single();
         return data?.email || null;
     }
     return clean;
@@ -58,7 +51,7 @@ async function hydrateSupabaseSession() {
     if (session && session.user) {
         const { data: profile } = await sbClient
             .from('profiles')
-            .select('username, display_name, email, zynk_email, wallpaper')
+            .select('username, display_name, email, zynk_email, wallpaper, avatar_preset, is_admin')
             .eq('id', session.user.id)
             .single();
 
@@ -68,7 +61,9 @@ async function hydrateSupabaseSession() {
             email: session.user.email,
             username: uname,
             display_name: profile?.display_name || uname,
-            zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`
+            zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`,
+            avatar_preset: profile?.avatar_preset || 'grad-blue',
+            is_admin: Boolean(profile?.is_admin)
         };
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
@@ -77,7 +72,8 @@ async function hydrateSupabaseSession() {
         }
         syncAccountAndSecurityUI();
         updateAppGates();
-        loadMessages(activeChannel);
+        await loadDmDirectory();
+        loadThreadMessages(activeThread);
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
     } else {
@@ -98,26 +94,12 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
             const { data, error } = await sbClient.auth.signUp({
                 email: identifier,
                 password,
-                options: {
-                    data: { username: cleanUser, display_name: username }
-                }
+                options: { data: { username: cleanUser, display_name: username } }
             });
             if (error) throw error;
             if (data.user) {
-                currentUser = {
-                    id: data.user.id,
-                    email: identifier,
-                    username: cleanUser,
-                    display_name: username,
-                    zynk_email: `${cleanUser}@zynkos.me`
-                };
-                localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
-                syncAccountAndSecurityUI();
-                updateAppGates();
-                loadMessages(activeChannel);
-                loadZynkMail(activeMailBox);
-                subscribeToRealtime();
-                triggerNotification('ZynkOS ID', `Created ${currentUser.zynk_email}`, 'settings');
+                await hydrateSupabaseSession();
+                triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
             }
         } else {
             const actualEmail = await resolveLoginEmail(identifier);
@@ -158,6 +140,11 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
+function setThreadUnreadDot(threadKey, show) {
+    const dot = document.getElementById('dot-' + threadKey);
+    if (dot) dot.classList.toggle('hidden', !show);
+}
+
 function appendMessageBubble(msg) {
     const stream = document.getElementById('chat-stream');
     const isMine = currentUser && msg.user_id === currentUser.id;
@@ -175,30 +162,102 @@ function appendMessageBubble(msg) {
     stream.scrollTop = stream.scrollHeight;
 }
 
-async function loadMessages(channel) {
+function toggleDmPicker() {
+    playUiTap();
+    document.getElementById('dm-picker-drawer').classList.toggle('hidden');
+}
+
+async function loadDmDirectory() {
+    if (!currentUser) return;
+    const { data } = await sbClient
+        .from('profiles')
+        .select('id, username, display_name')
+        .neq('id', currentUser.id)
+        .limit(30);
+
+    const pickerList = document.getElementById('dm-users-list');
+    pickerList.innerHTML = '';
+    if (!data) return;
+
+    data.forEach(u => {
+        const label = u.display_name || u.username;
+        const btn = document.createElement('button');
+        btn.className = 'ch-pill';
+        btn.textContent = `@${u.username}`;
+        btn.onclick = () => {
+            document.getElementById('dm-picker-drawer').classList.add('hidden');
+            ensureDmTab(u.id, label);
+            selectChatThread(`dm:${u.id}`, label);
+        };
+        pickerList.appendChild(btn);
+    });
+}
+
+function ensureDmTab(userId, label) {
+    const threadKey = `dm:${userId}`;
+    const bar = document.getElementById('chat-threads-bar');
+    if (bar.querySelector(`[data-thread="${threadKey}"]`)) return;
+
+    const pill = document.createElement('button');
+    pill.className = 'ch-pill';
+    pill.dataset.thread = threadKey;
+    pill.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>@${escapeHtml(label)}`;
+    pill.onclick = () => selectChatThread(threadKey, `@${label}`);
+    bar.appendChild(pill);
+}
+
+async function loadThreadMessages(threadKey) {
     const stream = document.getElementById('chat-stream');
     stream.innerHTML = '';
 
-    const { data, error } = await sbClient
-        .from('messages')
-        .select('id, user_id, channel, content, created_at, profiles(username, display_name)')
-        .eq('channel', channel)
-        .order('created_at', { ascending: true })
-        .limit(60);
+    if (threadKey.startsWith('ch:')) {
+        const ch = threadKey.slice(3);
+        const { data, error } = await sbClient
+            .from('messages')
+            .select('id, user_id, channel, recipient_id, content, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .eq('channel', ch)
+            .is('recipient_id', null)
+            .order('created_at', { ascending: true })
+            .limit(60);
 
-    if (!error && data) {
-        data.forEach(msg => appendMessageBubble(msg));
+        if (!error && data) data.forEach(m => appendMessageBubble(m));
+    } else if (threadKey.startsWith('dm:')) {
+        const peerId = threadKey.slice(3);
+        const { data, error } = await sbClient
+            .from('messages')
+            .select('id, user_id, channel, recipient_id, content, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`)
+            .order('created_at', { ascending: true })
+            .limit(60);
+
+        if (!error && data) data.forEach(m => appendMessageBubble(m));
     }
 }
 
-function switchChannel(channel) {
+function selectChatThread(threadKey, label) {
     playUiTap();
-    activeChannel = channel;
-    document.querySelectorAll('#app-messages .ch-pill').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.ch === channel);
+    activeThread = threadKey;
+    setThreadUnreadDot(threadKey, false);
+
+    document.querySelectorAll('#chat-threads-bar .ch-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.thread === threadKey);
     });
-    document.getElementById('chat-input').placeholder = `zMessage • #${channel}`;
-    loadMessages(channel);
+
+    const isAnnouncements = threadKey === 'ch:announcements';
+    const canPostAnnouncements = currentUser && currentUser.is_admin;
+    const composeForm = document.getElementById('chat-compose-form');
+    const readonlyBar = document.getElementById('chat-readonly-bar');
+
+    if (isAnnouncements && !canPostAnnouncements) {
+        composeForm.classList.add('hidden');
+        readonlyBar.classList.remove('hidden');
+    } else if (currentUser && currentUser.id) {
+        composeForm.classList.remove('hidden');
+        readonlyBar.classList.add('hidden');
+    }
+
+    document.getElementById('chat-input').placeholder = `zMessage • ${label}`;
+    loadThreadMessages(threadKey);
 }
 
 async function sendChatMessage(e) {
@@ -209,19 +268,29 @@ async function sendChatMessage(e) {
     const content = input.value.trim();
     if (!content) return;
 
+    const isPublic = activeThread.startsWith('ch:');
+    if (isPublic && !currentUser.is_admin) {
+        const elapsed = Date.now() - lastPublicMsgTs;
+        if (elapsed < 3000) {
+            const waitSec = Math.ceil((3000 - elapsed) / 1000);
+            triggerNotification('Slowmode Active', `Wait ${waitSec}s before sending again`, 'messages');
+            return;
+        }
+        lastPublicMsgTs = Date.now();
+    }
+
     input.value = '';
     playUiTap();
-    const { error } = await sbClient.from('messages').insert({
-        user_id: currentUser.id,
-        channel: activeChannel,
-        content
-    });
 
+    const payload = isPublic
+        ? { user_id: currentUser.id, channel: activeThread.slice(3), recipient_id: null, content }
+        : { user_id: currentUser.id, channel: 'dm', recipient_id: activeThread.slice(3), content };
+
+    const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
-        triggerNotification('zMessages', 'Failed to send message', 'messages');
+        triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
     }
 }
-
 function toggleMailCompose() {
     playUiTap();
     const composeView = document.getElementById('mail-compose-view');
@@ -256,11 +325,8 @@ async function loadZynkMail(box) {
         .order('created_at', { ascending: false })
         .limit(40);
 
-    if (box === 'inbox') {
-        query = query.ilike('recipient_zynk_email', currentUser.zynk_email);
-    } else {
-        query = query.eq('sender_id', currentUser.id);
-    }
+    if (box === 'inbox') query = query.ilike('recipient_zynk_email', currentUser.zynk_email);
+    else query = query.eq('sender_id', currentUser.id);
 
     const { data, error } = await query;
     if (error || !data || data.length === 0) {
@@ -272,11 +338,8 @@ async function loadZynkMail(box) {
     wrapper.className = 'glass-list';
 
     data.forEach(mail => {
-        const peer = box === 'inbox'
-            ? (mail.profiles?.zynk_email || 'user@zynkos.me')
-            : `To: ${mail.recipient_zynk_email}`;
+        const peer = box === 'inbox' ? (mail.profiles?.zynk_email || 'user@zynkos.me') : `To: ${mail.recipient_zynk_email}`;
         const timeStr = new Date(mail.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
-
         const item = document.createElement('div');
         item.className = 'list-row';
         item.style.flexDirection = 'column';
@@ -292,7 +355,6 @@ async function loadZynkMail(box) {
         `;
         wrapper.appendChild(item);
     });
-
     listView.appendChild(wrapper);
 }
 
@@ -333,6 +395,9 @@ function subscribeToRealtime() {
         .channel('public:messages')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async (payload) => {
             const newMsg = payload.new;
+            const isDm = Boolean(newMsg.recipient_id);
+            if (isDm && currentUser && newMsg.user_id !== currentUser.id && newMsg.recipient_id !== currentUser.id) return;
+
             const { data: profile } = await sbClient
                 .from('profiles')
                 .select('username, display_name')
@@ -340,17 +405,28 @@ function subscribeToRealtime() {
                 .single();
 
             newMsg.profiles = profile || { username: 'User' };
-            if (newMsg.channel === activeChannel) {
+            const senderLabel = newMsg.profiles.display_name || newMsg.profiles.username;
+
+            let threadKey = `ch:${newMsg.channel}`;
+            if (isDm && currentUser) {
+                const peerId = newMsg.user_id === currentUser.id ? newMsg.recipient_id : newMsg.user_id;
+                threadKey = `dm:${peerId}`;
+                if (newMsg.user_id !== currentUser.id) ensureDmTab(peerId, senderLabel);
+            }
+
+            if (threadKey === activeThread) {
                 appendMessageBubble(newMsg);
+            } else if (currentUser && newMsg.user_id !== currentUser.id) {
+                setThreadUnreadDot(threadKey, true);
             }
 
             const msgAppOpen = !document.getElementById('app-messages').classList.contains('hidden');
-            if (currentUser && newMsg.user_id !== currentUser.id && !msgAppOpen) {
+            if (currentUser && newMsg.user_id !== currentUser.id && (!msgAppOpen || threadKey !== activeThread)) {
                 unreadCount++;
                 const badge = document.getElementById('msg-badge');
                 badge.textContent = unreadCount;
                 badge.classList.remove('hidden');
-                triggerNotification(newMsg.profiles.display_name || newMsg.profiles.username, newMsg.content, 'messages');
+                triggerNotification(senderLabel, newMsg.content, 'messages');
             }
         })
         .subscribe();
