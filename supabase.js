@@ -1,6 +1,7 @@
 const SUPABASE_URL = 'https://ykduoizuqkdlvokczzmo.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZHVvaXp1cWtkbHZva2N6em1vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NzM4ODAsImV4cCI6MjExMjM0OTg4MH0.xbi4bb5NmQbTfWopFYfN4KDUn2P6UdVdlJXBo_7-um0';
 
+
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let activeThread = 'ch:general';
@@ -10,6 +11,51 @@ let mailSubscription = null;
 let unreadCount = 0;
 let unreadMailCount = 0;
 let lastPublicMsgTs = 0;
+let pendingChatImage = null;
+let pendingMailImage = null;
+
+function compressImageFile(file) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const maxW = 720;
+                const scale = Math.min(1, maxW / img.width);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.72));
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleChatImagePick(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    playUiTap();
+    pendingChatImage = await compressImageFile(file);
+    document.getElementById('chat-attach-label').textContent = `Attached: ${file.name}`;
+    document.getElementById('chat-attach-preview').classList.remove('hidden');
+}
+
+function clearChatImage() {
+    pendingChatImage = null;
+    document.getElementById('chat-file-input').value = '';
+    document.getElementById('chat-attach-preview').classList.add('hidden');
+}
+
+async function handleMailImagePick(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    playUiTap();
+    pendingMailImage = await compressImageFile(file);
+    document.getElementById('mail-attach-btn').textContent = `Attached: ${file.name.slice(0, 14)}`;
+}
 
 function updateAppGates() {
     const loggedIn = Boolean(currentUser && currentUser.id);
@@ -134,11 +180,15 @@ window.supabaseSignOutAction = async function() {
     syncAccountAndSecurityUI();
     updateAppGates();
 };
-
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+}
+
+function linkifyText(str) {
+    const escaped = escapeHtml(str || '');
+    return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 
 function setThreadUnreadDot(threadKey, show) {
@@ -151,12 +201,14 @@ function appendMessageBubble(msg) {
     const isMine = currentUser && msg.user_id === currentUser.id;
     const senderName = msg.profiles?.display_name || msg.profiles?.username || 'User';
     const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const imgHtml = msg.image_url ? `<img class="msg-img" src="${escapeHtml(msg.image_url)}" alt="Attachment">` : '';
+    const textHtml = msg.content ? `<div>${linkifyText(msg.content)}</div>` : '';
 
     const group = document.createElement('div');
     group.className = `msg-group ${isMine ? 'mine' : 'theirs'}`;
     group.innerHTML = `
         ${!isMine ? `<div class="msg-sender">${escapeHtml(senderName)}</div>` : ''}
-        <div class="msg-bubble">${escapeHtml(msg.content)}</div>
+        <div class="msg-bubble">${textHtml}${imgHtml}</div>
         <div class="msg-time">${timeStr}</div>
     `;
     stream.appendChild(group);
@@ -216,7 +268,7 @@ async function loadThreadMessages(threadKey) {
         const ch = threadKey.slice(3);
         const { data, error } = await sbClient
             .from('messages')
-            .select('id, user_id, channel, recipient_id, content, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .select('id, user_id, channel, recipient_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
             .eq('channel', ch)
             .is('recipient_id', null)
             .order('created_at', { ascending: true })
@@ -227,7 +279,7 @@ async function loadThreadMessages(threadKey) {
         const peerId = threadKey.slice(3);
         const { data, error } = await sbClient
             .from('messages')
-            .select('id, user_id, channel, recipient_id, content, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .select('id, user_id, channel, recipient_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
             .or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`)
             .order('created_at', { ascending: true })
             .limit(60);
@@ -258,7 +310,7 @@ function selectChatThread(threadKey, label) {
         readonlyBar.classList.add('hidden');
     }
 
-    document.getElementById('chat-input').placeholder = `zMessage • ${label}`;
+    document.getElementById('chat-input').placeholder = `zMessage or paste link • ${label}`;
     loadThreadMessages(threadKey);
 }
 
@@ -272,7 +324,8 @@ async function sendChatMessage(e) {
 
     const input = document.getElementById('chat-input');
     const content = input.value.trim();
-    if (!content) return;
+    const imageUrl = pendingChatImage;
+    if (!content && !imageUrl) return;
 
     const isPublic = activeThread.startsWith('ch:');
     if (isPublic && !currentUser.is_admin) {
@@ -286,11 +339,12 @@ async function sendChatMessage(e) {
     }
 
     input.value = '';
+    clearChatImage();
     playUiTap();
 
     const payload = isPublic
-        ? { user_id: currentUser.id, channel: activeThread.slice(3), recipient_id: null, content }
-        : { user_id: currentUser.id, channel: 'dm', recipient_id: activeThread.slice(3), content };
+        ? { user_id: currentUser.id, channel: activeThread.slice(3), recipient_id: null, content: content || '', image_url: imageUrl }
+        : { user_id: currentUser.id, channel: 'dm', recipient_id: activeThread.slice(3), content: content || '', image_url: imageUrl };
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
@@ -327,7 +381,7 @@ async function loadZynkMail(box) {
 
     let query = sbClient
         .from('mails')
-        .select('id, sender_id, recipient_zynk_email, subject, body, created_at, profiles(username, zynk_email)')
+        .select('id, sender_id, recipient_zynk_email, subject, body, image_url, created_at, profiles(username, zynk_email)')
         .order('created_at', { ascending: false })
         .limit(40);
 
@@ -346,6 +400,7 @@ async function loadZynkMail(box) {
     data.forEach(mail => {
         const peer = box === 'inbox' ? (mail.profiles?.zynk_email || 'user@zynkos.me') : `To: ${mail.recipient_zynk_email}`;
         const timeStr = new Date(mail.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
+        const imgHtml = mail.image_url ? `<img class="msg-img" src="${escapeHtml(mail.image_url)}" alt="Attachment">` : '';
         const item = document.createElement('div');
         item.className = 'list-row';
         item.style.flexDirection = 'column';
@@ -357,7 +412,8 @@ async function loadZynkMail(box) {
                 <span class="dim-text">${timeStr}</span>
             </div>
             <div style="font-weight:700;font-size:15px;">${escapeHtml(mail.subject)}</div>
-            <div class="dim-text" style="user-select:text;">${escapeHtml(mail.body)}</div>
+            <div class="dim-text msg-bubble" style="background:none;border:none;padding:0;">${linkifyText(mail.body)}</div>
+            ${imgHtml}
         `;
         wrapper.appendChild(item);
     });
@@ -376,13 +432,15 @@ async function sendZynkMail(e) {
     if (!toAddr.includes('@')) toAddr += '@zynkos.me';
     const subject = document.getElementById('mail-subject').value.trim();
     const body = document.getElementById('mail-body').value.trim();
+    const imageUrl = pendingMailImage;
 
     playUiTap();
     const { error } = await sbClient.from('mails').insert({
         sender_id: currentUser.id,
         recipient_zynk_email: toAddr,
         subject,
-        body
+        body,
+        image_url: imageUrl
     });
 
     if (error) {
@@ -393,6 +451,9 @@ async function sendZynkMail(e) {
     document.getElementById('mail-to').value = '';
     document.getElementById('mail-subject').value = '';
     document.getElementById('mail-body').value = '';
+    pendingMailImage = null;
+    document.getElementById('mail-file-input').value = '';
+    document.getElementById('mail-attach-btn').textContent = 'Attach Image';
     switchMailBox('sent');
     triggerNotification('ZynkMail', `Sent to ${toAddr}`, 'mail');
 }
@@ -437,7 +498,7 @@ function subscribeToRealtime() {
                 const badge = document.getElementById('msg-badge');
                 badge.textContent = unreadCount;
                 badge.classList.remove('hidden');
-                triggerNotification(senderLabel, newMsg.content, 'messages');
+                triggerNotification(senderLabel, newMsg.content || 'Sent an image', 'messages');
             }
         })
         .subscribe();
