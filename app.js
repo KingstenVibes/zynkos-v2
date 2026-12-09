@@ -13,15 +13,17 @@ let notifTimeout = null;
 let lastNotifApp = 'messages';
 let soundEnabled = localStorage.getItem('zynkos_sound') !== 'false';
 let lowPowerMode = false;
+let zynkCloudConnected = true;
 let audioCtx = null;
 let musicInterval = null;
 let trackSeconds = 0;
 let systemTimezone = localStorage.getItem('zynkos_tz') || 'auto';
+let notifHistory = JSON.parse(localStorage.getItem('zynkos_notifs') || '[]');
 
 const tracks = [
-    { title: 'Midnight Glass', artist: 'ZynkOS Ambient', chords: [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]] },
-    { title: 'Liquid Horizon', artist: 'Spatial Synth', chords: [[261.63, 329.63, 392], [220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 392]] },
-    { title: 'Cupertino Drift', artist: 'System Audio', chords: [[293.66, 349.23, 440], [220, 261.63, 329.63], [246.94, 293.66, 369.99], [196, 246.94, 293.66]] }
+    { title: 'Midnight Glass', artist: 'ZynkOS Ambient', bass: 110, chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]], lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25] },
+    { title: 'Liquid Horizon', artist: 'Spatial Synth', bass: 130.81, chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]], lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99] },
+    { title: 'Cupertino Drift', artist: 'System Audio', bass: 146.83, chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]], lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880] }
 ];
 
 function getAudioContext() {
@@ -82,6 +84,54 @@ function toggleLowPowerMode() {
     document.getElementById('battery-fill').classList.toggle('lpm', lowPowerMode);
 }
 
+function initNetworkMonitor() {
+    const wifiSvg = document.getElementById('sb-wifi-icon');
+    const onlineVal = document.getElementById('wifi-online-val');
+    const typeVal = document.getElementById('wifi-type-val');
+    const speedVal = document.getElementById('wifi-speed-val');
+
+    function syncNet() {
+        const online = navigator.onLine && zynkCloudConnected;
+        wifiSvg.classList.remove('sig-med', 'sig-low', 'sig-off');
+        if (!online) {
+            wifiSvg.classList.add('sig-off');
+            if (onlineVal) onlineVal.textContent = navigator.onLine ? 'Disconnected (ZynkOS)' : 'Offline / Airplane Mode';
+            return;
+        }
+        if (onlineVal) onlineVal.textContent = 'Online';
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn) {
+            const eff = (conn.effectiveType || '4g').toUpperCase();
+            const dl = conn.downlink ? `${conn.downlink} Mbps` : 'Fast';
+            if (typeVal) typeVal.textContent = eff;
+            if (speedVal) speedVal.textContent = dl;
+            if (conn.effectiveType === '3g') wifiSvg.classList.add('sig-med');
+            if (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g') wifiSvg.classList.add('sig-low');
+        }
+    }
+
+    window.addEventListener('online', () => { syncNet(); triggerNotification('Network', 'Internet connection restored', 'settings'); });
+    window.addEventListener('offline', () => { syncNet(); triggerNotification('No Internet', 'You are currently offline', 'settings'); });
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) conn.addEventListener('change', syncNet);
+    syncNet();
+}
+initNetworkMonitor();
+
+function toggleZynkCloudNetwork() {
+    playUiTap();
+    zynkCloudConnected = !zynkCloudConnected;
+    const lbl = document.getElementById('wifi-toggle-lbl');
+    const setLbl = document.getElementById('set-wifi-status');
+    const ccBtn = document.getElementById('cc-wifi');
+    if (lbl) {
+        lbl.textContent = zynkCloudConnected ? 'Connected' : 'Disconnected';
+        lbl.style.color = zynkCloudConnected ? '#34d399' : '#ff453a';
+    }
+    if (setLbl) setLbl.textContent = zynkCloudConnected ? 'Connected' : 'Off';
+    if (ccBtn) ccBtn.classList.toggle('active', zynkCloudConnected);
+    document.getElementById('sb-wifi-icon').classList.toggle('sig-off', !zynkCloudConnected);
+}
 function initDeviceBattery() {
     const pctEl = document.getElementById('bat-pct');
     const fillEl = document.getElementById('battery-fill');
@@ -143,14 +193,12 @@ function updateSystemClock() {
 }
 updateSystemClock();
 setInterval(updateSystemClock, 1000);
+
 function toggleControlCenter(forceState) {
     playUiTap();
     const cc = document.getElementById('cc-backdrop');
-    if (typeof forceState === 'boolean') {
-        cc.classList.toggle('hidden', !forceState);
-    } else {
-        cc.classList.toggle('hidden');
-    }
+    if (typeof forceState === 'boolean') cc.classList.toggle('hidden', !forceState);
+    else cc.classList.toggle('hidden');
 }
 
 function setScreenBrightness(val) {
@@ -172,6 +220,24 @@ function openAboutBlankCloak() {
     doc.open();
     doc.write(`<!DOCTYPE html><html><head><title>New Tab</title><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:none;overflow:hidden;background:#090d16;}</style></head><body><iframe src="${window.location.href}"></iframe></body></html>`);
     doc.close();
+}
+
+function renderNotifHistory() {
+    const box = document.getElementById('notif-history-list');
+    if (!box) return;
+    if (!notifHistory.length) {
+        box.innerHTML = '<div class="list-row dim"><span>No Recent Notifications</span></div>';
+        return;
+    }
+    box.innerHTML = notifHistory.map(n => `<div class="list-row" style="flex-direction:column;align-items:flex-start;gap:2px;"><div style="font-weight:700;font-size:14px;">${n.title}</div><div class="dim-text">${n.body}</div></div>`).join('');
+}
+renderNotifHistory();
+
+function clearNotifHistory() {
+    playUiTap();
+    notifHistory = [];
+    localStorage.setItem('zynkos_notifs', '[]');
+    renderNotifHistory();
 }
 
 function updateIdlePillState() {
@@ -201,6 +267,11 @@ function triggerNotification(title, body, targetApp = 'messages') {
     lastNotifApp = targetApp;
     playChime();
 
+    notifHistory.unshift({ title, body, time: Date.now() });
+    notifHistory = notifHistory.slice(0, 25);
+    localStorage.setItem('zynkos_notifs', JSON.stringify(notifHistory));
+    renderNotifHistory();
+
     document.getElementById('di-notif-title').textContent = title;
     document.getElementById('di-notif-body').textContent = body;
     document.getElementById('di-notif-kicker').textContent = targetApp === 'mail' ? 'ZYNKMAIL • NOW' : 'ZYNKOS • NOW';
@@ -211,9 +282,7 @@ function triggerNotification(title, body, targetApp = 'messages') {
     island.classList.remove('music-open', 'live-pill');
     island.classList.add('notif-open');
 
-    notifTimeout = setTimeout(() => {
-        resetIsland();
-    }, 5000);
+    notifTimeout = setTimeout(() => { resetIsland(); }, 5000);
 }
 
 function expandMusicIsland() {
@@ -240,26 +309,61 @@ island.addEventListener('click', (e) => {
         expandMusicIsland();
     }
 });
-
-function playAmbientStep(stepIdx) {
+function playAmbientPad(chordIdx) {
     if (!soundEnabled) return;
     const ctx = getAudioContext();
     if (!ctx) return;
-    const chords = tracks[currentTrackIndex].chords;
-    const chord = chords[stepIdx % chords.length];
-    chord.forEach((freq) => {
+    const tr = tracks[currentTrackIndex];
+    const chord = tr.chords[chordIdx % tr.chords.length];
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, ctx.currentTime);
+    filter.connect(ctx.destination);
+
+    const bassOsc = ctx.createOscillator();
+    const bassGain = ctx.createGain();
+    bassOsc.type = 'triangle';
+    bassOsc.frequency.setValueAtTime(tr.bass, ctx.currentTime);
+    bassGain.gain.setValueAtTime(0.001, ctx.currentTime);
+    bassGain.gain.linearRampToValueAtTime(0.055, ctx.currentTime + 0.8);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.9);
+    bassOsc.connect(bassGain);
+    bassGain.connect(filter);
+    bassOsc.start();
+    bassOsc.stop(ctx.currentTime + 4.0);
+
+    chord.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
+        osc.type = i % 2 === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
         gain.gain.setValueAtTime(0.001, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.028, ctx.currentTime + 0.6);
-        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 3.8);
+        gain.gain.linearRampToValueAtTime(0.022, ctx.currentTime + 0.9);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 3.9);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(filter);
         osc.start();
-        osc.stop(ctx.currentTime + 3.9);
+        osc.stop(ctx.currentTime + 4.0);
     });
+}
+
+function playAmbientLead(secIdx) {
+    if (!soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const tr = tracks[currentTrackIndex];
+    const note = tr.lead[secIdx % tr.lead.length];
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(note, ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + 1.4);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 1.45);
 }
 
 function syncTrackUI() {
@@ -268,9 +372,7 @@ function syncTrackUI() {
     document.getElementById('di-track-artist').textContent = track.artist;
     document.getElementById('player-title').textContent = track.title;
     document.getElementById('player-artist').textContent = track.artist;
-    document.getElementById('w-track-name').textContent = track.title;
     document.getElementById('cc-track-title').textContent = track.title;
-    document.getElementById('w-track-status').textContent = isPlaying ? 'Playing in Dynamic Island' : 'Paused';
 
     const activeIcon = isPlaying ? pauseSvg : playSvg;
     document.getElementById('di-play-btn').innerHTML = activeIcon;
@@ -287,21 +389,21 @@ function togglePlay(e) {
     isPlaying = !isPlaying;
     clearInterval(musicInterval);
     if (isPlaying) {
-        let step = Math.floor(trackSeconds / 4);
-        playAmbientStep(step);
+        let chordStep = Math.floor(trackSeconds / 4);
+        playAmbientPad(chordStep);
+        playAmbientLead(trackSeconds);
         musicInterval = setInterval(() => {
             trackSeconds = (trackSeconds + 1) % 120;
             if (trackSeconds % 4 === 0) {
-                step++;
-                playAmbientStep(step);
+                chordStep++;
+                playAmbientPad(chordStep);
             }
+            if (trackSeconds % 2 === 0) playAmbientLead(trackSeconds / 2);
             const mins = Math.floor(trackSeconds / 60);
             const secs = String(trackSeconds % 60).padStart(2, '0');
             const rem = 120 - trackSeconds;
-            const rMins = Math.floor(rem / 60);
-            const rSecs = String(rem % 60).padStart(2, '0');
             document.getElementById('di-time-cur').textContent = `${mins}:${secs}`;
-            document.getElementById('di-time-rem').textContent = `-${rMins}:${rSecs}`;
+            document.getElementById('di-time-rem').textContent = `-${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
             document.getElementById('di-progress-fill').style.width = `${(trackSeconds / 120) * 100}%`;
         }, 1000);
     }
@@ -312,34 +414,31 @@ function nextTrack(e) {
     if (e) e.stopPropagation();
     currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
     trackSeconds = 0;
-    if (!isPlaying) {
-        togglePlay();
-    } else {
-        playAmbientStep(0);
-        syncTrackUI();
-    }
+    if (!isPlaying) togglePlay();
+    else { playAmbientPad(0); syncTrackUI(); }
 }
 
 function prevTrack(e) {
     if (e) e.stopPropagation();
     currentTrackIndex = (currentTrackIndex - 1 + tracks.length) % tracks.length;
     trackSeconds = 0;
-    if (!isPlaying) {
-        togglePlay();
-    } else {
-        playAmbientStep(0);
-        syncTrackUI();
-    }
+    if (!isPlaying) togglePlay();
+    else { playAmbientPad(0); syncTrackUI(); }
 }
 let openAppsStack = [];
 const appMetaMap = {
     messages: { name: 'zMessages', grad: 'msg-grad' },
     mail: { name: 'ZynkMail', grad: 'mail-grad' },
+    browser: { name: 'Browser', grad: 'safari-grad' },
+    weather: { name: 'Weather', grad: 'weather-grad' },
     notes: { name: 'Notes', grad: 'notes-grad' },
     calculator: { name: 'Calculator', grad: 'calc-grad' },
     calendar: { name: 'Calendar', grad: 'cal-grad' },
     clock: { name: 'Clock', grad: 'clock-grad' },
     music: { name: 'Music', grad: 'music-grad' },
+    camera: { name: 'Camera', grad: 'cam-grad' },
+    photos: { name: 'Photos', grad: 'photos-grad' },
+    voicememos: { name: 'Voice Memos', grad: 'voice-grad' },
     settings: { name: 'Settings', grad: 'settings-grad' }
 };
 
@@ -365,8 +464,29 @@ function updateHomePageDots() {
 }
 initHomePageDots();
 
+function filterAppLibrary(query) {
+    const grid = document.getElementById('app-library-grid');
+    if (!grid) return;
+    const q = (query || '').toLowerCase().trim();
+    grid.innerHTML = '';
+    Object.keys(appMetaMap).forEach(id => {
+        const meta = appMetaMap[id];
+        if (q && !meta.name.toLowerCase().includes(q)) return;
+        const btn = document.createElement('button');
+        btn.className = 'app-item';
+        btn.innerHTML = `<div class="app-squircle ${meta.grad}"></div><span class="app-label">${meta.name}</span>`;
+        btn.onclick = () => openApp(id, btn);
+        grid.appendChild(btn);
+    });
+}
+filterAppLibrary('');
+
 function setZoomOriginFromEl(el) {
-    if (!el) return;
+    if (!el || typeof el.getBoundingClientRect !== 'function') {
+        document.documentElement.style.setProperty('--zoom-x', '50%');
+        document.documentElement.style.setProperty('--zoom-y', '50%');
+        return;
+    }
     const rect = el.getBoundingClientRect();
     document.documentElement.style.setProperty('--zoom-x', Math.round(rect.left + rect.width / 2) + 'px');
     document.documentElement.style.setProperty('--zoom-y', Math.round(rect.top + rect.height / 2) + 'px');
@@ -375,7 +495,7 @@ function setZoomOriginFromEl(el) {
 function openApp(appId, triggerEl) {
     playUiTap();
     closeAppSwitcher();
-    if (triggerEl) setZoomOriginFromEl(triggerEl);
+    setZoomOriginFromEl(triggerEl);
 
     if (appMetaMap[appId] && !openAppsStack.includes(appId)) {
         openAppsStack.unshift(appId);
@@ -388,7 +508,7 @@ function openApp(appId, triggerEl) {
 
     const target = document.getElementById('app-' + appId);
     if (target) {
-        target.classList.remove('hidden');
+        target.classList.remove('hidden', 'closing');
         document.body.classList.add('app-open');
 
         if (appId === 'messages') {
@@ -402,33 +522,37 @@ function openApp(appId, triggerEl) {
         if (appId === 'settings') {
             document.getElementById('about-res-val').textContent = `${window.innerWidth}x${window.innerHeight}`;
         }
+        if (appId === 'photos') renderPhotosGallery();
     }
 }
 
 function openSettingsSub(subId, triggerEl) {
     playUiTap();
+    closeAppSwitcher();
     if (triggerEl) setZoomOriginFromEl(triggerEl);
     if (!openAppsStack.includes('settings')) openAppsStack.unshift('settings');
-    document.querySelectorAll('.app-window').forEach(win => win.classList.add('hidden'));
+    document.querySelectorAll('.app-window').forEach(win => {
+        win.classList.add('hidden');
+        win.classList.remove('closing');
+    });
     const target = document.getElementById('app-settings-' + subId);
     if (target) {
-        target.classList.remove('hidden');
+        target.classList.remove('hidden', 'closing');
         document.body.classList.add('app-open');
     }
 }
 
 function closeApp() {
     const activeWin = document.querySelector('.app-window:not(.hidden)');
+    document.body.classList.remove('app-open');
     if (!activeWin) return;
     playUiTap();
     activeWin.classList.add('closing');
-    document.body.classList.remove('app-open');
     setTimeout(() => {
         activeWin.classList.add('hidden');
         activeWin.classList.remove('closing');
-    }, 240);
+    }, 230);
 }
-
 function openAppSwitcher() {
     playUiTap();
     closeApp();
@@ -437,7 +561,7 @@ function openAppSwitcher() {
     track.innerHTML = '';
 
     if (openAppsStack.length === 0) {
-        track.innerHTML = '<div class="dim-text" style="margin:auto;">No Recently Opened Apps</div>';
+        track.innerHTML = '<div class="dim-text" style="margin:auto;">No Open Apps</div>';
     } else {
         openAppsStack.forEach(appId => {
             const meta = appMetaMap[appId];
@@ -448,24 +572,35 @@ function openAppSwitcher() {
                 <button class="switcher-close-x" onclick="terminateAppFromSwitcher(event, '${appId}')" aria-label="Close">×</button>
                 <div class="app-squircle ${meta.grad}"></div>
                 <div style="font-size:17px;font-weight:700;">${meta.name}</div>
-                <div class="dim-text" style="font-size:12px;">Tap to open • Drag up to close</div>
+                <div class="dim-text" style="font-size:12px;">Tap to open • Drag up or × to close</div>
             `;
             card.onclick = () => openApp(appId, card);
 
             let startY = 0;
-            card.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; }, { passive: true });
-            card.addEventListener('touchmove', (e) => {
-                const dy = e.touches[0].clientY - startY;
+            let dragging = false;
+            const onStart = (y) => { startY = y; dragging = true; };
+            const onMove = (y) => {
+                if (!dragging) return;
+                const dy = y - startY;
                 if (dy < 0) {
                     card.style.transform = `translateY(${dy}px)`;
                     card.style.opacity = Math.max(0.2, 1 + dy / 220);
                 }
-            }, { passive: true });
-            card.addEventListener('touchend', (e) => {
-                const dy = e.changedTouches[0].clientY - startY;
-                if (dy < -85) terminateAppFromSwitcher(null, appId);
+            };
+            const onEnd = (y) => {
+                if (!dragging) return;
+                dragging = false;
+                if (y - startY < -75) terminateAppFromSwitcher(null, appId);
                 else { card.style.transform = ''; card.style.opacity = ''; }
-            });
+            };
+
+            card.addEventListener('touchstart', (e) => onStart(e.touches[0].clientY), { passive: true });
+            card.addEventListener('touchmove', (e) => onMove(e.touches[0].clientY), { passive: true });
+            card.addEventListener('touchend', (e) => onEnd(e.changedTouches[0].clientY));
+            card.addEventListener('mousedown', (e) => { if (!e.target.closest('button')) onStart(e.clientY); });
+            window.addEventListener('mousemove', (e) => onMove(e.clientY));
+            window.addEventListener('mouseup', (e) => onEnd(e.clientY));
+
             track.appendChild(card);
         });
     }
@@ -480,24 +615,32 @@ function terminateAppFromSwitcher(e, appId) {
     openAppSwitcher();
 }
 function closeAllRunningApps() { playUiTap(); openAppsStack = []; closeAppSwitcher(); }
+
 const homeBar = document.getElementById('home-indicator-area');
-let barTouchY = 0;
-homeBar.addEventListener('touchstart', (e) => { barTouchY = e.touches[0].clientY; }, { passive: true });
-homeBar.addEventListener('touchend', (e) => {
-    const dy = e.changedTouches[0].clientY - barTouchY;
-    if (dy < -30) {
-        const hasOpenApp = Boolean(document.querySelector('.app-window:not(.hidden)'));
-        if (hasOpenApp) closeApp();
-        else openAppSwitcher();
+let barStartY = 0;
+let barActive = false;
+
+function handleHomeBarStart(y) { barStartY = y; barActive = true; }
+function handleHomeBarEnd(y) {
+    if (!barActive) return;
+    barActive = false;
+    const dy = y - barStartY;
+    const switcherOpen = !document.getElementById('app-switcher').classList.contains('hidden');
+    if (switcherOpen) {
+        closeAppSwitcher();
+        return;
+    }
+    if (dy < -24) {
+        openAppSwitcher();
     } else {
         closeApp();
     }
-});
-homeBar.addEventListener('click', () => {
-    const hasOpenApp = Boolean(document.querySelector('.app-window:not(.hidden)'));
-    if (hasOpenApp) closeApp();
-    else openAppSwitcher();
-});
+}
+
+homeBar.addEventListener('touchstart', (e) => handleHomeBarStart(e.touches[0].clientY), { passive: true });
+homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0].clientY));
+homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
+window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY); });
 
 function setWallpaper(wallClass) {
     playUiTap();
@@ -507,10 +650,124 @@ function setWallpaper(wallClass) {
         window.syncProfileSettingsToCloud({ wallpaper: wallClass });
     }
 }
-
 const savedWall = localStorage.getItem('zynkos_wall');
 if (savedWall) document.body.className = savedWall;
 
+async function fetchLiveWeather() {
+    try {
+        const res = await fetch('https://open-meteo.com');
+        const data = await res.json();
+        const cur = data.current;
+        const temp = Math.round(cur.temperature_2m) + '°';
+        const desc = cur.weather_code === 0 ? 'Clear Sky' : cur.weather_code < 4 ? 'Partly Cloudy' : 'Cloudy / Rain';
+        document.getElementById('w-weather-temp').textContent = temp;
+        document.getElementById('w-weather-desc').textContent = desc;
+        document.getElementById('weather-big-temp').textContent = temp;
+        document.getElementById('weather-big-desc').textContent = desc;
+        document.getElementById('weather-wind-hum').textContent = `Wind: ${Math.round(cur.wind_speed_10m)} mph • Humidity: ${cur.relative_humidity_2m}%`;
+    } catch (e) {}
+}
+fetchLiveWeather();
+
+function loadBrowserUrl(url) {
+    playUiTap();
+    document.getElementById('browser-url-input').value = url;
+    document.getElementById('browser-frame').src = url;
+}
+
+function navigateZynkBrowser(e) {
+    e.preventDefault();
+    let val = document.getElementById('browser-url-input').value.trim();
+    if (!val) return;
+    if (!val.startsWith('http://') && !val.startsWith('https://')) {
+        val = val.includes('.') ? 'https://' + val : 'https://wikipedia.org' + encodeURIComponent(val);
+    }
+    loadBrowserUrl(val);
+}
+
+let camStream = null;
+async function startCameraStream() {
+    playUiTap();
+    try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById('camera-video').srcObject = camStream;
+    } catch (e) {
+        triggerNotification('Camera', 'Camera permission denied or unavailable', 'camera');
+    }
+}
+
+function stopCameraStream() {
+    if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+    }
+}
+
+function capturePhotoToGallery() {
+    playUiTap();
+    const video = document.getElementById('camera-video');
+    if (!video.srcObject) return;
+    const canvas = document.getElementById('camera-canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+    const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
+    photos.unshift(dataUrl);
+    localStorage.setItem('zynkos_photos', JSON.stringify(photos.slice(0, 12)));
+    triggerNotification('Photos', 'Photo saved to gallery', 'photos');
+}
+
+function renderPhotosGallery() {
+    const grid = document.getElementById('photos-grid');
+    const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
+    if (!photos.length) {
+        grid.innerHTML = '<div class="dim-text">No photos yet. Open Camera to take one!</div>';
+        return;
+    }
+    grid.innerHTML = photos.map(src => `<img src="${src}" style="width:100%;border-radius:14px;border:1px solid rgba(255,255,255,0.2);">`).join('');
+}
+
+function clearPhotosGallery() {
+    playUiTap();
+    localStorage.removeItem('zynkos_photos');
+    renderPhotosGallery();
+}
+
+let mediaRec = null;
+let audioChunks = [];
+async function toggleVoiceRecording() {
+    playUiTap();
+    const btn = document.getElementById('voice-rec-btn');
+    const status = document.getElementById('voice-status');
+    if (mediaRec && mediaRec.state === 'recording') {
+        mediaRec.stop();
+        btn.textContent = 'Start Recording';
+        status.textContent = 'Saved recording';
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRec = new MediaRecorder(stream);
+        mediaRec.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRec.onstop = () => {
+            const blob = new Blob(audioChunks, { type: 'audio/webm' });
+            const url = URL.createObjectURL(blob);
+            const list = document.getElementById('voice-memos-list');
+            const row = document.createElement('div');
+            row.className = 'list-row';
+            row.innerHTML = `<span>Memo ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><audio controls src="${url}" style="height:30px;max-width:180px;"></audio>`;
+            list.prepend(row);
+            stream.getTracks().forEach(t => t.stop());
+        };
+        mediaRec.start();
+        btn.textContent = 'Stop Recording';
+        status.textContent = 'Recording...';
+    } catch (e) {
+        status.textContent = 'Microphone access denied';
+    }
+}
 let notesData = JSON.parse(localStorage.getItem('zynkos_notes') || '[{"id":1,"title":"Welcome to ZynkOS","body":"Tap New to create notes saved automatically on your device."}]');
 let activeNoteId = notesData[0]?.id || null;
 
@@ -613,7 +870,6 @@ function calcEquals() {
     updateCalcDisplay();
 }
 let calEvents = JSON.parse(localStorage.getItem('zynkos_events') || '[]');
-
 function renderCalendar() {
     const now = new Date();
     const year = now.getFullYear();
@@ -649,9 +905,7 @@ function renderCalendar() {
         evList.appendChild(row);
     });
 
-    document.getElementById('w-cal-sub').textContent = calEvents.length
-        ? `${calEvents.length} Event${calEvents.length > 1 ? 's' : ''} Saved`
-        : 'No Events Today';
+    document.getElementById('w-cal-sub').textContent = calEvents.length ? `${calEvents.length} Event${calEvents.length > 1 ? 's' : ''} Saved` : 'No Events Today';
 }
 
 function addCalendarEvent() {
@@ -681,14 +935,7 @@ function renderWorldClocks() {
     const list = document.getElementById('world-clocks-list');
     if (!list) return;
     const now = new Date();
-    list.innerHTML = '';
-    worldCities.forEach(city => {
-        const t = now.toLocaleTimeString([], { timeZone: city.tz, hour: 'numeric', minute: '2-digit' });
-        const row = document.createElement('div');
-        row.className = 'list-row dim';
-        row.innerHTML = `<span>${city.name}</span><span style="color:#fff;font-weight:600;font-size:18px;">${t}</span>`;
-        list.appendChild(row);
-    });
+    list.innerHTML = worldCities.map(c => `<div class="list-row dim"><span>${c.name}</span><span style="color:#fff;font-weight:600;font-size:18px;">${now.toLocaleTimeString([], { timeZone: c.tz, hour: 'numeric', minute: '2-digit' })}</span></div>`).join('');
 }
 renderWorldClocks();
 setInterval(renderWorldClocks, 1000);
@@ -701,19 +948,11 @@ function switchClockTab(tab) {
     });
 }
 
-let swRunning = false;
-let swElapsedMs = 0;
-let swInterval = null;
-let swLaps = [];
-
+let swRunning = false, swElapsedMs = 0, swInterval = null, swLaps = [];
 function formatStopwatch(ms) {
     const totalSec = Math.floor(ms / 1000);
-    const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
-    const s = String(totalSec % 60).padStart(2, '0');
-    const cs = String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
-    return `${m}:${s}.${cs}`;
+    return `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
 }
-
 function toggleStopwatch() {
     playUiTap();
     if (swRunning) {
@@ -732,48 +971,31 @@ function toggleStopwatch() {
         }, 30);
     }
 }
-
 function lapOrResetStopwatch() {
     playUiTap();
     if (swRunning) {
         swLaps.unshift(formatStopwatch(swElapsedMs));
-        const list = document.getElementById('sw-laps-list');
-        list.innerHTML = swLaps.map((l, i) => `<div class="list-row dim"><span>Lap ${swLaps.length - i}</span><span style="color:#fff;">${l}</span></div>`).join('');
+        document.getElementById('sw-laps-list').innerHTML = swLaps.map((l, i) => `<div class="list-row dim"><span>Lap ${swLaps.length - i}</span><span style="color:#fff;">${l}</span></div>`).join('');
     } else {
-        swElapsedMs = 0;
-        swLaps = [];
+        swElapsedMs = 0; swLaps = [];
         document.getElementById('sw-readout').textContent = '00:00.00';
         document.getElementById('sw-laps-list').innerHTML = '';
     }
 }
 
-let timerSeconds = 60;
-let timerRunning = false;
-let timerInterval = null;
-
-function formatTimer(sec) {
-    const m = String(Math.floor(sec / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
-    return `${m}:${s}`;
-}
-
+let timerSeconds = 60, timerRunning = false, timerInterval = null;
+function formatTimer(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
 function setTimerSeconds(sec) {
-    playUiTap();
-    clearInterval(timerInterval);
-    timerRunning = false;
-    timerSeconds = sec;
+    playUiTap(); clearInterval(timerInterval); timerRunning = false; timerSeconds = sec;
     document.getElementById('timer-readout').textContent = formatTimer(timerSeconds);
     document.getElementById('timer-toggle-btn').textContent = 'Start';
     updateIdlePillState();
 }
-
 function resetTimer() { setTimerSeconds(60); }
-
 function toggleTimer() {
     playUiTap();
     if (timerRunning) {
-        clearInterval(timerInterval);
-        timerRunning = false;
+        clearInterval(timerInterval); timerRunning = false;
         document.getElementById('timer-toggle-btn').textContent = 'Resume';
         updateIdlePillState();
     } else {
@@ -782,16 +1004,13 @@ function toggleTimer() {
         document.getElementById('timer-toggle-btn').textContent = 'Pause';
         diTimerPill.textContent = formatTimer(timerSeconds);
         updateIdlePillState();
-
         timerInterval = setInterval(() => {
             timerSeconds--;
             const formatted = formatTimer(Math.max(0, timerSeconds));
             document.getElementById('timer-readout').textContent = formatted;
             diTimerPill.textContent = formatted;
-
             if (timerSeconds <= 0) {
-                clearInterval(timerInterval);
-                timerRunning = false;
+                clearInterval(timerInterval); timerRunning = false;
                 document.getElementById('timer-toggle-btn').textContent = 'Start';
                 updateIdlePillState();
                 triggerNotification('Timer Complete', 'Your ZynkOS countdown has finished', 'clock');
