@@ -1,6 +1,7 @@
 # zynkos-v2 Credits:
 
 KingstenVibes: Developer
+
 AlexMercer12: Main Developer with Dynamic Island + Notifications (carried the entire thing)
 
 ---------------------------------------------------------------------------------------------------------------------------------
