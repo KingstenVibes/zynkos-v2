@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZynkOS</title>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="wall-aurora">
+    <div class="wallpaper-layer"></div>
+
+    <div class="status-bar">
+        <div class="sb-left" id="sb-time">9:41</div>
+        <div class="sb-right">
+            <svg class="sb-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2V10h-2v10zm4 0h2V7h-2v13zm4 0h2V4h-2v16z"/></svg>
+            <svg class="sb-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3l1.4 1.4C9.4 16.4 10.6 16 12 16s2.6.4 3.5 1.1l1.4-1.4C15.6 14.6 13.9 14 12 14s-3.6.6-4.9 1.7zm-2.8-2.8l1.4 1.4C7.3 13 9.5 12 12 12s4.7 1 6.3 2.3l1.4-1.4C17.7 11.1 15 10 12 10s-5.7 1.1-7.7 2.9zM1.5 10l1.4 1.4C5.3 9.3 8.5 8 12 8s6.7 1.3 9.1 3.4L22.5 10C19.7 7.5 16 6 12 6S4.3 7.5 1.5 10z"/></svg>
+            <div class="battery-pill"><div class="battery-fill"></div></div>
+        </div>
+    </div>
+
+    <div class="island-anchor">
+        <div class="dynamic-island" id="dynamic-island">
+            <div class="di-idle" id="di-idle">
+                <div class="di-dot"></div>
+                <span class="di-idle-text">ZynkOS</span>
+                <div class="di-eq hidden" id="di-mini-eq">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+
+            <div class="di-expanded hidden" id="di-notif-view">
+                <div class="di-notif-row">
+                    <div class="di-app-badge msg-grad">
+                        <svg viewBox="0 0 24 24" fill="white" width="20" height="20"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                    </div>
+                    <div class="di-notif-text">
+                        <div class="di-title" id="di-notif-title">Messages</div>
+                        <div class="di-sub" id="di-notif-body">Welcome to ZynkOS 2.0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="di-expanded hidden" id="di-music-view">
+                <div class="di-music-top">
+                    <div class="di-album-art">
+                        <svg viewBox="0 0 24 24" fill="white" width="20" height="20"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                    </div>
+                    <div class="di-track-info">
+                        <div class="di-title" id="di-track-title">Midnight Glass</div>
+                        <div class="di-sub" id="di-track-artist">ZynkOS Ambient</div>
+                    </div>
+                    <div class="di-eq active">
+                        <span></span><span></span><span></span><span></span>
+                    </div>
+                </div>
+                <div class="di-progress-bar">
+                    <div class="di-progress-fill" id="di-progress-fill"></div>
+                </div>
+                <div class="di-music-controls">
+                    <button class="di-ctrl-btn" onclick="prevTrack(event)" aria-label="Previous">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <button class="di-ctrl-btn play" id="di-play-btn" onclick="togglePlay(event)" aria-label="Play or Pause">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                    <button class="di-ctrl-btn" onclick="nextTrack(event)" aria-label="Next">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="home-screen" id="home-screen">
+        <div class="widget-row">
+            <div class="glass-widget clock-widget">
+                <div class="w-day" id="w-day">TUESDAY</div>
+                <div class="w-date" id="w-date">8</div>
+                <div class="w-sub">ZynkOS 2.0 Ready</div>
+            </div>
+            <div class="glass-widget music-widget" onclick="expandMusicIsland()">
+                <div class="w-tag">NOW PLAYING</div>
+                <div class="w-track" id="w-track-name">Midnight Glass</div>
+                <div class="w-sub" id="w-track-status">Tap to open Dynamic Island</div>
+            </div>
+        </div>
+        <div class="app-grid">
+            <button class="app-item" onclick="openApp('messages')">
+                <div class="app-squircle msg-grad">
+                    <span class="badge" id="msg-badge">1</span>
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                </div>
+                <span class="app-label">Messages</span>
+            </button>
+
+            <button class="app-item" onclick="openApp('music')">
+                <div class="app-squircle music-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>
+                <span class="app-label">Music</span>
+            </button>
+
+            <button class="app-item" onclick="openApp('settings')">
+                <div class="app-squircle settings-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                </div>
+                <span class="app-label">Settings</span>
+            </button>
+
+            <button class="app-item" onclick="triggerNotification('ZynkOS System', 'Dynamic Island live alert active')">
+                <div class="app-squircle alert-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+                </div>
+                <span class="app-label">Activity</span>
+            </button>
+        </div>
+
+        <div class="glass-dock">
+            <button class="app-item" onclick="openApp('messages')" aria-label="Messages">
+                <div class="app-squircle msg-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                </div>
+            </button>
+            <button class="app-item" onclick="openApp('music')" aria-label="Music">
+                <div class="app-squircle music-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>
+            </button>
+            <button class="app-item" onclick="openApp('settings')" aria-label="Settings">
+                <div class="app-squircle settings-grad">
+                    <svg viewBox="0 0 24 24" fill="white"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                </div>
+            </button>
+        </div>
+    </main>
+
+    <section class="app-window hidden" id="app-messages">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg>
+                <span>Home</span>
+            </button>
+            <h2>Messages</h2>
+            <div style="width: 65px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-card center-placeholder">
+                <div class="hero-icon-box msg-grad">
+                    <svg viewBox="0 0 24 24" fill="white" width="36" height="36"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                </div>
+                <h3>ZynkOS Live Chat</h3>
+                <p>Ready for Phase 3 Supabase integration. Incoming messages will pop directly through your Dynamic Island.</p>
+                <button class="ios-btn" onclick="triggerNotification('Alex', 'Hey! Are you testing the new ZynkOS?')">Simulate Incoming Message</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-window hidden" id="app-music">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg>
+                <span>Home</span>
+            </button>
+            <h2>Music</h2>
+            <div style="width: 65px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="glass-card player-card">
+                <div class="album-hero">
+                    <svg viewBox="0 0 24 24" fill="white" width="46" height="46"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>
+                <h3 id="player-title">Midnight Glass</h3>
+                <p id="player-artist">ZynkOS Ambient</p>
+                <div class="player-controls">
+                    <button class="ios-circle-btn" onclick="prevTrack(event)" aria-label="Previous">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <button class="ios-circle-btn main" id="app-play-btn" onclick="togglePlay(event)" aria-label="Play or Pause">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                    <button class="ios-circle-btn" onclick="nextTrack(event)" aria-label="Next">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                    </button>
+                </div>
+                <button class="ios-btn secondary" onclick="closeApp(); expandMusicIsland();">Minimize to Dynamic Island</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-window hidden" id="app-settings">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg>
+                <span>Home</span>
+            </button>
+            <h2>Settings</h2>
+            <div style="width: 65px;"></div>
+        </div>
+        <div class="app-body settings-scroll">
+            <div class="settings-group-title">WALLPAPER</div>
+            <div class="glass-list">
+                <button class="list-row" onclick="setWallpaper('wall-aurora')">
+                    <span>Aurora Glass (Default)</span>
+                    <span class="swatch aurora"></span>
+                </button>
+                <button class="list-row" onclick="setWallpaper('wall-sunset')">
+                    <span>Solar Dusk</span>
+                    <span class="swatch sunset"></span>
+                </button>
+                <button class="list-row" onclick="setWallpaper('wall-ocean')">
+                    <span>Deep Liquid Blue</span>
+                    <span class="swatch ocean"></span>
+                </button>
+                <button class="list-row" onclick="setWallpaper('wall-midnight')">
+                    <span>Obsidian Titanium</span>
+                    <span class="swatch midnight"></span>
+                </button>
+            </div>
+
+            <div class="settings-group-title">NEXT PHASES</div>
+            <div class="glass-list">
+                <div class="list-row dim">
+                    <span>ZynkOS Account & Passcode Lock</span>
+                    <span class="row-arrow">
+                        <span>Phase 2</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="home-indicator-area" onclick="closeApp()">
+        <div class="home-indicator"></div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
