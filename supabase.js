@@ -42,7 +42,7 @@ async function resolveLoginEmail(identifier) {
 }
 
 window.syncProfileSettingsToCloud = async function(updates) {
-    if (!currentUser || !currentUser.id) return;
+    if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
     await sbClient.from('profiles').update(updates).eq('id', currentUser.id);
 };
 
@@ -134,6 +134,7 @@ window.supabaseSignOutAction = async function() {
     syncAccountAndSecurityUI();
     updateAppGates();
 };
+
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
@@ -168,7 +169,7 @@ function toggleDmPicker() {
 }
 
 async function loadDmDirectory() {
-    if (!currentUser) return;
+    if (!currentUser || !zynkCloudConnected) return;
     const { data } = await sbClient
         .from('profiles')
         .select('id, username, display_name')
@@ -207,6 +208,7 @@ function ensureDmTab(userId, label) {
 }
 
 async function loadThreadMessages(threadKey) {
+    if (!zynkCloudConnected) return;
     const stream = document.getElementById('chat-stream');
     stream.innerHTML = '';
 
@@ -263,6 +265,10 @@ function selectChatThread(threadKey, label) {
 async function sendChatMessage(e) {
     e.preventDefault();
     if (!currentUser || !currentUser.id) return;
+    if (!zynkCloudConnected) {
+        triggerNotification('Network Off', 'Turn on ZynkOS Cloud Sync in Settings', 'settings');
+        return;
+    }
 
     const input = document.getElementById('chat-input');
     const content = input.value.trim();
@@ -315,7 +321,7 @@ function switchMailBox(box) {
 }
 
 async function loadZynkMail(box) {
-    if (!currentUser || !currentUser.id) return;
+    if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
     const listView = document.getElementById('mail-list-view');
     listView.innerHTML = '';
 
@@ -361,6 +367,10 @@ async function loadZynkMail(box) {
 async function sendZynkMail(e) {
     e.preventDefault();
     if (!currentUser || !currentUser.id) return;
+    if (!zynkCloudConnected) {
+        triggerNotification('Network Off', 'Turn on ZynkOS Cloud Sync in Settings', 'settings');
+        return;
+    }
 
     let toAddr = document.getElementById('mail-to').value.trim().toLowerCase();
     if (!toAddr.includes('@')) toAddr += '@zynkos.me';
@@ -394,6 +404,7 @@ function subscribeToRealtime() {
     chatSubscription = sbClient
         .channel('public:messages')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async (payload) => {
+            if (!zynkCloudConnected) return;
             const newMsg = payload.new;
             const isDm = Boolean(newMsg.recipient_id);
             if (isDm && currentUser && newMsg.user_id !== currentUser.id && newMsg.recipient_id !== currentUser.id) return;
@@ -434,6 +445,7 @@ function subscribeToRealtime() {
     mailSubscription = sbClient
         .channel('public:mails')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mails' }, async (payload) => {
+            if (!zynkCloudConnected) return;
             const newMail = payload.new;
             if (!currentUser || newMail.recipient_zynk_email.toLowerCase() !== currentUser.zynk_email.toLowerCase()) return;
 
