@@ -13,17 +13,43 @@ let notifTimeout = null;
 let lastNotifApp = 'messages';
 let soundEnabled = localStorage.getItem('zynkos_sound') !== 'false';
 let lowPowerMode = false;
+let currentBrightness = 100;
+let masterVolume = 0.8;
 let zynkCloudConnected = true;
 let audioCtx = null;
 let musicInterval = null;
 let trackSeconds = 0;
 let systemTimezone = localStorage.getItem('zynkos_tz') || 'auto';
 let notifHistory = JSON.parse(localStorage.getItem('zynkos_notifs') || '[]');
+let lofiAudioEl = new Audio();
+lofiAudioEl.crossOrigin = 'anonymous';
+lofiAudioEl.loop = true;
 
 const tracks = [
-    { title: 'Midnight Glass', artist: 'ZynkOS Ambient', bass: 110, chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]], lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25] },
-    { title: 'Liquid Horizon', artist: 'Spatial Synth', bass: 130.81, chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]], lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99] },
-    { title: 'Cupertino Drift', artist: 'System Audio', bass: 146.83, chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]], lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880] }
+    {
+        title: 'Chill Lo-Fi Study',
+        artist: 'ZynkOS Radio • Royalty-Free',
+        url: 'https://pixabay.com',
+        bass: 110,
+        chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]],
+        lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25]
+    },
+    {
+        title: 'Midnight Rain Ambient',
+        artist: 'ZynkOS Radio • Royalty-Free',
+        url: 'https://pixabay.com',
+        bass: 130.81,
+        chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]],
+        lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99]
+    },
+    {
+        title: 'Soft Coffee Beats',
+        artist: 'ZynkOS Radio • Royalty-Free',
+        url: 'https://pixabay.com',
+        bass: 146.83,
+        chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]],
+        lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880]
+    }
 ];
 
 function getAudioContext() {
@@ -35,8 +61,16 @@ function getAudioContext() {
     return audioCtx;
 }
 
+function setSystemVolume(val) {
+    const num = Number(val);
+    masterVolume = Math.max(0, Math.min(1, num / 100));
+    lofiAudioEl.volume = masterVolume;
+    const fill = document.getElementById('cc-vol-fill');
+    if (fill) fill.style.height = num + '%';
+}
+
 function playUiTap() {
-    if (!soundEnabled) return;
+    if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
@@ -44,7 +78,7 @@ function playUiTap() {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(680, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.04);
-    gain.gain.setValueAtTime(0.045, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05 * masterVolume, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -53,7 +87,7 @@ function playUiTap() {
 }
 
 function playChime() {
-    if (!soundEnabled) return;
+    if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
@@ -61,7 +95,7 @@ function playChime() {
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(587.33, ctx.currentTime);
     osc.frequency.setValueAtTime(880, ctx.currentTime + 0.11);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.setValueAtTime(0.09 * masterVolume, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -82,6 +116,14 @@ function toggleLowPowerMode() {
     lowPowerMode = !lowPowerMode;
     document.getElementById('lpm-status-lbl').textContent = lowPowerMode ? 'On' : 'Off';
     document.getElementById('battery-fill').classList.toggle('lpm', lowPowerMode);
+    if (lowPowerMode) {
+        if (typeof openAppsStack !== 'undefined') {
+            openAppsStack = openAppsStack.filter(id => id === 'settings');
+        }
+        const halved = Math.max(25, Math.round(currentBrightness * 0.5));
+        setScreenBrightness(halved);
+        triggerNotification('Low Power Mode', 'Closed background apps & lowered brightness', 'settings');
+    }
 }
 
 function initNetworkMonitor() {
@@ -138,28 +180,25 @@ function toggleZynkCloudNetwork() {
     document.getElementById('sb-wifi-icon').classList.toggle('sig-off', !zynkCloudConnected);
 }
 function playChargingDing() {
-    if (!soundEnabled) return;
+    if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc1.type = 'sine';
-    osc2.type = 'triangle';
-    osc1.frequency.setValueAtTime(523.25, now);
-    osc1.frequency.setValueAtTime(783.99, now + 0.12);
-    osc2.frequency.setValueAtTime(1046.5, now + 0.12);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.56);
-    osc2.stop(now + 0.56);
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        const start = now + idx * 0.055;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.08 * masterVolume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.65);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.68);
+    });
 }
 
 function initDeviceBattery() {
@@ -247,10 +286,13 @@ function toggleControlCenter(forceState) {
 
 function setScreenBrightness(val) {
     const num = Number(val);
+    currentBrightness = num;
     const darkness = ((100 - num) / 100) * 0.72;
     document.getElementById('brightness-overlay').style.opacity = darkness.toFixed(2);
     document.getElementById('cc-brightness-range').value = num;
     document.getElementById('set-brightness-range').value = num;
+    const fill = document.getElementById('cc-bright-fill');
+    if (fill) fill.style.height = num + '%';
 }
 
 function openAboutBlankCloak() {
@@ -353,15 +395,16 @@ island.addEventListener('click', (e) => {
         expandMusicIsland();
     }
 });
-function playAmbientPad(chordIdx) {
-    if (!soundEnabled) return;
+
+function playLofiChord(chordIdx) {
+    if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const tr = tracks[currentTrackIndex];
     const chord = tr.chords[chordIdx % tr.chords.length];
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(620, ctx.currentTime);
+    filter.frequency.setValueAtTime(540, ctx.currentTime);
     filter.connect(ctx.destination);
 
     const bassOsc = ctx.createOscillator();
@@ -369,7 +412,7 @@ function playAmbientPad(chordIdx) {
     bassOsc.type = 'triangle';
     bassOsc.frequency.setValueAtTime(tr.bass, ctx.currentTime);
     bassGain.gain.setValueAtTime(0.001, ctx.currentTime);
-    bassGain.gain.linearRampToValueAtTime(0.055, ctx.currentTime + 0.8);
+    bassGain.gain.linearRampToValueAtTime(0.06 * masterVolume, ctx.currentTime + 0.6);
     bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.9);
     bassOsc.connect(bassGain);
     bassGain.connect(filter);
@@ -382,7 +425,7 @@ function playAmbientPad(chordIdx) {
         osc.type = i % 2 === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
         gain.gain.setValueAtTime(0.001, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.022, ctx.currentTime + 0.9);
+        gain.gain.linearRampToValueAtTime(0.024 * masterVolume, ctx.currentTime + 0.8);
         gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 3.9);
         osc.connect(gain);
         gain.connect(filter);
@@ -391,8 +434,8 @@ function playAmbientPad(chordIdx) {
     });
 }
 
-function playAmbientLead(secIdx) {
-    if (!soundEnabled) return;
+function playLofiNote(secIdx) {
+    if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const tr = tracks[currentTrackIndex];
@@ -402,12 +445,12 @@ function playAmbientLead(secIdx) {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(note, ctx.currentTime);
     gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 0.15);
-    gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + 1.4);
+    gain.gain.linearRampToValueAtTime(0.02 * masterVolume, ctx.currentTime + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + 1.3);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 1.45);
+    osc.stop(ctx.currentTime + 1.35);
 }
 
 function syncTrackUI() {
@@ -434,21 +477,21 @@ function togglePlay(e) {
     clearInterval(musicInterval);
     if (isPlaying) {
         let chordStep = Math.floor(trackSeconds / 4);
-        playAmbientPad(chordStep);
-        playAmbientLead(trackSeconds);
+        playLofiChord(chordStep);
+        playLofiNote(trackSeconds);
         musicInterval = setInterval(() => {
-            trackSeconds = (trackSeconds + 1) % 120;
+            trackSeconds = (trackSeconds + 1) % 150;
             if (trackSeconds % 4 === 0) {
                 chordStep++;
-                playAmbientPad(chordStep);
+                playLofiChord(chordStep);
             }
-            if (trackSeconds % 2 === 0) playAmbientLead(trackSeconds / 2);
+            if (trackSeconds % 2 === 0) playLofiNote(trackSeconds / 2);
             const mins = Math.floor(trackSeconds / 60);
             const secs = String(trackSeconds % 60).padStart(2, '0');
-            const rem = 120 - trackSeconds;
+            const rem = 150 - trackSeconds;
             document.getElementById('di-time-cur').textContent = `${mins}:${secs}`;
             document.getElementById('di-time-rem').textContent = `-${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
-            document.getElementById('di-progress-fill').style.width = `${(trackSeconds / 120) * 100}%`;
+            document.getElementById('di-progress-fill').style.width = `${(trackSeconds / 150) * 100}%`;
         }, 1000);
     }
     syncTrackUI();
@@ -459,7 +502,7 @@ function nextTrack(e) {
     currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
     trackSeconds = 0;
     if (!isPlaying) togglePlay();
-    else { playAmbientPad(0); syncTrackUI(); }
+    else { playLofiChord(0); syncTrackUI(); }
 }
 
 function prevTrack(e) {
@@ -467,9 +510,8 @@ function prevTrack(e) {
     currentTrackIndex = (currentTrackIndex - 1 + tracks.length) % tracks.length;
     trackSeconds = 0;
     if (!isPlaying) togglePlay();
-    else { playAmbientPad(0); syncTrackUI(); }
+    else { playLofiChord(0); syncTrackUI(); }
 }
-
 function setWeatherUnavailable(reason) {
     document.getElementById('w-weather-city').textContent = 'WEATHER';
     document.getElementById('w-weather-temp').textContent = '--°';
@@ -533,23 +575,25 @@ function requestLiveWeather(userInitiated = false) {
     );
 }
 requestLiveWeather(false);
+
 let openAppsStack = [];
 const appMetaMap = {
-    messages: { name: 'zMessages', grad: 'msg-grad' },
-    mail: { name: 'ZynkMail', grad: 'mail-grad' },
-    browser: { name: 'Browser', grad: 'safari-grad' },
-    weather: { name: 'Weather', grad: 'weather-grad' },
-    notes: { name: 'Notes', grad: 'notes-grad' },
-    calculator: { name: 'Calculator', grad: 'calc-grad' },
-    calendar: { name: 'Calendar', grad: 'cal-grad' },
-    clock: { name: 'Clock', grad: 'clock-grad' },
-    music: { name: 'Music', grad: 'music-grad' },
-    camera: { name: 'Camera', grad: 'cam-grad' },
-    photos: { name: 'Photos', grad: 'photos-grad' },
-    voicememos: { name: 'Voice Memos', grad: 'voice-grad' },
-    terminal: { name: 'Terminal', grad: 'term-grad' },
-    sketch: { name: 'Sketchpad', grad: 'sketch-grad' },
-    settings: { name: 'Settings', grad: 'settings-grad' }
+    messages: { name: 'zMessages', grad: 'msg-grad', svg: '<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>' },
+    mail: { name: 'ZynkMail', grad: 'mail-grad', svg: '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>' },
+    phone: { name: 'Phone', grad: 'phone-grad', svg: '<path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>' },
+    browser: { name: 'ZynkSafari', grad: 'safari-grad', svg: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/>' },
+    weather: { name: 'Weather', grad: 'weather-grad', svg: '<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/>' },
+    notes: { name: 'Notes', grad: 'notes-grad', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"/>' },
+    calculator: { name: 'Calculator', grad: 'calc-grad', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14H7v-2h4v2zm6 0h-4v-6h4v6z"/>' },
+    calendar: { name: 'Calendar', grad: 'cal-grad', svg: '<path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/>' },
+    clock: { name: 'Clock', grad: 'clock-grad', svg: '<path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>' },
+    music: { name: 'Music', grad: 'music-grad', svg: '<path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>' },
+    camera: { name: 'Camera', grad: 'cam-grad', svg: '<path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/>' },
+    photos: { name: 'Photos', grad: 'photos-grad', svg: '<path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>' },
+    voicememos: { name: 'Voice Memos', grad: 'voice-grad', svg: '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>' },
+    terminal: { name: 'Terminal', grad: 'term-grad', svg: '<path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7.5 17l-1.4-1.4L9.7 12 6.1 8.4 7.5 7l5 5-5 5z"/>' },
+    sketch: { name: 'Sketchpad', grad: 'sketch-grad', svg: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"/>' },
+    settings: { name: 'Settings', grad: 'settings-grad', svg: '<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>' }
 };
 
 function initHomePageDots() {
@@ -584,7 +628,7 @@ function filterAppLibrary(query) {
         if (q && !meta.name.toLowerCase().includes(q)) return;
         const btn = document.createElement('button');
         btn.className = 'app-item';
-        btn.innerHTML = `<div class="app-squircle ${meta.grad}"></div><span class="app-label">${meta.name}</span>`;
+        btn.innerHTML = `<div class="app-squircle ${meta.grad}"><svg viewBox="0 0 24 24" fill="white">${meta.svg}</svg></div><span class="app-label">${meta.name}</span>`;
         btn.onclick = () => openApp(id);
         grid.appendChild(btn);
     });
@@ -621,6 +665,7 @@ function openApp(appId) {
             document.getElementById('about-res-val').textContent = `${window.innerWidth}x${window.innerHeight}`;
         }
         if (appId === 'photos') renderPhotosGallery();
+        if (appId === 'phone' && typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
     }
 }
 
@@ -668,7 +713,7 @@ function openAppSwitcher() {
             card.className = 'switcher-card';
             card.innerHTML = `
                 <button class="switcher-close-x" onclick="terminateAppFromSwitcher(event, '${appId}')" aria-label="Close">×</button>
-                <div class="app-squircle ${meta.grad}"></div>
+                <div class="app-squircle ${meta.grad}"><svg viewBox="0 0 24 24" fill="white">${meta.svg}</svg></div>
                 <div style="font-size:17px;font-weight:700;">${meta.name}</div>
                 <div class="dim-text" style="font-size:12px;">Tap to open • Drag up or × to close</div>
             `;
@@ -712,27 +757,19 @@ function terminateAppFromSwitcher(e, appId) {
     openAppSwitcher();
 }
 function closeAllRunningApps() { playUiTap(); openAppsStack = []; closeAppSwitcher(); }
-const homeBar = document.getElementById('home-indicator-area');
-let barStartY = 0;
-let barActive = false;
 
+const homeBar = document.getElementById('home-indicator-area');
+let barStartY = 0, barActive = false;
 function handleHomeBarStart(y) { barStartY = y; barActive = true; }
 function handleHomeBarEnd(y) {
     if (!barActive) return;
     barActive = false;
     const dy = y - barStartY;
     const switcherOpen = !document.getElementById('app-switcher').classList.contains('hidden');
-    if (switcherOpen) {
-        closeAppSwitcher();
-        return;
-    }
-    if (dy < -24) {
-        openAppSwitcher();
-    } else {
-        closeApp();
-    }
+    if (switcherOpen) { closeAppSwitcher(); return; }
+    if (dy < -24) openAppSwitcher();
+    else closeApp();
 }
-
 homeBar.addEventListener('touchstart', (e) => handleHomeBarStart(e.touches[0].clientY), { passive: true });
 homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0].clientY));
 homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
@@ -749,20 +786,56 @@ function setWallpaper(wallClass) {
 const savedWall = localStorage.getItem('zynkos_wall');
 if (savedWall) document.body.className = savedWall;
 
-function loadBrowserUrl(url) {
+function openZHorizonStart() {
     playUiTap();
-    document.getElementById('browser-url-input').value = url;
-    document.getElementById('browser-frame').src = url;
+    document.getElementById('browser-url-input').value = '';
+    document.getElementById('zhorizon-start-view').classList.remove('hidden');
+    document.getElementById('safari-results-view').classList.add('hidden');
 }
 
-function navigateZynkBrowser(e) {
-    e.preventDefault();
-    let val = document.getElementById('browser-url-input').value.trim();
-    if (!val) return;
-    if (!val.startsWith('http://') && !val.startsWith('https://')) {
-        val = val.includes('.') ? 'https://' + val : 'https://wikipedia.org' + encodeURIComponent(val);
+function quickSafariSearch(term) {
+    document.getElementById('browser-url-input').value = term;
+    searchZynkSafari();
+}
+
+async function searchZynkSafari(e) {
+    if (e) e.preventDefault();
+    const q = document.getElementById('browser-url-input').value.trim();
+    if (!q) { openZHorizonStart(); return; }
+    playUiTap();
+
+    if (/^https?:\/\//i.test(q) || (!q.includes(' ') && q.includes('.'))) {
+        const dest = /^https?:\/\//i.test(q) ? q : 'https://' + q;
+        window.open(dest, '_blank', 'noopener,noreferrer');
+        return;
     }
-    loadBrowserUrl(val);
+
+    document.getElementById('zhorizon-start-view').classList.add('hidden');
+    const resView = document.getElementById('safari-results-view');
+    const list = document.getElementById('safari-results-list');
+    resView.classList.remove('hidden');
+    document.getElementById('safari-query-label').textContent = `DuckDuckGo: "${q}"`;
+    document.getElementById('safari-ext-ddg').href = 'https://duckduckgo.com' + encodeURIComponent(q);
+    list.innerHTML = '<div class="list-row dim"><span>Searching DuckDuckGo...</span></div>';
+
+    try {
+        const resp = await fetch('https://duckduckgo.com' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1');
+        const data = await resp.json();
+        const items = [];
+        if (data.AbstractText) {
+            items.push({ title: data.Heading || q, text: data.AbstractText, url: data.AbstractURL || 'https://duckduckgo.com' + encodeURIComponent(q) });
+        }
+        (data.RelatedTopics || []).forEach(t => {
+            if (t.Text && t.FirstURL) items.push({ title: t.Text.split(' - ')[0], text: t.Text, url: t.FirstURL });
+        });
+        if (!items.length) {
+            list.innerHTML = `<div class="list-row" style="flex-direction:column;align-items:flex-start;gap:6px;"><div style="font-weight:700;">No instant summary for "${q}"</div><a href="https://duckduckgo.com{encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer" class="ios-link-btn">View full web results on DuckDuckGo</a></div>`;
+            return;
+        }
+        list.innerHTML = items.slice(0, 12).map(it => `<a href="${it.url}" target="_blank" rel="noopener noreferrer" class="list-row" style="flex-direction:column;align-items:flex-start;gap:4px;text-decoration:none;"><div style="font-weight:700;color:#60a5fa;">${it.title}</div><div class="dim-text">${it.text}</div></a>`).join('');
+    } catch (err) {
+        list.innerHTML = `<div class="list-row"><a href="https://duckduckgo.com{encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer" class="ios-link-btn">Open "${q}" on DuckDuckGo</a></div>`;
+    }
 }
 
 let camStream = null;
@@ -775,14 +848,7 @@ async function startCameraStream() {
         triggerNotification('Camera', 'Camera permission denied or unavailable', 'camera');
     }
 }
-
-function stopCameraStream() {
-    if (camStream) {
-        camStream.getTracks().forEach(t => t.stop());
-        camStream = null;
-    }
-}
-
+function stopCameraStream() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
 function capturePhotoToGallery() {
     playUiTap();
     const video = document.getElementById('camera-video');
@@ -814,8 +880,7 @@ function clearPhotosGallery() {
     renderPhotosGallery();
 }
 
-let mediaRec = null;
-let audioChunks = [];
+let mediaRec = null, audioChunks = [];
 async function toggleVoiceRecording() {
     playUiTap();
     const btn = document.getElementById('voice-rec-btn');
@@ -860,8 +925,8 @@ function runTerminalCmd(e) {
     const low = cmd.toLowerCase();
     let reply = `Unknown command: ${cmd}. Type "help".`;
     if (low === 'help') reply = 'Commands: help, whoami, status, date, clear, open [app]';
-    else if (low === 'whoami') reply = currentUser ? `${currentUser.username} (${currentUser.zynk_email})` : 'guest@zynkos.me';
-    else if (low === 'status') reply = `ZynkOS 2.0.6 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
+    else if (low === 'whoami') reply = currentUser ? `${currentUser.username} (${currentUser.zynk_email}) • ${currentUser.phone_number || ''}` : 'guest@zynkos.me';
+    else if (low === 'status') reply = `ZynkOS 2.0.7 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
     else if (low === 'date') reply = new Date().toString();
     else if (low === 'clear') { out.innerHTML = ''; return; }
     else if (low.startsWith('open ')) {
@@ -872,14 +937,9 @@ function runTerminalCmd(e) {
     out.scrollTop = out.scrollHeight;
 }
 
-let sketchColor = '#ffffff';
-let sketchDrawing = false;
+let sketchColor = '#ffffff', sketchDrawing = false;
 function setSketchColor(c) { playUiTap(); sketchColor = c; }
-function clearSketchCanvas() {
-    playUiTap();
-    const cvs = document.getElementById('sketch-canvas');
-    if (cvs) cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
-}
+function clearSketchCanvas() { playUiTap(); const cvs = document.getElementById('sketch-canvas'); if (cvs) cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height); }
 function saveSketchToPhotos() {
     playUiTap();
     const cvs = document.getElementById('sketch-canvas');
@@ -893,20 +953,12 @@ function saveSketchToPhotos() {
     const cvs = document.getElementById('sketch-canvas');
     if (!cvs) return;
     const ctx = cvs.getContext('2d');
-    const pos = (e) => {
-        const r = cvs.getBoundingClientRect();
-        const t = e.touches ? e.touches[0] : e;
-        return { x: (t.clientX - r.left) * (cvs.width / r.width), y: (t.clientY - r.top) * (cvs.height / r.height) };
-    };
+    const pos = (e) => { const r = cvs.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: (t.clientX - r.left) * (cvs.width / r.width), y: (t.clientY - r.top) * (cvs.height / r.height) }; };
     const start = (e) => { sketchDrawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
     const move = (e) => { if (!sketchDrawing) return; const p = pos(e); ctx.strokeStyle = sketchColor; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); };
     const end = () => { sketchDrawing = false; };
-    cvs.addEventListener('mousedown', start);
-    cvs.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', end);
-    cvs.addEventListener('touchstart', start, { passive: true });
-    cvs.addEventListener('touchmove', move, { passive: true });
-    window.addEventListener('touchend', end);
+    cvs.addEventListener('mousedown', start); cvs.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    cvs.addEventListener('touchstart', start, { passive: true }); cvs.addEventListener('touchmove', move, { passive: true }); window.addEventListener('touchend', end);
 })();
 let notesData = JSON.parse(localStorage.getItem('zynkos_notes') || '[{"id":1,"title":"Welcome to ZynkOS","body":"Tap New to create notes saved automatically on your device."}]');
 let activeNoteId = notesData[0]?.id || null;
@@ -1003,6 +1055,7 @@ function calcEquals() {
     calcOperator = null; calcPrev = null; calcResetNext = true;
     updateCalcDisplay();
 }
+
 let calEvents = JSON.parse(localStorage.getItem('zynkos_events') || '[]');
 function renderCalendar() {
     const now = new Date();
@@ -1100,6 +1153,12 @@ function setTimerSeconds(sec) {
     document.getElementById('timer-toggle-btn').textContent = 'Start';
     updateIdlePillState();
 }
+function applyCustomTimer() {
+    const mins = Math.max(0, parseInt(document.getElementById('custom-timer-min').value || '0', 10));
+    const secs = Math.max(0, parseInt(document.getElementById('custom-timer-sec').value || '0', 10));
+    const total = mins * 60 + secs;
+    if (total > 0) setTimerSeconds(total);
+}
 function resetTimer() { setTimerSeconds(60); }
 function toggleTimer() {
     playUiTap();
@@ -1152,11 +1211,12 @@ function syncAccountAndSecurityUI() {
     if (currentUser) {
         const name = currentUser.display_name || currentUser.username || 'ZynkOS User';
         const zynkMail = currentUser.zynk_email || `${(currentUser.username || 'user').toLowerCase()}@zynkos.me`;
+        const phoneNum = currentUser.phone_number || 'Assigning...';
         const preset = currentUser.avatar_preset || 'grad-blue';
         const initial = name[0].toUpperCase();
 
         setDisplayName.textContent = name;
-        setSubText.textContent = zynkMail;
+        setSubText.textContent = `${zynkMail} • ${phoneNum}`;
         setAvatar.textContent = initial;
         acctAvatar.textContent = initial;
         applyAvatarClass(setAvatar, preset);
@@ -1164,14 +1224,17 @@ function syncAccountAndSecurityUI() {
 
         document.getElementById('acct-name').textContent = name;
         document.getElementById('acct-zynk-email').textContent = zynkMail;
+        document.getElementById('acct-phone-number').textContent = phoneNum;
         document.getElementById('acct-email').textContent = currentUser.email || '';
         document.getElementById('edit-display-name').value = name;
+        const myPhoneEl = document.getElementById('my-zynk-phone');
+        if (myPhoneEl) myPhoneEl.textContent = phoneNum;
 
         authLoggedOut.classList.add('hidden');
         authLoggedIn.classList.remove('hidden');
     } else {
         setDisplayName.textContent = 'Sign in to ZynkOS';
-        setSubText.textContent = 'ZynkOS ID, @zynkos.me, & Profile';
+        setSubText.textContent = 'ZynkOS ID, @zynkos.me, & Phone';
         setAvatar.textContent = 'Z';
         applyAvatarClass(setAvatar, 'grad-blue');
         authLoggedOut.classList.remove('hidden');
