@@ -1,18 +1,34 @@
 const SUPABASE_URL = 'https://ykduoizuqkdlvokczzmo.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZHVvaXp1cWtkbHZva2N6em1vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NzM4ODAsImV4cCI6MjExMjM0OTg4MH0.xbi4bb5NmQbTfWopFYfN4KDUn2P6UdVdlJXBo_7-um0';
 
-
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let activeThread = 'ch:general';
 let activeMailBox = 'inbox';
 let chatSubscription = null;
 let mailSubscription = null;
+let callChannel = null;
 let unreadCount = 0;
 let unreadMailCount = 0;
 let lastPublicMsgTs = 0;
 let pendingChatImage = null;
 let pendingMailImage = null;
+let directoryUsers = [];
+let userGroups = [];
+
+async function generateUniqueZynkPhone() {
+    let midDigits = 3;
+    for (let attempt = 0; attempt < 25; attempt++) {
+        if (attempt === 15) midDigits = 4;
+        const maxMid = Math.pow(10, midDigits);
+        const mid = String(Math.floor(Math.random() * maxMid)).padStart(midDigits, '0');
+        const end = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+        const candidate = `996567-${mid}-${end}`;
+        const { data } = await sbClient.from('profiles').select('id').eq('phone_number', candidate).maybeSingle();
+        if (!data) return candidate;
+    }
+    return `996567-${Date.now().toString().slice(-4)}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
 
 function compressImageFile(file) {
     return new Promise((resolve) => {
@@ -77,11 +93,11 @@ function updateAppGates() {
 async function resolveLoginEmail(identifier) {
     const clean = identifier.trim().toLowerCase();
     if (clean.endsWith('@zynkos.me')) {
-        const { data } = await sbClient.from('profiles').select('email').eq('zynk_email', clean).single();
+        const { data } = await sbClient.from('profiles').select('email').eq('zynk_email', clean).maybeSingle();
         return data?.email || null;
     }
     if (!clean.includes('@')) {
-        const { data } = await sbClient.from('profiles').select('email').eq('username', clean).single();
+        const { data } = await sbClient.from('profiles').select('email').eq('username', clean).maybeSingle();
         return data?.email || null;
     }
     return clean;
@@ -95,19 +111,33 @@ window.syncProfileSettingsToCloud = async function(updates) {
 async function hydrateSupabaseSession() {
     const { data: { session } } = await sbClient.auth.getSession();
     if (session && session.user) {
-        const { data: profile } = await sbClient
+        let { data: profile } = await sbClient
             .from('profiles')
-            .select('username, display_name, email, zynk_email, wallpaper, avatar_preset, is_admin')
+            .select('username, display_name, email, zynk_email, phone_number, wallpaper, avatar_preset, is_admin')
             .eq('id', session.user.id)
-            .single();
+            .maybeSingle();
 
-        const uname = profile?.username || session.user.email.split('@')[0];
+        const uname = profile?.username || session.user.user_metadata?.username || session.user.email.split('@')[0];
+        let phone = profile?.phone_number;
+        if (!phone) {
+            phone = await generateUniqueZynkPhone();
+            await sbClient.from('profiles').upsert({
+                id: session.user.id,
+                username: uname.toLowerCase(),
+                display_name: profile?.display_name || uname,
+                email: session.user.email,
+                zynk_email: `${uname.toLowerCase()}@zynkos.me`,
+                phone_number: phone
+            });
+        }
+
         currentUser = {
             id: session.user.id,
             email: session.user.email,
             username: uname,
             display_name: profile?.display_name || uname,
             zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`,
+            phone_number: phone,
             avatar_preset: profile?.avatar_preset || 'grad-blue',
             is_admin: Boolean(profile?.is_admin)
         };
@@ -119,7 +149,8 @@ async function hydrateSupabaseSession() {
         syncAccountAndSecurityUI();
         updateAppGates();
         await loadDmDirectory();
-        loadThreadMessages(activeThread);
+        await loadUserGroups();
+        selectChatThread('ch:general', '#general');
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
     } else {
@@ -173,13 +204,16 @@ window.supabaseSignOutAction = async function() {
     await sbClient.auth.signOut();
     if (chatSubscription) sbClient.removeChannel(chatSubscription);
     if (mailSubscription) sbClient.removeChannel(mailSubscription);
+    if (callChannel) sbClient.removeChannel(callChannel);
     chatSubscription = null;
     mailSubscription = null;
+    callChannel = null;
     currentUser = null;
     localStorage.removeItem('zynkos_user');
     syncAccountAndSecurityUI();
     updateAppGates();
 };
+
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
@@ -220,43 +254,123 @@ function toggleDmPicker() {
     document.getElementById('dm-picker-drawer').classList.toggle('hidden');
 }
 
+function toggleGroupCreator() {
+    playUiTap();
+    document.getElementById('group-creator-box').classList.toggle('hidden');
+}
+
 async function loadDmDirectory() {
     if (!currentUser || !zynkCloudConnected) return;
     const { data } = await sbClient
         .from('profiles')
-        .select('id, username, display_name')
-        .neq('id', currentUser.id)
-        .limit(30);
+        .select('id, username, display_name, phone_number')
+        .order('username', { ascending: true })
+        .limit(100);
+
+    directoryUsers = data || [];
+    const totalMembers = directoryUsers.length;
+    const heading = document.getElementById('dm-picker-heading');
+    if (heading) heading.textContent = `People & Direct Messages (${totalMembers} ZynkOS Members)`;
 
     const pickerList = document.getElementById('dm-users-list');
+    const groupChecks = document.getElementById('group-member-checkboxes');
     pickerList.innerHTML = '';
-    if (!data) return;
+    if (groupChecks) groupChecks.innerHTML = '';
 
-    data.forEach(u => {
+    directoryUsers.filter(u => u.id !== currentUser.id).forEach(u => {
         const label = u.display_name || u.username;
         const btn = document.createElement('button');
         btn.className = 'ch-pill';
         btn.textContent = `@${u.username}`;
         btn.onclick = () => {
             document.getElementById('dm-picker-drawer').classList.add('hidden');
-            ensureDmTab(u.id, label);
-            selectChatThread(`dm:${u.id}`, label);
+            ensureThreadTab(`dm:${u.id}`, `@${label}`);
+            selectChatThread(`dm:${u.id}`, `@${label}`);
         };
         pickerList.appendChild(btn);
+
+        if (groupChecks) {
+            const lbl = document.createElement('label');
+            lbl.className = 'ch-pill';
+            lbl.style.cursor = 'pointer';
+            lbl.innerHTML = `<input type="checkbox" value="${u.id}" style="accent-color:#0a84ff;"> @${escapeHtml(u.username)}`;
+            groupChecks.appendChild(lbl);
+        }
     });
 }
 
-function ensureDmTab(userId, label) {
-    const threadKey = `dm:${userId}`;
+function ensureThreadTab(threadKey, label) {
     const bar = document.getElementById('chat-threads-bar');
-    if (bar.querySelector(`[data-thread="${threadKey}"]`)) return;
-
+    const existing = bar.querySelector(`[data-thread="${threadKey}"]`);
+    if (existing) {
+        existing.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>${escapeHtml(label)}`;
+        return;
+    }
     const pill = document.createElement('button');
     pill.className = 'ch-pill';
     pill.dataset.thread = threadKey;
-    pill.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>@${escapeHtml(label)}`;
-    pill.onclick = () => selectChatThread(threadKey, `@${label}`);
+    pill.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>${escapeHtml(label)}`;
+    pill.onclick = () => selectChatThread(threadKey, label);
     bar.appendChild(pill);
+}
+
+async function loadUserGroups() {
+    if (!currentUser || !zynkCloudConnected) return;
+    const { data } = await sbClient
+        .from('chat_groups')
+        .select('id, name, member_ids')
+        .contains('member_ids', [currentUser.id])
+        .order('created_at', { ascending: false });
+
+    userGroups = data || [];
+    userGroups.forEach(g => ensureThreadTab(`grp:${g.id}`, g.name));
+}
+
+async function createNewGroupChat() {
+    if (!currentUser) return;
+    const nameInput = document.getElementById('new-group-name');
+    const groupName = nameInput.value.trim();
+    if (!groupName) return;
+
+    const checked = Array.from(document.querySelectorAll('#group-member-checkboxes input:checked')).map(el => el.value);
+    const members = Array.from(new Set([currentUser.id, ...checked]));
+
+    playUiTap();
+    const { data, error } = await sbClient
+        .from('chat_groups')
+        .insert({ name: groupName, created_by: currentUser.id, member_ids: members })
+        .select()
+        .single();
+
+    if (error || !data) {
+        triggerNotification('zMessages', 'Could not create group chat', 'messages');
+        return;
+    }
+
+    nameInput.value = '';
+    document.querySelectorAll('#group-member-checkboxes input:checked').forEach(el => { el.checked = false; });
+    document.getElementById('group-creator-box').classList.add('hidden');
+    document.getElementById('dm-picker-drawer').classList.add('hidden');
+    userGroups.unshift(data);
+    ensureThreadTab(`grp:${data.id}`, data.name);
+    selectChatThread(`grp:${data.id}`, data.name);
+}
+
+async function renameActiveGroup() {
+    if (!activeThread.startsWith('grp:')) return;
+    const groupId = activeThread.slice(4);
+    const grp = userGroups.find(g => g.id === groupId);
+    const nextName = prompt('Enter new group chat name:', grp?.name || 'Group Chat');
+    if (!nextName || !nextName.trim()) return;
+
+    const cleanName = nextName.trim();
+    const { error } = await sbClient.from('chat_groups').update({ name: cleanName }).eq('id', groupId);
+    if (!error) {
+        if (grp) grp.name = cleanName;
+        ensureThreadTab(activeThread, cleanName);
+        document.getElementById('msg-header-title').textContent = cleanName;
+        triggerNotification('zMessages', `Renamed group to ${cleanName}`, 'messages');
+    }
 }
 
 async function loadThreadMessages(threadKey) {
@@ -268,9 +382,10 @@ async function loadThreadMessages(threadKey) {
         const ch = threadKey.slice(3);
         const { data, error } = await sbClient
             .from('messages')
-            .select('id, user_id, channel, recipient_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
             .eq('channel', ch)
             .is('recipient_id', null)
+            .is('group_id', null)
             .order('created_at', { ascending: true })
             .limit(60);
 
@@ -279,8 +394,18 @@ async function loadThreadMessages(threadKey) {
         const peerId = threadKey.slice(3);
         const { data, error } = await sbClient
             .from('messages')
-            .select('id, user_id, channel, recipient_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
             .or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`)
+            .order('created_at', { ascending: true })
+            .limit(60);
+
+        if (!error && data) data.forEach(m => appendMessageBubble(m));
+    } else if (threadKey.startsWith('grp:')) {
+        const groupId = threadKey.slice(4);
+        const { data, error } = await sbClient
+            .from('messages')
+            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
+            .eq('group_id', groupId)
             .order('created_at', { ascending: true })
             .limit(60);
 
@@ -296,6 +421,20 @@ function selectChatThread(threadKey, label) {
     document.querySelectorAll('#chat-threads-bar .ch-pill').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.thread === threadKey);
     });
+
+    document.getElementById('msg-header-title').textContent = label;
+    const countEl = document.getElementById('msg-member-count');
+    const renameBtn = document.getElementById('rename-group-btn');
+    renameBtn.classList.toggle('hidden', !threadKey.startsWith('grp:'));
+
+    if (threadKey.startsWith('ch:')) {
+        countEl.textContent = `${directoryUsers.length} Channel Members`;
+    } else if (threadKey.startsWith('grp:')) {
+        const grp = userGroups.find(g => g.id === threadKey.slice(4));
+        countEl.textContent = `${grp?.member_ids?.length || 2} Group Members`;
+    } else {
+        countEl.textContent = 'Direct Message • 2 Members';
+    }
 
     const isAnnouncements = threadKey === 'ch:announcements';
     const canPostAnnouncements = currentUser && currentUser.is_admin;
@@ -342,9 +481,10 @@ async function sendChatMessage(e) {
     clearChatImage();
     playUiTap();
 
-    const payload = isPublic
-        ? { user_id: currentUser.id, channel: activeThread.slice(3), recipient_id: null, content: content || '', image_url: imageUrl }
-        : { user_id: currentUser.id, channel: 'dm', recipient_id: activeThread.slice(3), content: content || '', image_url: imageUrl };
+    let payload = { user_id: currentUser.id, channel: 'general', recipient_id: null, group_id: null, content: content || '', image_url: imageUrl };
+    if (isPublic) payload.channel = activeThread.slice(3);
+    else if (activeThread.startsWith('dm:')) { payload.channel = 'dm'; payload.recipient_id = activeThread.slice(3); }
+    else if (activeThread.startsWith('grp:')) { payload.channel = 'group'; payload.group_id = activeThread.slice(4); }
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
@@ -458,9 +598,143 @@ async function sendZynkMail(e) {
     triggerNotification('ZynkMail', `Sent to ${toAddr}`, 'mail');
 }
 
+let localCallStream = null;
+let peerConn = null;
+let activeCallPeerId = null;
+
+function loadPhoneDirectory() {
+    const list = document.getElementById('phone-contacts-list');
+    if (!list) return;
+    const others = directoryUsers.filter(u => currentUser && u.id !== currentUser.id);
+    if (!others.length) {
+        list.innerHTML = '<div class="list-row dim"><span>No other users online yet</span></div>';
+        return;
+    }
+    list.innerHTML = others.map(u => `
+        <button class="list-row" onclick="document.getElementById('dial-number-input').value='${escapeHtml(u.phone_number || '')}'">
+            <span>${escapeHtml(u.display_name || u.username)}</span>
+            <span style="color:#60a5fa;font-weight:600;">${escapeHtml(u.phone_number || 'No Number')}</span>
+        </button>
+    `).join('');
+}
+
+async function createPeerConnection(peerId) {
+    peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:https://google.com' }] });
+    localCallStream.getTracks().forEach(track => peerConn.addTrack(track, localCallStream));
+    peerConn.ontrack = (ev) => {
+        document.getElementById('remote-call-video').srcObject = ev.streams[0];
+        document.getElementById('call-status-text').textContent = 'Connected';
+    };
+    peerConn.onicecandidate = (ev) => {
+        if (ev.candidate && callChannel) {
+            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: peerId, from: currentUser.id, candidate: ev.candidate } });
+        }
+    };
+}
+
+async function startZynkCall(withVideo) {
+    if (!currentUser) { triggerNotification('Phone', 'Sign in to ZynkOS ID first', 'settings'); return; }
+    const num = document.getElementById('dial-number-input').value.trim();
+    const target = directoryUsers.find(u => u.phone_number === num && u.id !== currentUser.id);
+    if (!target) { triggerNotification('Phone', 'Number not found in ZynkOS Directory', 'phone'); return; }
+
+    playUiTap();
+    activeCallPeerId = target.id;
+    document.getElementById('phone-idle-view').classList.add('hidden');
+    document.getElementById('phone-active-view').classList.remove('hidden');
+    document.getElementById('call-peer-label').textContent = target.display_name || target.username;
+    document.getElementById('call-status-text').textContent = 'Requesting mic & camera...';
+
+    try {
+        localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+        document.getElementById('local-call-video').srcObject = localCallStream;
+        await createPeerConnection(target.id);
+        const offer = await peerConn.createOffer();
+        await peerConn.setLocalDescription(offer);
+        callChannel.send({
+            type: 'broadcast',
+            event: 'signal',
+            payload: { to: target.id, from: currentUser.id, fromName: currentUser.display_name || currentUser.username, withVideo, offer }
+        });
+        document.getElementById('call-status-text').textContent = 'Ringing...';
+    } catch (e) {
+        triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
+        endActiveCall();
+    }
+}
+
+function toggleCallMute() {
+    if (!localCallStream) return;
+    playUiTap();
+    const track = localCallStream.getAudioTracks()[0];
+    if (track) { track.enabled = !track.enabled; document.getElementById('call-mute-btn').textContent = track.enabled ? 'Mute' : 'Unmuted'; }
+}
+
+function toggleCallCam() {
+    if (!localCallStream) return;
+    playUiTap();
+    const track = localCallStream.getVideoTracks()[0];
+    if (track) { track.enabled = !track.enabled; document.getElementById('call-cam-btn').textContent = track.enabled ? 'Cam' : 'Cam Off'; }
+}
+
+function endActiveCall(notifyPeer = true) {
+    if (notifyPeer && activeCallPeerId && callChannel && currentUser) {
+        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: activeCallPeerId, from: currentUser.id, hangup: true } });
+    }
+    if (peerConn) { peerConn.close(); peerConn = null; }
+    if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
+    activeCallPeerId = null;
+    document.getElementById('phone-active-view').classList.add('hidden');
+    document.getElementById('phone-idle-view').classList.remove('hidden');
+}
+
+async function handleIncomingCallSignal(payload) {
+    if (!currentUser || payload.to !== currentUser.id) return;
+
+    if (payload.hangup) {
+        triggerNotification('Phone', 'Call ended', 'phone');
+        endActiveCall(false);
+        return;
+    }
+
+    if (payload.offer) {
+        openApp('phone');
+        activeCallPeerId = payload.from;
+        document.getElementById('phone-idle-view').classList.add('hidden');
+        document.getElementById('phone-active-view').classList.remove('hidden');
+        document.getElementById('call-peer-label').textContent = payload.fromName || 'Incoming Call';
+        document.getElementById('call-status-text').textContent = 'Connecting incoming call...';
+        triggerNotification(payload.fromName || 'Incoming Call', payload.withVideo ? 'FaceTime Video Call' : 'Voice Call', 'phone');
+
+        try {
+            localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(payload.withVideo) });
+            document.getElementById('local-call-video').srcObject = localCallStream;
+            await createPeerConnection(payload.from);
+            await peerConn.setRemoteDescription(new RTCSessionDescription(payload.offer));
+            const answer = await peerConn.createAnswer();
+            await peerConn.setLocalDescription(answer);
+            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, answer } });
+            document.getElementById('call-status-text').textContent = 'Connected';
+        } catch (e) {
+            endActiveCall(true);
+        }
+    } else if (payload.answer && peerConn) {
+        await peerConn.setRemoteDescription(new RTCSessionDescription(payload.answer));
+        document.getElementById('call-status-text').textContent = 'Connected';
+    } else if (payload.candidate && peerConn) {
+        try { await peerConn.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (e) {}
+    }
+}
+
 function subscribeToRealtime() {
     if (chatSubscription) sbClient.removeChannel(chatSubscription);
     if (mailSubscription) sbClient.removeChannel(mailSubscription);
+    if (callChannel) sbClient.removeChannel(callChannel);
+
+    callChannel = sbClient
+        .channel('public:calls')
+        .on('broadcast', { event: 'signal' }, ({ payload }) => handleIncomingCallSignal(payload))
+        .subscribe();
 
     chatSubscription = sbClient
         .channel('public:messages')
@@ -468,7 +742,10 @@ function subscribeToRealtime() {
             if (!zynkCloudConnected) return;
             const newMsg = payload.new;
             const isDm = Boolean(newMsg.recipient_id);
+            const isGrp = Boolean(newMsg.group_id);
+
             if (isDm && currentUser && newMsg.user_id !== currentUser.id && newMsg.recipient_id !== currentUser.id) return;
+            if (isGrp && !userGroups.some(g => g.id === newMsg.group_id)) return;
 
             const { data: profile } = await sbClient
                 .from('profiles')
@@ -480,10 +757,12 @@ function subscribeToRealtime() {
             const senderLabel = newMsg.profiles.display_name || newMsg.profiles.username;
 
             let threadKey = `ch:${newMsg.channel}`;
-            if (isDm && currentUser) {
+            if (isGrp) {
+                threadKey = `grp:${newMsg.group_id}`;
+            } else if (isDm && currentUser) {
                 const peerId = newMsg.user_id === currentUser.id ? newMsg.recipient_id : newMsg.user_id;
                 threadKey = `dm:${peerId}`;
-                if (newMsg.user_id !== currentUser.id) ensureDmTab(peerId, senderLabel);
+                if (newMsg.user_id !== currentUser.id) ensureThreadTab(threadKey, `@${senderLabel}`);
             }
 
             if (threadKey === activeThread) {
