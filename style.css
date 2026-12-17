@@ -17,7 +17,7 @@
     --logo-cutout: #d47a96;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100dvh; width: 100vw; overflow: hidden; color: var(--text-primary); user-select: none; }
 .hidden { display: none !important; }
 
@@ -302,3 +302,4 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .home-indicator-area { position: fixed; bottom: 0; left: 0; right: 0; height: 32px; display: flex; justify-content: center; align-items: center; z-index: 950; cursor: grab; touch-action: none; }
 .home-indicator { width: 142px; height: 5px; background: #ffffff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); transition: transform 0.18s ease, width 0.18s ease; }
 .home-indicator-area:hover .home-indicator, .home-indicator-area:active .home-indicator { width: 158px; transform: translateY(-2px); }
+
