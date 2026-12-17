@@ -90,18 +90,40 @@ function updateAppGates() {
     }
 }
 
-async function resolveLoginEmail(identifier) {
+// Username or @zynkos.me sign-in is handled by the Edge Function "auth-login" (see SETUP.md).
+// It looks up the email on the server with the service role and returns a session, so the
+// real email is never sent to the browser and anonymous callers cannot enumerate accounts.
+async function signInWithIdentifier(identifier, password) {
     const clean = identifier.trim().toLowerCase();
-    if (clean.endsWith('@zynkos.me')) {
-        const { data } = await sbClient.from('profiles').select('email').eq('zynk_email', clean).maybeSingle();
-        return data?.email || null;
+    const looksLikeEmail = clean.includes('@') && !clean.endsWith('@zynkos.me');
+    if (looksLikeEmail) {
+        return sbClient.auth.signInWithPassword({ email: clean, password });
     }
-    if (!clean.includes('@')) {
-        const { data } = await sbClient.from('profiles').select('email').eq('username', clean).maybeSingle();
-        return data?.email || null;
-    }
-    return clean;
+    const { data, error } = await sbClient.functions.invoke('auth-login', {
+        body: { identifier: clean, password }
+    });
+    if (error) return { data: null, error };
+    if (!data || !data.session) return { data: null, error: new Error('Sign-in failed.') };
+    const { error: setErr } = await sbClient.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token
+    });
+    if (setErr) return { data: null, error: setErr };
+    return { data: { user: data.session.user || null }, error: null };
 }
+
+// Deletes the signed-in account and its content through the "delete-account" Edge Function.
+window.deleteAccountOnServer = async function() {
+    if (!sbClient) throw new Error('Not connected.');
+    const { data: sess } = await sbClient.auth.getSession();
+    const token = sess?.session?.access_token;
+    if (!token) throw new Error('Sign in first.');
+    const { data, error } = await sbClient.functions.invoke('delete-account', {
+        headers: { Authorization: 'Bearer ' + token }
+    });
+    if (error) throw error;
+    return data;
+};
 
 window.syncProfileSettingsToCloud = async function(updates) {
     if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
@@ -179,13 +201,7 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
                 triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
             }
         } else {
-            const actualEmail = await resolveLoginEmail(identifier);
-            if (!actualEmail) throw new Error('Account not found for that username or @zynkos.me address.');
-
-            const { data, error } = await sbClient.auth.signInWithPassword({
-                email: actualEmail,
-                password
-            });
+            const { data, error } = await signInWithIdentifier(identifier, password);
             if (error) throw error;
             if (data.user) {
                 await hydrateSupabaseSession();
@@ -214,11 +230,6 @@ window.supabaseSignOutAction = async function() {
     updateAppGates();
 };
 
-function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
 
 function linkifyText(str) {
     const escaped = escapeHtml(str || '');
@@ -619,7 +630,7 @@ function loadPhoneDirectory() {
 }
 
 async function createPeerConnection(peerId) {
-    peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:https://google.com' }] });
+    peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     localCallStream.getTracks().forEach(track => peerConn.addTrack(track, localCallStream));
     peerConn.ontrack = (ev) => {
         document.getElementById('remote-call-video').srcObject = ev.streams[0];
@@ -704,7 +715,7 @@ async function handleIncomingCallSignal(payload) {
         document.getElementById('phone-active-view').classList.remove('hidden');
         document.getElementById('call-peer-label').textContent = payload.fromName || 'Incoming Call';
         document.getElementById('call-status-text').textContent = 'Connecting incoming call...';
-        triggerNotification(payload.fromName || 'Incoming Call', payload.withVideo ? 'FaceTime Video Call' : 'Voice Call', 'phone');
+        triggerNotification(payload.fromName || 'Incoming Call', payload.withVideo ? 'Video Call' : 'Voice Call', 'phone');
 
         try {
             localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(payload.withVideo) });
@@ -804,3 +815,4 @@ function subscribeToRealtime() {
 }
 
 hydrateSupabaseSession();
+
