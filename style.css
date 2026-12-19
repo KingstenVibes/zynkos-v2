@@ -200,6 +200,7 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .ios-btn.secondary { background: rgba(255, 255, 255, 0.14); }
 .ios-btn.danger { background: rgba(255, 69, 58, 0.22); color: var(--ios-red); }
 .ios-btn.full { width: 100%; }
+.ios-btn:disabled { opacity: 0.55; cursor: default; }
 .ios-link-btn { background: none; border: none; color: var(--ios-blue); font-size: 14px; font-weight: 500; cursor: pointer; }
 
 .settings-group-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 8px 0 8px 14px; }
@@ -303,3 +304,4 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .home-indicator { width: 142px; height: 5px; background: #ffffff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); transition: transform 0.18s ease, width 0.18s ease; }
 .home-indicator-area:hover .home-indicator, .home-indicator-area:active .home-indicator { width: 158px; transform: translateY(-2px); }
 
+/* Completed 12/18/26 - KingstenVibes & AlexMercer12
