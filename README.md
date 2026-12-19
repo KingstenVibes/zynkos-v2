@@ -2,7 +2,7 @@
 
 KingstenVibes: Developer
 
-AlexMercer12: Main Developer with Dynamic Island + Notifications + Camera Zoom
+AlexMercer12: Main Developer with Dynamic Island + Notifications + Camera Zoom + Cosmetics
 
 ---------------------------------------------------------------------------------------------------------------------------------
 
