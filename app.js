@@ -617,6 +617,7 @@ requestLiveWeather(false);
 
 let openAppsStack = [];
 
+// ---- ZynkArcade -------------------------------------------------------------
 const arcade = {
     game: 'neon',
     running: false,
@@ -673,6 +674,7 @@ function startSelectedArcadeGame() {
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
 
+    // Pointer controls: hold on Neon Runner to thrust, drag on Orb Blaster to aim, tap on Cyber Stack to drop.
     const onPointer = (e) => {
         if (!arcade.running) return;
         const r = canvas.getBoundingClientRect();
@@ -726,9 +728,14 @@ function stopArcadeGame() {
 function endArcadeGame() {
     const best = arcadeBest(arcade.game);
     if (arcade.score > best) localStorage.setItem('zynkos_best_' + arcade.game, String(arcade.score));
+    const finalScore = arcade.score;
     stopArcadeGame();
     refreshArcadeLabels();
-    triggerNotification('ZynkArcade', `Game over: ${arcade.score} points`, 'settings');
+    triggerNotification('ZynkArcade', `Game over: ${finalScore} points`, 'settings');
+    if (finalScore > 0) {
+        if (typeof qEvent === 'function') qEvent('arcade', 1);
+        if (typeof awardXp === 'function') awardXp(Math.min(60, 5 + Math.floor(finalScore / 2)), 'ZynkArcade');
+    }
 }
 function initArcadeState(game, W, H) {
     if (game === 'neon') {
@@ -739,9 +746,11 @@ function initArcadeState(game, W, H) {
     }
     return { blocks: [], cur: { x: W / 2 - 40, y: 0, w: 80, dir: 1 }, t: 0, input: null, px: W / 2, stackH: 0 };
 }
+// Each step returns false when the game is over.
 function stepArcade(game, st, dt, W, H) {
     st.t += dt;
     if (game === 'neon') {
+        // Gravity pulls down. Holding up (key or touch) gives a stronger upward acceleration.
         const holding = st.hold === true || st.input === 'up';
         st.vy += (holding ? -700 : 600) * dt;
         st.vy = Math.max(-260, Math.min(360, st.vy));
@@ -789,6 +798,7 @@ function stepArcade(game, st, dt, W, H) {
         st.bullets = st.bullets.filter(b => !b.dead);
         return true;
     }
+    // stack: tap to drop a moving block onto the tower
     st.cur.x += st.cur.dir * (160 + st.stackH * 2) * dt;
     if (st.cur.x < 0) { st.cur.x = 0; st.cur.dir = 1; }
     if (st.cur.x + st.cur.w > W) { st.cur.x = W - st.cur.w; st.cur.dir = -1; }
@@ -846,6 +856,9 @@ function drawArcade(game, st, W, H) {
 }
 
 const appMetaMap = {
+    profile: { name: 'ZynkID', grad: 'id-grad', svg: '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>' },
+    admin: { name: 'Admin Panel', grad: 'admin-grad', svg: '<path d="M12 2L4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3zm-1 14l-3.5-3.5 1.4-1.4L11 13.2l4.6-4.6 1.4 1.4L11 16z"/>' },
+    reports: { name: 'Staff Desk', grad: 'report-grad', svg: '<path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/>' },
     messages: { name: 'zMessages', grad: 'msg-grad', svg: '<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>' },
     mail: { name: 'ZynkMail', grad: 'mail-grad', svg: '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>' },
     phone: { name: 'Phone', grad: 'phone-grad', svg: '<path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>' },
@@ -895,6 +908,8 @@ function filterAppLibrary(query) {
     grid.innerHTML = '';
     Object.keys(appMetaMap).forEach(id => {
         const meta = appMetaMap[id];
+        if (id === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) return;
+        if (id === 'reports' && !(typeof isStaffUser === 'function' && isStaffUser())) return;
         if (q && !meta.name.toLowerCase().includes(q)) return;
         const btn = document.createElement('button');
         btn.className = 'app-item';
@@ -905,7 +920,8 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
-const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch'];
+// ZynkStore now lists the installed apps and opens them.
+const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch'];
 function renderAppStore() {
     const list = document.getElementById('appstore-list');
     if (!list) return;
@@ -913,6 +929,8 @@ function renderAppStore() {
     STORE_APP_IDS.forEach(id => {
         const meta = appMetaMap[id];
         if (!meta) return;
+        if (id === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) return;
+        if (id === 'reports' && !(typeof isStaffUser === 'function' && isStaffUser())) return;
         const row = document.createElement('button');
         row.className = 'list-row';
         row.innerHTML = `<span class="row-left"><span class="app-squircle ${meta.grad}" style="width:34px;height:34px;border-radius:10px;"><svg viewBox="0 0 24 24" fill="white" style="width:20px;height:20px;">${meta.svg}</svg></span>${meta.name}</span><span style="color:#0a84ff;font-weight:600;">Open</span>`;
@@ -925,6 +943,16 @@ renderAppStore();
 function openApp(appId) {
     playUiTap();
     closeAppSwitcher();
+
+    // The Founder Panel is for the owner only. Staff Desk is for staff only.
+    if (appId === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) {
+        triggerNotification('Admin Panel', 'Only the Founder can open the Admin Panel.', 'admin');
+        return;
+    }
+    if (appId === 'reports' && !(typeof isStaffUser === 'function' && isStaffUser())) {
+        triggerNotification('Staff Desk', 'Only staff can open the Staff Desk.', 'reports');
+        return;
+    }
 
     if (appId !== 'camera') stopCameraStream();
 
@@ -955,6 +983,13 @@ function openApp(appId) {
             document.getElementById('about-res-val').textContent = `${window.innerWidth}x${window.innerHeight}`;
         }
         if (appId === 'photos') renderPhotosGallery();
+        if (appId === 'profile' && typeof renderProfileApp === 'function') renderProfileApp();
+        if (appId === 'admin' && typeof renderAdminApp === 'function') renderAdminApp();
+        if (appId === 'reports' && typeof loadReports === 'function') {
+            const rb = document.getElementById('reports-badge');
+            if (rb) rb.classList.add('hidden');
+            loadReports();
+        }
         if (appId === 'appstore') renderAppStore();
         if (appId === 'phone' && typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
         if (appId === 'camera' && !camStream) startCameraStream();
@@ -1072,6 +1107,7 @@ homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0]
 homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
 window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY); });
 
+// Change the wallpaper classes only. Other body classes (like app-open) stay in place.
 window.applyWallpaperClass = function(wallClass) {
     const valid = /^wall-[a-z]+$/;
     Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
@@ -1120,6 +1156,7 @@ function renderSafariMessage(list, text) {
     list.appendChild(row);
 }
 
+// Only the query is sent to DuckDuckGo. Results are built with textContent and checked links.
 async function searchZynkSafari(e) {
     if (e) e.preventDefault();
     const q = document.getElementById('browser-url-input').value.trim();
@@ -1226,6 +1263,7 @@ function flipCameraFacing() {
     camFacing = camFacing === 'user' ? 'environment' : 'user';
     if (camStream) startCameraStream();
 }
+// Zoom uses a CSS transform on the preview. Hardware zoom is not supported on all devices.
 function applyCameraZoom() {
     const video = document.getElementById('camera-video');
     if (video) video.style.transform = `scale(${camZoom})`;
@@ -1662,10 +1700,12 @@ let currentUser = JSON.parse(localStorage.getItem('zynkos_user') || 'null');
 let savedPasscode = localStorage.getItem('zynkos_passcode') || '';
 let enteredPin = '';
 
+// Replace only the grad-* and fr-* classes, so other avatar classes (like "large") stay.
 function applyAvatarClass(el, preset) {
     if (!el) return;
-    Array.from(el.classList).forEach(c => { if (c.startsWith('grad-')) el.classList.remove(c); });
-    el.classList.add(preset || 'grad-blue');
+    Array.from(el.classList).forEach(c => { if (c.startsWith('grad-') || c.startsWith('fr-')) el.classList.remove(c); });
+    const safe = /^(grad|fr)-[a-z]+$/.test(preset || '') ? preset : 'grad-blue';
+    el.classList.add(safe);
 }
 
 function syncAccountAndSecurityUI() {
@@ -1721,20 +1761,29 @@ function syncAccountAndSecurityUI() {
         removePassBtn.classList.add('hidden');
         lockNowBtn.classList.add('hidden');
     }
+
+    // Level chip, role chip, frame and name color (from progression.js).
+    if (typeof applyOwnCosmetics === 'function') applyOwnCosmetics();
 }
 
 async function selectAvatarPreset(preset) {
     playUiTap();
     if (!currentUser) return;
     currentUser.avatar_preset = preset;
-    localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
-    syncAccountAndSecurityUI();
-    if (typeof window.syncProfileSettingsToCloud === 'function') {
-        await window.syncProfileSettingsToCloud({ avatar_preset: preset });
+    currentUser.frame = preset;
+    if (typeof persistProfile === 'function') {
+        await persistProfile();
+    } else {
+        localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
+        syncAccountAndSecurityUI();
+        if (typeof window.syncProfileSettingsToCloud === 'function') {
+            await window.syncProfileSettingsToCloud({ avatar_preset: preset });
+        }
     }
     triggerNotification('ZynkOS ID', 'Profile avatar updated', 'settings');
 }
 
+// Shared helper. Defined here, not in supabase.js, because app.js calls it during startup and loads first.
 function escapeHtml(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1761,6 +1810,7 @@ function toggleAuthMode() {
 async function handleAuthSubmit() {
     playUiTap();
     const identifier = document.getElementById('auth-email').value.trim();
+    // Do not trim the password: trimming silently changes it.
     const password = document.getElementById('auth-password').value;
     const username = document.getElementById('auth-username').value.trim();
     const errBox = document.getElementById('auth-error');
@@ -1909,6 +1959,7 @@ if (systemTimezone !== 'auto') {
     document.getElementById('about-tz-val').textContent = systemTimezone.split('/')[1].replace('_', ' ');
 }
 
+// Apply saved switches and labels at startup.
 function initUiState() {
     const soundLbl = document.getElementById('sound-status-lbl');
     if (soundLbl) soundLbl.textContent = soundEnabled ? 'On' : 'Off';
@@ -1930,6 +1981,7 @@ if (currentUser && savedPasscode) {
     lockSystemNow();
 }
 
+// PWA service worker. Ignored on insecure origins and in preview frames.
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
