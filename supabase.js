@@ -16,6 +16,14 @@ let pendingMailImage = null;
 let directoryUsers = [];
 let userGroups = [];
 
+class HttpError extends Error {
+    constructor(message, status) {
+        super(message);
+        this.name = 'HttpError';
+        this.status = status;
+    }
+}
+
 async function generateUniqueZynkPhone() {
     let midDigits = 3;
     for (let attempt = 0; attempt < 25; attempt++) {
@@ -31,16 +39,18 @@ async function generateUniqueZynkPhone() {
 }
 
 function compressImageFile(file) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read the image file.'));
         reader.onload = (ev) => {
             const img = new Image();
+            img.onerror = () => reject(new Error('That file is not a valid image.'));
             img.onload = () => {
                 const maxW = 720;
                 const scale = Math.min(1, maxW / img.width);
                 const canvas = document.createElement('canvas');
-                canvas.width = Math.round(img.width * scale);
-                canvas.height = Math.round(img.height * scale);
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
                 canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
                 resolve(canvas.toDataURL('image/jpeg', 0.72));
             };
@@ -50,13 +60,31 @@ function compressImageFile(file) {
     });
 }
 
+function checkImageFile(file) {
+    if (!file) return 'No file selected.';
+    if (file.type && !file.type.startsWith('image/')) return 'Please pick an image file.';
+    if (file.size > 10 * 1024 * 1024) return 'Image is too large. Pick one under 9.99 MB.';
+    return '';
+}
+
 async function handleChatImagePick(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const problem = checkImageFile(file);
+    if (problem) {
+        triggerNotification('zMessages', problem, 'messages');
+        clearChatImage();
+        return;
+    }
     playUiTap();
-    pendingChatImage = await compressImageFile(file);
-    document.getElementById('chat-attach-label').textContent = `Attached: ${file.name}`;
-    document.getElementById('chat-attach-preview').classList.remove('hidden');
+    try {
+        pendingChatImage = await compressImageFile(file);
+        document.getElementById('chat-attach-label').textContent = `Attached: ${file.name}`;
+        document.getElementById('chat-attach-preview').classList.remove('hidden');
+    } catch (err) {
+        clearChatImage();
+        triggerNotification('zMessages', err.message || 'Could not attach image', 'messages');
+    }
 }
 
 function clearChatImage() {
@@ -68,9 +96,28 @@ function clearChatImage() {
 async function handleMailImagePick(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const problem = checkImageFile(file);
+    if (problem) {
+        triggerNotification('ZynkMail', problem, 'mail');
+        resetMailAttach();
+        return;
+    }
     playUiTap();
-    pendingMailImage = await compressImageFile(file);
-    document.getElementById('mail-attach-btn').textContent = `Attached: ${file.name.slice(0, 14)}`;
+    try {
+        pendingMailImage = await compressImageFile(file);
+        document.getElementById('mail-attach-btn').textContent = `Attached: ${file.name.slice(0, 14)}`;
+    } catch (err) {
+        resetMailAttach();
+        triggerNotification('ZynkMail', err.message || 'Could not attach image', 'mail');
+    }
+}
+
+function resetMailAttach() {
+    pendingMailImage = null;
+    const input = document.getElementById('mail-file-input');
+    if (input) input.value = '';
+    const btn = document.getElementById('mail-attach-btn');
+    if (btn) btn.textContent = 'Attach Image';
 }
 
 function updateAppGates() {
@@ -78,6 +125,7 @@ function updateAppGates() {
     document.getElementById('chat-auth-gate').classList.toggle('hidden', loggedIn);
     document.getElementById('chat-stream').classList.toggle('hidden', !loggedIn);
     document.getElementById('chat-compose-form').classList.toggle('hidden', !loggedIn);
+    document.getElementById('chat-threads-bar').classList.toggle('hidden', !loggedIn);
 
     document.getElementById('mail-auth-gate').classList.toggle('hidden', loggedIn);
     document.getElementById('mail-tabs-bar').classList.toggle('hidden', !loggedIn);
@@ -85,34 +133,47 @@ function updateAppGates() {
     if (!loggedIn) {
         document.getElementById('mail-list-view').classList.add('hidden');
         document.getElementById('mail-compose-view').classList.add('hidden');
-    } else {
+    } else if (document.getElementById('mail-compose-view').classList.contains('hidden')) {
         document.getElementById('mail-list-view').classList.remove('hidden');
     }
 }
 
-// Username or @zynkos.me sign-in is handled by the Edge Function "auth-login" (see SETUP.md).
-// It looks up the email on the server with the service role and returns a session, so the
-// real email is never sent to the browser and anonymous callers cannot enumerate accounts.
+
 async function signInWithIdentifier(identifier, password) {
     const clean = identifier.trim().toLowerCase();
     const looksLikeEmail = clean.includes('@') && !clean.endsWith('@zynkos.me');
     if (looksLikeEmail) {
         return sbClient.auth.signInWithPassword({ email: clean, password });
     }
-    const { data, error } = await sbClient.functions.invoke('auth-login', {
-        body: { identifier: clean, password }
-    });
-    if (error) return { data: null, error };
-    if (!data || !data.session) return { data: null, error: new Error('Sign-in failed.') };
-    const { error: setErr } = await sbClient.auth.setSession({
-        access_token: data.session.access_token,
-        refresh_token: data.session.refresh_token
-    });
-    if (setErr) return { data: null, error: setErr };
-    return { data: { user: data.session.user || null }, error: null };
+    try {
+        const { data, error } = await sbClient.functions.invoke('auth-login', {
+            body: { identifier: clean, password }
+        });
+        if (error) {
+            let msg = 'Sign-in failed. Check your username and password.';
+            try {
+                const ctx = error.context;
+                if (ctx && typeof ctx.json === 'function') {
+                    const body = await ctx.json();
+                    if (body?.error) msg = body.error;
+                }
+            } catch (_) { /* keep the default message */ }
+            return { data: null, error: new Error(msg) };
+        }
+        if (!data || !data.session) {
+            return { data: null, error: new Error(data?.error || 'Sign-in failed. Check your username and password.') };
+        }
+        const { error: setErr } = await sbClient.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token
+        });
+        if (setErr) return { data: null, error: setErr };
+        return { data: { user: data.session.user || null }, error: null };
+    } catch (err) {
+        return { data: null, error: new Error('Could not reach the sign-in service. Try again.') };
+    }
 }
 
-// Deletes the signed-in account and its content through the "delete-account" Edge Function.
 window.deleteAccountOnServer = async function() {
     if (!sbClient) throw new Error('Not connected.');
     const { data: sess } = await sbClient.auth.getSession();
@@ -143,7 +204,7 @@ async function hydrateSupabaseSession() {
         let phone = profile?.phone_number;
         if (!phone) {
             phone = await generateUniqueZynkPhone();
-            await sbClient.from('profiles').upsert({
+            const { error: upsertErr } = await sbClient.from('profiles').upsert({
                 id: session.user.id,
                 username: uname.toLowerCase(),
                 display_name: profile?.display_name || uname,
@@ -151,6 +212,7 @@ async function hydrateSupabaseSession() {
                 zynk_email: `${uname.toLowerCase()}@zynkos.me`,
                 phone_number: phone
             });
+            if (!upsertErr) profile = { ...(profile || {}), phone_number: phone };
         }
 
         currentUser = {
@@ -165,14 +227,18 @@ async function hydrateSupabaseSession() {
         };
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
-            document.body.className = profile.wallpaper;
+            if (typeof window.applyWallpaperClass === 'function') {
+                window.applyWallpaperClass(profile.wallpaper);
+            } else {
+                document.body.className = profile.wallpaper;
+            }
             localStorage.setItem('zynkos_wall', profile.wallpaper);
         }
         syncAccountAndSecurityUI();
         updateAppGates();
         await loadDmDirectory();
         await loadUserGroups();
-        selectChatThread('ch:general', '#general');
+        selectChatThread('ch:general', '# general');
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
     } else {
@@ -183,12 +249,15 @@ async function hydrateSupabaseSession() {
 window.supabaseAuthAction = async function(isSignUp, identifier, password, username) {
     const errBox = document.getElementById('auth-error');
     const submitBtn = document.getElementById('auth-submit-btn');
+    errBox.classList.add('hidden');
+    errBox.textContent = '';
     submitBtn.disabled = true;
 
     try {
         if (isSignUp) {
             const cleanUser = username.toLowerCase().replace(/[^a-z0-9_]/g, '');
             if (!cleanUser) throw new Error('Username must use letters or numbers.');
+            if (password.length < 6) throw new Error('Password must have at least 6 characters.');
 
             const { data, error } = await sbClient.auth.signUp({
                 email: identifier,
@@ -196,9 +265,19 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
                 options: { data: { username: cleanUser, display_name: username } }
             });
             if (error) throw error;
-            if (data.user) {
+
+            if (data.session && data.user) {
                 await hydrateSupabaseSession();
                 triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
+            } else if (data.user) {
+                errBox.textContent = `Account created. Open the link we sent to ${identifier}, then sign in.`;
+                errBox.style.color = '#34d399';
+                errBox.classList.remove('hidden');
+                toggleAuthMode();
+                document.getElementById('auth-email').value = identifier;
+            } else {
+                errBox.textContent = 'Account could not be created. Try again.';
+                errBox.classList.remove('hidden');
             }
         } else {
             const { data, error } = await signInWithIdentifier(identifier, password);
@@ -209,6 +288,7 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
             }
         }
     } catch (err) {
+        errBox.style.color = '';
         errBox.textContent = err.message || 'Authentication failed';
         errBox.classList.remove('hidden');
     } finally {
@@ -217,6 +297,9 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
 };
 
 window.supabaseSignOutAction = async function() {
+    if (typeof endActiveCall === 'function') {
+        try { endActiveCall(false); } catch (_) {}
+    }
     await sbClient.auth.signOut();
     if (chatSubscription) sbClient.removeChannel(chatSubscription);
     if (mailSubscription) sbClient.removeChannel(mailSubscription);
@@ -224,6 +307,9 @@ window.supabaseSignOutAction = async function() {
     chatSubscription = null;
     mailSubscription = null;
     callChannel = null;
+    activeThread = 'ch:general';
+    unreadCount = 0;
+    unreadMailCount = 0;
     currentUser = null;
     localStorage.removeItem('zynkos_user');
     syncAccountAndSecurityUI();
@@ -285,8 +371,10 @@ async function loadDmDirectory() {
 
     const pickerList = document.getElementById('dm-users-list');
     const groupChecks = document.getElementById('group-member-checkboxes');
+    const mailPills = document.getElementById('mail-directory-pills');
     pickerList.innerHTML = '';
     if (groupChecks) groupChecks.innerHTML = '';
+    if (mailPills) mailPills.innerHTML = '';
 
     directoryUsers.filter(u => u.id !== currentUser.id).forEach(u => {
         const label = u.display_name || u.username;
@@ -307,7 +395,20 @@ async function loadDmDirectory() {
             lbl.innerHTML = `<input type="checkbox" value="${u.id}" style="accent-color:#0a84ff;"> @${escapeHtml(u.username)}`;
             groupChecks.appendChild(lbl);
         }
+
+        if (mailPills) {
+            const mailBtn = document.createElement('button');
+            mailBtn.type = 'button';
+            mailBtn.className = 'ch-pill';
+            mailBtn.textContent = `@${u.username}`;
+            mailBtn.onclick = () => {
+                document.getElementById('mail-to').value = `${u.username.toLowerCase()}@zynkos.me`;
+            };
+            mailPills.appendChild(mailBtn);
+        }
     });
+
+    if (typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
 }
 
 function ensureThreadTab(threadKey, label) {
@@ -389,39 +490,29 @@ async function loadThreadMessages(threadKey) {
     const stream = document.getElementById('chat-stream');
     stream.innerHTML = '';
 
-    if (threadKey.startsWith('ch:')) {
-        const ch = threadKey.slice(3);
-        const { data, error } = await sbClient
-            .from('messages')
-            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
-            .eq('channel', ch)
-            .is('recipient_id', null)
-            .is('group_id', null)
-            .order('created_at', { ascending: true })
-            .limit(60);
+    const baseQuery = () => sbClient
+        .from('messages')
+        .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
+        .order('created_at', { ascending: false })
+        .limit(60);
 
-        if (!error && data) data.forEach(m => appendMessageBubble(m));
+    let query;
+    if (threadKey.startsWith('ch:')) {
+        query = baseQuery()
+            .eq('channel', threadKey.slice(3))
+            .is('recipient_id', null)
+            .is('group_id', null);
     } else if (threadKey.startsWith('dm:')) {
         const peerId = threadKey.slice(3);
-        const { data, error } = await sbClient
-            .from('messages')
-            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
-            .or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`)
-            .order('created_at', { ascending: true })
-            .limit(60);
-
-        if (!error && data) data.forEach(m => appendMessageBubble(m));
+        query = baseQuery().or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`);
     } else if (threadKey.startsWith('grp:')) {
-        const groupId = threadKey.slice(4);
-        const { data, error } = await sbClient
-            .from('messages')
-            .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
-            .eq('group_id', groupId)
-            .order('created_at', { ascending: true })
-            .limit(60);
-
-        if (!error && data) data.forEach(m => appendMessageBubble(m));
+        query = baseQuery().eq('group_id', threadKey.slice(4));
+    } else {
+        return;
     }
+
+    const { data, error } = await query;
+    if (!error && data) data.slice().reverse().forEach(m => appendMessageBubble(m));
 }
 
 function selectChatThread(threadKey, label) {
@@ -485,11 +576,8 @@ async function sendChatMessage(e) {
             triggerNotification('Slowmode Active', `Wait ${waitSec}s before sending again`, 'messages');
             return;
         }
-        lastPublicMsgTs = Date.now();
     }
 
-    input.value = '';
-    clearChatImage();
     playUiTap();
 
     let payload = { user_id: currentUser.id, channel: 'general', recipient_id: null, group_id: null, content: content || '', image_url: imageUrl };
@@ -499,8 +587,13 @@ async function sendChatMessage(e) {
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
+        // Keep what the user typed so nothing is lost.
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
+        return;
     }
+    if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
+    input.value = '';
+    clearChatImage();
 }
 function toggleMailCompose() {
     playUiTap();
@@ -512,6 +605,7 @@ function toggleMailCompose() {
     composeView.classList.toggle('hidden', !isOpening);
     listView.classList.toggle('hidden', isOpening);
     btn.textContent = isOpening ? 'Cancel' : 'Compose';
+    if (!isOpening) resetMailAttach();
 }
 
 function switchMailBox(box) {
@@ -540,7 +634,11 @@ async function loadZynkMail(box) {
     else query = query.eq('sender_id', currentUser.id);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) {
+    if (error) {
+        listView.innerHTML = `<div class="glass-card center-placeholder"><p class="dim-text">Could not load mail. Check your connection.</p></div>`;
+        return;
+    }
+    if (!data || data.length === 0) {
         listView.innerHTML = `<div class="glass-card center-placeholder"><p class="dim-text">No messages in ${box}.</p></div>`;
         return;
     }
@@ -585,12 +683,31 @@ async function sendZynkMail(e) {
     const body = document.getElementById('mail-body').value.trim();
     const imageUrl = pendingMailImage;
 
+    if (!/^[a-z0-9._-]+@zynkos\.me$/.test(toAddr)) {
+        triggerNotification('ZynkMail', 'Use a ZynkOS address like user@zynkos.me', 'mail');
+        return;
+    }
+    if (!subject || (!body && !imageUrl)) {
+        triggerNotification('ZynkMail', 'Add a subject and a message', 'mail');
+        return;
+    }
+
     playUiTap();
+    const { data: target } = await sbClient
+        .from('profiles')
+        .select('id')
+        .ilike('zynk_email', toAddr)
+        .maybeSingle();
+    if (!target) {
+        triggerNotification('ZynkMail', `No ZynkOS user/email with ${toAddr}`, 'mail');
+        return;
+    }
+
     const { error } = await sbClient.from('mails').insert({
         sender_id: currentUser.id,
         recipient_zynk_email: toAddr,
         subject,
-        body,
+        body: body || '',
         image_url: imageUrl
     });
 
@@ -602,9 +719,7 @@ async function sendZynkMail(e) {
     document.getElementById('mail-to').value = '';
     document.getElementById('mail-subject').value = '';
     document.getElementById('mail-body').value = '';
-    pendingMailImage = null;
-    document.getElementById('mail-file-input').value = '';
-    document.getElementById('mail-attach-btn').textContent = 'Attach Image';
+    resetMailAttach();
     switchMailBox('sent');
     triggerNotification('ZynkMail', `Sent to ${toAddr}`, 'mail');
 }
@@ -612,6 +727,7 @@ async function sendZynkMail(e) {
 let localCallStream = null;
 let peerConn = null;
 let activeCallPeerId = null;
+let pendingCallCandidates = [];
 
 function loadPhoneDirectory() {
     const list = document.getElementById('phone-contacts-list');
@@ -630,6 +746,7 @@ function loadPhoneDirectory() {
 }
 
 async function createPeerConnection(peerId) {
+    pendingCallCandidates = [];
     peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     localCallStream.getTracks().forEach(track => peerConn.addTrack(track, localCallStream));
     peerConn.ontrack = (ev) => {
@@ -643,11 +760,21 @@ async function createPeerConnection(peerId) {
     };
 }
 
+async function flushPendingCandidates() {
+    if (!peerConn || !peerConn.remoteDescription) return;
+    const list = pendingCallCandidates.splice(0);
+    for (const candidate of list) {
+        try { await peerConn.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+    }
+}
+
 async function startZynkCall(withVideo) {
     if (!currentUser) { triggerNotification('Phone', 'Sign in to ZynkOS ID first', 'settings'); return; }
     const num = document.getElementById('dial-number-input').value.trim();
     const target = directoryUsers.find(u => u.phone_number === num && u.id !== currentUser.id);
     if (!target) { triggerNotification('Phone', 'Number not found in ZynkOS Directory', 'phone'); return; }
+    if (!callChannel) { triggerNotification('Phone', 'Cloud sync is off. Turn it on in Settings', 'phone'); return; }
+    if (activeCallPeerId || localCallStream) endActiveCall(true);
 
     playUiTap();
     activeCallPeerId = target.id;
@@ -670,7 +797,7 @@ async function startZynkCall(withVideo) {
         document.getElementById('call-status-text').textContent = 'Ringing...';
     } catch (e) {
         triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
-        endActiveCall();
+        endActiveCall(true);
     }
 }
 
@@ -694,21 +821,32 @@ function endActiveCall(notifyPeer = true) {
     }
     if (peerConn) { peerConn.close(); peerConn = null; }
     if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
+    pendingCallCandidates = [];
     activeCallPeerId = null;
     document.getElementById('phone-active-view').classList.add('hidden');
     document.getElementById('phone-idle-view').classList.remove('hidden');
+    document.getElementById('remote-call-video').srcObject = null;
+    document.getElementById('local-call-video').srcObject = null;
+    document.getElementById('call-mute-btn').textContent = 'Mute';
+    document.getElementById('call-cam-btn').textContent = 'Cam';
 }
 
 async function handleIncomingCallSignal(payload) {
     if (!currentUser || payload.to !== currentUser.id) return;
 
     if (payload.hangup) {
-        triggerNotification('Phone', 'Call ended', 'phone');
-        endActiveCall(false);
+        if (activeCallPeerId === payload.from) {
+            triggerNotification('Phone', 'Call ended', 'phone');
+            endActiveCall(false);
+        }
         return;
     }
 
     if (payload.offer) {
+        if (activeCallPeerId) {
+            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, hangup: true } });
+            return;
+        }
         openApp('phone');
         activeCallPeerId = payload.from;
         document.getElementById('phone-idle-view').classList.add('hidden');
@@ -722,6 +860,7 @@ async function handleIncomingCallSignal(payload) {
             document.getElementById('local-call-video').srcObject = localCallStream;
             await createPeerConnection(payload.from);
             await peerConn.setRemoteDescription(new RTCSessionDescription(payload.offer));
+            await flushPendingCandidates();
             const answer = await peerConn.createAnswer();
             await peerConn.setLocalDescription(answer);
             callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, answer } });
@@ -730,10 +869,17 @@ async function handleIncomingCallSignal(payload) {
             endActiveCall(true);
         }
     } else if (payload.answer && peerConn) {
+        if (payload.from !== activeCallPeerId) return;
         await peerConn.setRemoteDescription(new RTCSessionDescription(payload.answer));
+        await flushPendingCandidates();
         document.getElementById('call-status-text').textContent = 'Connected';
-    } else if (payload.candidate && peerConn) {
-        try { await peerConn.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (e) {}
+    } else if (payload.candidate) {
+        if (!peerConn || payload.from !== activeCallPeerId) return;
+        if (peerConn.remoteDescription) {
+            try { await peerConn.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (_) {}
+        } else {
+            pendingCallCandidates.push(payload.candidate);
+        }
     }
 }
 
@@ -798,7 +944,8 @@ function subscribeToRealtime() {
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mails' }, async (payload) => {
             if (!zynkCloudConnected) return;
             const newMail = payload.new;
-            if (!currentUser || newMail.recipient_zynk_email.toLowerCase() !== currentUser.zynk_email.toLowerCase()) return;
+            if (!currentUser || !newMail.recipient_zynk_email) return;
+            if (newMail.recipient_zynk_email.toLowerCase() !== currentUser.zynk_email.toLowerCase()) return;
 
             const mailAppOpen = !document.getElementById('app-mail').classList.contains('hidden');
             if (mailAppOpen && activeMailBox === 'inbox') {
@@ -815,4 +962,3 @@ function subscribeToRealtime() {
 }
 
 hydrateSupabaseSession();
-
