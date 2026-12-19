@@ -1,0 +1,1657 @@
+const MAX_LEVEL = 500;
+
+const ROLE_INFO = {
+    owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '👑', style: 'gold' },
+    admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '🛡️', style: 'gold' },
+    mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '⚔️', style: '' },
+    jrmod: { label: 'Jr Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '🔰', style: '' },
+    member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '⇎', style: '' }
+};
+
+function xpToNextLevel(level) {
+    if (level >= MAX_LEVEL) return Infinity;
+    return Math.floor(60 + 40 * Math.pow(Math.max(1, level), 1.55));
+}
+
+function levelInfo(totalXp) {
+    let rem = Math.max(0, Math.floor(Number(totalXp) || 0));
+    let level = 1;
+    while (level < MAX_LEVEL && rem >= xpToNextLevel(level)) {
+        rem -= xpToNextLevel(level);
+        level++;
+    }
+    const need = xpToNextLevel(level);
+    const pct = level >= MAX_LEVEL ? 100 : Math.min(100, Math.round((rem / need) * 100));
+    return { level, into: rem, need, pct, maxed: level >= MAX_LEVEL };
+}
+
+// ---- Milestones -------------------------------------------------------------
+const MILESTONE_LEVELS = [5, 10, 25, 50, 100, 250, 500];
+const MILESTONE_NAMES = {
+    5: 'Rising Star', 10: 'Neon Cadet', 25: 'Champion', 50: 'Elite',
+    100: 'Master', 250: 'Grandmaster', 500: 'ZynkOS Legend'
+};
+const MILESTONE_REWARDS = {
+    5: { z: 150 },
+    10: { z: 250, items: ['fr-neon'] },
+    25: { z: 600, items: ['nc-gold'] },
+    50: { z: 1200, items: ['fr-goldshine', 'tc-gold'] },
+    100: { z: 3000, items: ['fr-galaxy', 'nc-rainbow'] },
+    250: { z: 7000, items: ['fr-celestial', 'tc-rainbow'] },
+    500: { z: 20000, items: ['fr-celestial', 'nc-galaxy', 'tc-rainbow'] }
+};
+
+function milestoneForLevel(level) {
+    const base = MILESTONE_REWARDS[level] || null;
+    const isTen = level % 10 === 0 && !base;
+    if (!base && !isTen) return null;
+    const title = MILESTONE_NAMES[level] || null;
+    let z = 0;
+    const items = [];
+    if (base) {
+        z += base.z || 0;
+        (base.items || []).forEach(id => items.push(id));
+    }
+    if (isTen) z += level * 10;
+    const lines = [];
+    if (title) lines.push(`Milestone: ${title}`);
+    if (z) lines.push(`+${z} Z-credits`);
+    items.forEach(id => {
+        const it = findItem(id);
+        if (it) lines.push(`Unlocked: ${it.name}`);
+    });
+    return { title, z, items, lines };
+}
+
+const FRAME_ITEMS = [
+    { id: 'grad-blue', name: 'Ocean Blue', price: 0 },
+    { id: 'grad-purple', name: 'Royal Purple', price: 0 },
+    { id: 'grad-emerald', name: 'Emerald', price: 0 },
+    { id: 'grad-sunset', name: 'Sunset', price: 0 },
+    { id: 'grad-gold', name: 'Classic Gold', price: 0 },
+    { id: 'grad-crimson', name: 'Crimson', price: 0 },
+    { id: 'grad-cyber', name: 'Cyber', price: 0 },
+    { id: 'grad-obsidian', name: 'Obsidian', price: 0 },
+    { id: 'fr-ice', name: 'Frost Ring', price: 250 },
+    { id: 'fr-neon', name: 'Neon Pulse', price: 350 },
+    { id: 'fr-fire', name: 'Inferno Ring', price: 400 },
+    { id: 'fr-void', name: 'Void Ring', price: 450 },
+    { id: 'fr-aurora', name: 'Aurora Ring', price: 550 },
+    { id: 'fr-goldshine', name: 'Gold Shine', price: 700 },
+    { id: 'fr-galaxy', name: 'Galaxy Ring', price: 850 },
+    { id: 'fr-rainbow', name: 'Rainbow Flow', price: 1000 },
+    { id: 'fr-crown', name: 'Royal Crown', price: 1400 },
+    { id: 'fr-celestial', name: 'Celestial', price: 2500, minLevel: 100 }
+];
+
+const NAME_COLOR_ITEMS = [
+    { id: 'default', name: 'Default', price: 0 },
+    { id: 'blue', name: 'Sky Blue', price: 150 },
+    { id: 'cyan', name: 'Cyan', price: 150 },
+    { id: 'green', name: 'Lime Green', price: 150 },
+    { id: 'orange', name: 'Sunset Orange', price: 150 },
+    { id: 'red', name: 'Ruby Red', price: 150 },
+    { id: 'pink', name: 'Hot Pink', price: 150 },
+    { id: 'purple', name: 'Violet', price: 150 },
+    { id: 'ice', name: 'Frost Shine', price: 500 },
+    { id: 'fire', name: 'Flame Shine', price: 500 },
+    { id: 'gold', name: 'Gold Shine', price: 650 },
+    { id: 'galaxy', name: 'Galaxy', price: 900 },
+    { id: 'rainbow', name: 'Rainbow', price: 1300 }
+];
+
+const TEXT_COLOR_ITEMS = [
+    { id: 'default', name: 'Default', price: 0 },
+    { id: 'white', name: 'Pure White', price: 100 },
+    { id: 'red', name: 'Soft Red', price: 150 },
+    { id: 'orange', name: 'Peach', price: 150 },
+    { id: 'yellow', name: 'Lemon', price: 150 },
+    { id: 'green', name: 'Mint', price: 150 },
+    { id: 'cyan', name: 'Aqua', price: 150 },
+    { id: 'blue', name: 'Ice Blue', price: 150 },
+    { id: 'purple', name: 'Lavender', price: 150 },
+    { id: 'pink', name: 'Rose', price: 150 },
+    { id: 'ice', name: 'Frost Shine', price: 500 },
+    { id: 'fire', name: 'Flame Shine', price: 500 },
+    { id: 'gold', name: 'Gold Shine', price: 650 },
+    { id: 'rainbow', name: 'Rainbow', price: 1100 }
+];
+
+const SHOP_CATS = {
+    frame: { title: 'Avatar Frames', items: FRAME_ITEMS, field: 'frame' },
+    name: { title: 'Username Colors', items: NAME_COLOR_ITEMS, field: 'name_color' },
+    text: { title: 'Chat Text Colors', items: TEXT_COLOR_ITEMS, field: 'text_color' }
+};
+
+function findItem(id) {
+    for (const key of Object.keys(SHOP_CATS)) {
+        const hit = SHOP_CATS[key].items.find(i => i.id === id);
+        if (hit) return hit;
+    }
+    if (typeof id !== 'string') return null;
+    if (id.startsWith('nc-')) {
+        const hit = NAME_COLOR_ITEMS.find(i => i.id === id.slice(3));
+        return hit ? { ...hit, name: hit.name + ' • Name Color' } : null;
+    }
+    if (id.startsWith('tc-')) {
+        const hit = TEXT_COLOR_ITEMS.find(i => i.id === id.slice(3));
+        return hit ? { ...hit, name: hit.name + ' • Chat Text' } : null;
+    }
+    return null;
+}
+function ownedKey(cat, itemId) {
+    if (cat === 'name') return 'nc-' + itemId;
+    if (cat === 'text') return 'tc-' + itemId;
+    return itemId;
+}
+const FRAME_IDS = new Set(FRAME_ITEMS.map(i => i.id));
+const NAME_COLOR_IDS = new Set(NAME_COLOR_ITEMS.map(i => i.id).filter(i => i !== 'default'));
+const TEXT_COLOR_IDS = new Set(TEXT_COLOR_ITEMS.map(i => i.id).filter(i => i !== 'default'));
+
+function safeFrame(id) { return FRAME_IDS.has(id) ? id : 'grad-blue'; }
+function nameColorClass(id) { return id && NAME_COLOR_IDS.has(id) ? 'nc-' + id : ''; }
+function textColorClass(id) { return id && TEXT_COLOR_IDS.has(id) ? 'tc-' + id : ''; }
+
+function applyColorClass(el, prefix, id) {
+    if (!el) return;
+    Array.from(el.classList).forEach(c => { if (c.startsWith(prefix)) el.classList.remove(c); });
+    const cls = prefix === 'nc-' ? nameColorClass(id) : textColorClass(id);
+    if (cls) el.classList.add(cls);
+}
+
+function roleChipHtml(roleKey) {
+    const r = ROLE_INFO[roleKey] || ROLE_INFO.member;
+    return `<span class="role-chip ${r.cls}">${escapeHtml(r.label)}</span>`;
+}
+function levelChipHtml(xp) {
+    return `<span class="lv-chip">Lv ${levelInfo(xp).level}</span>`;
+}
+
+const LEVEL_BADGES = [
+    { lvl: 5, label: 'First Steps', ico: '🌱', style: '' },
+    { lvl: 10, label: 'Rising Star', ico: '🔥', style: 'gold' },
+    { lvl: 25, label: 'Champion', ico: '🏆', style: 'gold' },
+    { lvl: 50, label: 'Elite', ico: '💎', style: 'gold' },
+    { lvl: 100, label: 'Master', ico: '🌌', style: 'gold' },
+    { lvl: 250, label: 'Grandmaster', ico: '⭐', style: 'rainbow' },
+    { lvl: 500, label: 'Legend', ico: '👑', style: 'rainbow' }
+];
+
+function computeBadges(profile, extra = {}) {
+    const out = [];
+    const role = ROLE_INFO[profile.role] || ROLE_INFO.member;
+    if (profile.role && profile.role !== 'member' && role.badge) {
+        out.push({ label: role.badge, ico: role.ico, style: role.style });
+    }
+    const lvl = levelInfo(profile.xp || 0).level;
+    LEVEL_BADGES.forEach(b => { if (lvl >= b.lvl) out.push(b); });
+    if ((extra.questsClaimed || 0) >= 5) out.push({ label: 'Quest Master', ico: '📜', style: 'gold' });
+    if ((extra.followers || 0) >= 5) out.push({ label: 'Popular', ico: '🌟', style: '' });
+    if ((extra.friends || 0) >= 3) out.push({ label: 'Friendly', ico: '🤝', style: '' });
+    if (out.length === 0) out.push({ label: 'New Member', ico: '✨', style: '' });
+    return out;
+}
+function badgesHtml(badges) {
+    return `<div class="badge-grid">${badges.map(b => `<span class="badge-pill ${b.style ? 'b-' + b.style : ''}"><span class="b-ico">${b.ico}</span>${escapeHtml(b.label)}</span>`).join('')}</div>`;
+}
+
+const QUESTS = [
+    { id: 'daily_login', kind: 'daily', name: 'Daily Check-in', desc: 'Open ZynkOS today', event: 'login', target: 1, xp: 100, z: 20 },
+    { id: 'daily_chat', kind: 'daily', name: 'Chatterbox', desc: 'Send 10 chat messages', event: 'chat', target: 10, xp: 80, z: 40 },
+    { id: 'daily_mail', kind: 'daily', name: 'Mail Runner', desc: 'Send 2 ZynkMail messages', event: 'mail', target: 2, xp: 70, z: 35 },
+    { id: 'daily_follow', kind: 'daily', name: 'Make Connections', desc: 'Follow 2 people', event: 'follow', target: 2, xp: 60, z: 30 },
+    { id: 'daily_cosmetic', kind: 'daily', name: 'Style Up', desc: 'Buy or equip a frame or color', event: 'cosmetic', target: 1, xp: 50, z: 25 },
+    { id: 'daily_arcade', kind: 'daily', name: 'Arcade Break', desc: 'Finish a ZynkArcade game', event: 'arcade', target: 1, xp: 70, z: 35 },
+    { id: 'once_bio', kind: 'once', name: 'Introduce Yourself', desc: 'Save a bio on your profile', event: 'bio', target: 1, xp: 120, z: 60 },
+    { id: 'once_cosmetic', kind: 'once', name: 'Set Up Your Look', desc: 'Buy or equip a cosmetic item', event: 'cosmetic', target: 1, xp: 100, z: 50 },
+    { id: 'once_friend', kind: 'once', name: 'Best Buds', desc: 'Add 3 friends', event: 'friend', target: 3, xp: 250, z: 150 },
+    { id: 'once_chat50', kind: 'once', name: 'Town Crier', desc: 'Send 50 chat messages in total', event: 'chat', target: 50, xp: 300, z: 180, useTotal: true },
+    { id: 'once_level10', kind: 'once', name: 'Rising Star', desc: 'Reach level 10', event: 'level', target: 10, xp: 300, z: 200, levelQuest: true },
+    { id: 'once_level50', kind: 'once', name: 'Elite Mindset', desc: 'Reach level 50', event: 'level', target: 50, xp: 1000, z: 800, levelQuest: true }
+];
+
+function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function normalizeQuestState(q) {
+    const s = (q && typeof q === 'object') ? q : {};
+    const out = {
+        d: todayKey(),
+        dp: (s.dp && typeof s.dp === 'object') ? { ...s.dp } : {},
+        dc: (s.dc && typeof s.dc === 'object') ? { ...s.dc } : {},
+        op: (s.op && typeof s.op === 'object') ? { ...s.op } : {},
+        oc: (s.oc && typeof s.oc === 'object') ? { ...s.oc } : {},
+        t: (s.t && typeof s.t === 'object') ? { ...s.t } : {}
+    };
+    if (s.d !== out.d) { out.dp = {}; out.dc = {}; }
+    return out;
+}
+
+function ensureProgressionFields(u) {
+    u.xp = Math.max(0, Math.floor(Number(u.xp) || 0));
+    u.z_credits = Math.max(0, Math.floor(Number(u.z_credits) || 0));
+    u.bio = typeof u.bio === 'string' ? u.bio.slice(0, 160) : '';
+    u.frame = safeFrame(u.frame || u.avatar_preset);
+    u.name_color = NAME_COLOR_IDS.has(u.name_color) ? u.name_color : 'default';
+    u.text_color = TEXT_COLOR_IDS.has(u.text_color) ? u.text_color : 'default';
+    u.role = ROLE_INFO[u.role] ? u.role : 'member';
+    if (!Array.isArray(u.owned_items)) u.owned_items = [];
+    u.quests = normalizeQuestState(u.quests);
+}
+
+function questProgress(q, st) {
+    if (q.levelQuest) return Math.min(q.target, levelInfo(currentUser?.xp || 0).level);
+    if (q.kind === 'daily') return Math.min(q.target, Number(st.dp[q.id]) || 0);
+    if (q.useTotal) return Math.min(q.target, Number(st.t[q.event]) || 0);
+    return Math.min(q.target, Number(st.op[q.id]) || 0);
+}
+
+function countQuestsClaimed(qState) {
+    const st = normalizeQuestState(qState);
+    return Object.values(st.dc).filter(Boolean).length + Object.values(st.oc).filter(Boolean).length;
+}
+
+async function persistProfile() {
+    if (!currentUser) return;
+    ensureProgressionFields(currentUser);
+    try { localStorage.setItem('zynkos_user', JSON.stringify(currentUser)); } catch (_) {}
+    if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
+    if (!currentUser.id) return;
+    if (typeof sbClient === 'undefined' || !sbClient) return;
+    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return;
+    const patch = {
+        xp: currentUser.xp,
+        z_credits: currentUser.z_credits,
+        bio: currentUser.bio,
+        frame: currentUser.frame,
+        name_color: currentUser.name_color,
+        text_color: currentUser.text_color,
+        owned_items: currentUser.owned_items,
+        quests: currentUser.quests
+    };
+    try {
+        await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
+    } catch (_) { /* offline or old table: local data still works */ }
+}
+
+let questSaveTimer = null;
+function saveQuestStateSoon() {
+    if (!currentUser) return;
+    clearTimeout(questSaveTimer);
+    questSaveTimer = setTimeout(() => { persistProfile(); }, 500);
+}
+
+async function qEvent(eventName, amount = 1) {
+    if (!currentUser || !currentUser.id) return;
+    ensureProgressionFields(currentUser);
+    const st = currentUser.quests;
+    let changed = false;
+    if (typeof amount === 'number' && amount > 0) {
+        st.t[eventName] = (Number(st.t[eventName]) || 0) + amount;
+        changed = true;
+    }
+    QUESTS.forEach(q => {
+        if (q.event !== eventName) return;
+        if (q.levelQuest) {
+            const lvl = levelInfo(currentUser.xp).level;
+            const p = Math.min(q.target, lvl);
+            if ((Number(st.op[q.id]) || 0) < p) { st.op[q.id] = p; changed = true; }
+            return;
+        }
+        if (q.useTotal) {
+            const p = Math.min(q.target, Number(st.t[eventName]) || 0);
+            if ((Number(st.op[q.id]) || 0) < p) { st.op[q.id] = p; changed = true; }
+            return;
+        }
+        if (q.kind === 'daily') {
+            if (st.dc[q.id]) return;
+            const p = Math.min(q.target, (Number(st.dp[q.id]) || 0) + amount);
+            if (p !== (Number(st.dp[q.id]) || 0)) { st.dp[q.id] = p; changed = true; }
+        } else {
+            if (st.oc[q.id]) return;
+            const p = Math.min(q.target, (Number(st.op[q.id]) || 0) + amount);
+            if (p !== (Number(st.op[q.id]) || 0)) { st.op[q.id] = p; changed = true; }
+        }
+    });
+    if (!changed) return;
+    saveQuestStateSoon();
+    renderQuestsIfOpen();
+}
+
+async function claimQuest(id) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Quests', 'Sign in to claim quests', 'profile');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const q = QUESTS.find(x => x.id === id);
+    if (!q) return;
+    const st = currentUser.quests;
+    const prog = questProgress(q, st);
+    const claimed = q.kind === 'daily' ? Boolean(st.dc[id]) : Boolean(st.oc[id]);
+    if (claimed || prog < q.target) return;
+    if (q.kind === 'daily') st.dc[id] = true; else st.oc[id] = true;
+    currentUser.z_credits += q.z;
+    playUiTap();
+    triggerNotification('Quest Complete', `${q.name}: +${q.xp} XP, +${q.z} Z-credits`, 'profile');
+    await awardXp(q.xp, q.name);
+    logActivity('quest', `Completed quest: ${q.name}`);
+    refreshOwnIdentityUI();
+    renderQuestsIfOpen();
+    renderShopIfOpen();
+    renderProfileAppIfOpen();
+}
+
+async function logActivity(kind, text) {
+    if (!currentUser || !currentUser.id) return;
+    if (typeof sbClient === 'undefined' || !sbClient) return;
+    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return;
+    try {
+        await sbClient.from('activity').insert({ user_id: currentUser.id, kind: String(kind || 'event'), text: String(text || '').slice(0, 200) });
+    } catch (_) {}
+}
+
+function timeAgo(iso) {
+    const t = new Date(iso).getTime();
+    if (!isFinite(t)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (s < 60) return 'now';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+    if (s < 2592000) return Math.floor(s / 86400) + 'd ago';
+    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function activityHtml(list) {
+    if (!list || !list.length) return '<div class="mini-note">No activity yet.</div>';
+    return `<div class="activity-list">${list.map(a => `<div class="activity-row"><span class="activity-dot"></span><span>${escapeHtml(a.text || 'Activity')}</span><span class="activity-time">${escapeHtml(timeAgo(a.created_at))}</span></div>`).join('')}</div>`;
+}
+
+function showXpToast(text) {
+    const host = document.getElementById('xp-toast-host');
+    if (!host) return;
+    const el = document.createElement('div');
+    el.className = 'xp-toast';
+    el.textContent = text;
+    host.appendChild(el);
+    setTimeout(() => { el.remove(); }, 2500);
+}
+
+function playLevelUpSound() {
+    if (typeof soundEnabled !== 'undefined' && (!soundEnabled || masterVolume <= 0)) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const vol = (typeof masterVolume === 'number' ? masterVolume : 0.8) * 0.11;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i < 3 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(vol, now + i * 0.09 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.6);
+    });
+}
+
+let luTimer = null;
+function showLevelUpOverlay(level, title, lines, sub) {
+    const ov = document.getElementById('levelup-overlay');
+    if (!ov) return;
+    const info = levelInfo(currentUser?.xp || 0);
+    document.getElementById('lu-level').textContent = String(level);
+    document.getElementById('lu-sub').textContent = info.maxed ? 'MAX LEVEL 500' : (sub || `Level ${level} reached`);
+    document.getElementById('lu-title').textContent = title ? `${title}!` : 'Keep going!';
+    const badge = document.getElementById('lu-badge');
+    const name = currentUser?.display_name || currentUser?.username || 'Z';
+    badge.textContent = String(name)[0].toUpperCase();
+    applyAvatarClass(badge, 'grad-gold');
+
+    const rw = document.getElementById('lu-rewards');
+    rw.innerHTML = '';
+    (lines || []).forEach((line, i) => {
+        const el = document.createElement('div');
+        el.className = 'lu-reward-line';
+        el.style.animationDelay = (0.25 + i * 0.16) + 's';
+        el.textContent = line;
+        rw.appendChild(el);
+    });
+
+    const host = document.getElementById('lu-particles');
+    host.innerHTML = '';
+    const colors = ['#ffd700', '#f472b6', '#a78bfa', '#38bdf8', '#4ade80', '#fb923c', '#ffffff'];
+    for (let i = 0; i < 46; i++) {
+        const p = document.createElement('span');
+        p.className = 'lu-particle';
+        const size = 5 + Math.random() * 9;
+        p.style.left = (Math.random() * 100) + '%';
+        p.style.width = size + 'px';
+        p.style.height = size + 'px';
+        p.style.background = colors[i % colors.length];
+        p.style.boxShadow = `0 0 ${8 + Math.random() * 10}px ${colors[i % colors.length]}`;
+        p.style.animationDelay = (Math.random() * 1.8) + 's';
+        p.style.animationDuration = (2.6 + Math.random() * 1.8) + 's';
+        p.style.setProperty('--drift', (Math.random() * 220 - 110) + 'px');
+        host.appendChild(p);
+    }
+    ov.classList.remove('hidden');
+    playLevelUpSound();
+    clearTimeout(luTimer);
+    luTimer = setTimeout(dismissLevelUp, 7500);
+}
+function dismissLevelUp() {
+    const ov = document.getElementById('levelup-overlay');
+    if (ov) ov.classList.add('hidden');
+    clearTimeout(luTimer);
+}
+
+async function handleLevelUp(fromLevel, toLevel) {
+    ensureProgressionFields(currentUser);
+    let totalZ = 0;
+    let topTitle = null;
+    const lines = [`Reached level ${toLevel}!`];
+    for (let l = fromLevel + 1; l <= toLevel; l++) {
+        const ms = milestoneForLevel(l);
+        if (!ms) continue;
+        totalZ += ms.z;
+        ms.items.forEach(id => {
+            if (!currentUser.owned_items.includes(id)) currentUser.owned_items.push(id);
+        });
+        ms.lines.forEach(line => { if (!lines.includes(line)) lines.push(line); });
+        if (ms.title) topTitle = ms.title;
+    }
+    if (toLevel >= MAX_LEVEL) lines.push('MAX LEVEL 500 reached!');
+    if (totalZ) currentUser.z_credits += totalZ;
+
+    const st = currentUser.quests;
+    QUESTS.filter(q => q.levelQuest).forEach(q => {
+        const p = Math.min(q.target, toLevel);
+        if ((Number(st.op[q.id]) || 0) < p) st.op[q.id] = p;
+    });
+
+    // Show the effect first, so a slow network never delays it.
+    const sub = (toLevel - fromLevel > 1) ? `Levels ${fromLevel + 1}–${toLevel}` : `Level ${toLevel} reached`;
+    showLevelUpOverlay(toLevel, topTitle, lines, sub);
+    refreshOwnIdentityUI();
+    renderProfileAppIfOpen();
+    renderQuestsIfOpen();
+    renderShopIfOpen();
+    persistProfile();
+    logActivity('level', `Reached level ${toLevel}${topTitle ? ' • ' + topTitle : ''}`);
+}
+
+async function awardXp(amount, reason) {
+    if (!currentUser || !currentUser.id) return;
+    const add = Math.floor(Number(amount) || 0);
+    if (!add) return;
+    ensureProgressionFields(currentUser);
+    const before = levelInfo(currentUser.xp).level;
+    currentUser.xp += add;
+    const after = levelInfo(currentUser.xp).level;
+    if (after > before) {
+        await handleLevelUp(before, after);
+    } else {
+        showXpToast(`+${add} XP${reason ? ' • ' + reason : ''}`);
+        persistProfile();
+    }
+}
+
+function applyOwnCosmetics() {
+    updatePrivilegedEntries();
+    if (!currentUser) return;
+    ensureProgressionFields(currentUser);
+    const frame = safeFrame(currentUser.frame || currentUser.avatar_preset);
+    ['set-avatar', 'acct-avatar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) applyAvatarClass(el, frame);
+    });
+    applyColorClass(document.getElementById('set-display-name'), 'nc-', currentUser.name_color);
+    applyColorClass(document.getElementById('acct-name'), 'nc-', currentUser.name_color);
+
+    const role = ROLE_INFO[currentUser.role] || ROLE_INFO.member;
+    const roleChip = document.getElementById('set-role-chip');
+    if (roleChip) {
+        roleChip.className = 'role-chip ' + role.cls;
+        roleChip.textContent = role.label;
+    }
+    const lvlChip = document.getElementById('set-level-chip');
+    if (lvlChip) lvlChip.textContent = 'Lv ' + levelInfo(currentUser.xp).level;
+}
+function refreshOwnIdentityUI() { applyOwnCosmetics(); }
+
+function onProfileLoaded() {
+    updatePrivilegedEntries();
+    subscribeReports();
+    if (!currentUser || !currentUser.id) {
+        refreshOwnIdentityUI();
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    qEvent('login', 1);
+    refreshReportsBadge();
+    refreshOwnIdentityUI();
+    renderProfileAppIfOpen();
+    renderQuestsIfOpen();
+    renderShopIfOpen();
+}
+
+let activeProfileTab = 'profile';
+let ownCounts = { followers: null, following: null, friends: null };
+
+function switchProfileTab(tab) {
+    playUiTap();
+    activeProfileTab = tab;
+    ['profile', 'quests', 'shop'].forEach(t => {
+        const btn = document.getElementById('id-tab-' + t);
+        const view = document.getElementById('id-view-' + t);
+        if (btn) btn.classList.toggle('active', t === tab);
+        if (view) view.classList.toggle('hidden', t !== tab);
+    });
+    renderProfileTab();
+}
+
+function renderProfileTab() {
+    if (activeProfileTab === 'profile') renderMyProfile();
+    else if (activeProfileTab === 'quests') renderQuests();
+    else renderShop();
+}
+
+function renderProfileApp() {
+    renderProfileTab();
+    refreshOwnIdentityUI();
+}
+
+function renderProfileAppIfOpen() {
+    const win = document.getElementById('app-profile');
+    if (!win || win.classList.contains('hidden')) return;
+    renderProfileTab();
+}
+
+function renderQuestsIfOpen() {
+    const win = document.getElementById('app-profile');
+    if (!win || win.classList.contains('hidden') || activeProfileTab !== 'quests') return;
+    renderQuests();
+}
+
+function renderShopIfOpen() {
+    const win = document.getElementById('app-profile');
+    if (!win || win.classList.contains('hidden') || activeProfileTab !== 'shop') return;
+    renderShop();
+}
+
+function updateBalanceLabels() {
+    const z = currentUser ? (currentUser.z_credits || 0) : 0;
+    ['id-top-balance', 'id-shop-balance'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = `${z} Z`;
+    });
+}
+
+function signInPromptHtml(text) {
+    return `<div class="glass-card center-placeholder"><div class="hero-icon-box id-grad"><svg viewBox="0 0 24 24" fill="white" width="36" height="36"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div><h3>Sign in to ZynkOS ID</h3><p class="dim-text">${escapeHtml(text)}</p><button class="ios-btn" onclick="openSettingsSub('account')">Open ZynkOS ID</button></div>`;
+}
+
+function nextMilestoneLine(level) {
+    const next = MILESTONE_LEVELS.find(l => l > level);
+    if (!next) return 'You reached the top milestone. Legend!';
+    const ms = milestoneForLevel(next);
+    return `Next milestone: Level ${next} • ${MILESTONE_NAMES[next] || 'Reward'}${ms?.z ? ` (+${ms.z} Z)` : ''}`;
+}
+
+function renderMyProfile() {
+    const root = document.getElementById('id-profile-root');
+    if (!root) return;
+    updateBalanceLabels();
+    if (!currentUser || !currentUser.id) {
+        root.innerHTML = signInPromptHtml('Your level, XP, badges, bio and cosmetics live here.');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const u = currentUser;
+    const info = levelInfo(u.xp);
+    const role = ROLE_INFO[u.role] || ROLE_INFO.member;
+    const name = u.display_name || u.username || 'ZynkOS User';
+    const initial = String(name)[0].toUpperCase();
+    const frame = safeFrame(u.frame || u.avatar_preset);
+    const frameItem = findItem(frame);
+    const nameItem = findItem(u.name_color) || NAME_COLOR_ITEMS[0];
+    const textItem = findItem(u.text_color) || TEXT_COLOR_ITEMS[0];
+    const badges = computeBadges(u, { followers: ownCounts.followers || 0, friends: ownCounts.friends || 0, questsClaimed: countQuestsClaimed(u.quests) });
+
+    root.innerHTML = `
+        <div class="profile-hero">
+            <div class="profile-cover ${role.cover}"></div>
+            <div class="profile-hero-body" style="padding-top:0;">
+                <div class="profile-hero-avatar-row">
+                    <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
+                    <div class="chip-row">${roleChipHtml(u.role)}${levelChipHtml(u.xp)}</div>
+                </div>
+                <div class="profile-hero-name"><span class="${nameColorClass(u.name_color)}">${escapeHtml(name)}</span></div>
+                <div class="profile-handle">@${escapeHtml(u.username || 'user')} • ${escapeHtml(u.zynk_email || '')}</div>
+                <div class="profile-bio" style="margin-bottom:6px;">${u.bio ? escapeHtml(u.bio) : '<span class="mini-note">No bio yet. Add one below.</span>'}</div>
+                <div class="xp-bar"><div class="xp-fill" style="width:${info.pct}%"></div></div>
+                <div class="xp-meta">
+                    <span>Level ${info.level} / ${MAX_LEVEL}</span>
+                    <span>${info.maxed ? 'MAX LEVEL' : `${info.into.toLocaleString()} / ${info.need.toLocaleString()} XP`}</span>
+                </div>
+                <div class="mini-note" style="margin-top:6px;">${escapeHtml(nextMilestoneLine(info.level))}</div>
+                <div class="profile-stats-row">
+                    <div class="profile-stat"><b id="id-stat-followers">${ownCounts.followers ?? '–'}</b><span>Followers</span></div>
+                    <div class="profile-stat"><b id="id-stat-following">${ownCounts.following ?? '–'}</b><span>Following</span></div>
+                    <div class="profile-stat"><b id="id-stat-friends">${ownCounts.friends ?? '–'}</b><span>Friends</span></div>
+                </div>
+                <div class="profile-actions">
+                    <button class="ios-btn secondary" onclick="openUserProfile(currentUser.id)">Public Profile</button>
+                    <button class="ios-btn secondary" onclick="switchProfileTab('quests')">Quests</button>
+                    <button class="ios-btn gold" onclick="switchProfileTab('shop')">Shop</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-group-title">BADGES</div>
+        <div class="glass-card" style="padding:12px 14px;">${badgesHtml(badges)}</div>
+
+        <div class="settings-group-title" style="margin-top:16px;">EDIT BIO</div>
+        <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;">
+            <textarea class="ios-input ios-textarea" id="id-bio-input" maxlength="160" placeholder="Tell people about yourself (160 characters max)" style="min-height:84px;">${escapeHtml(u.bio || '')}</textarea>
+            <button class="ios-btn full" onclick="saveMyBio()">Save Bio</button>
+        </div>
+
+        <div class="settings-group-title" style="margin-top:16px;">EQUIPPED</div>
+        <div class="glass-list">
+            <div class="list-row dim"><span>Frame</span><span>${escapeHtml(frameItem?.name || 'Ocean Blue')}</span></div>
+            <div class="list-row dim"><span>Username Color</span><span class="${nameColorClass(u.name_color)}">${escapeHtml(nameItem.name)}</span></div>
+            <div class="list-row dim"><span>Chat Text Color</span><span class="${textColorClass(u.text_color)}">${escapeHtml(textItem.name)}</span></div>
+        </div>
+
+        <div class="settings-group-title">RECENT ACTIVITY</div>
+        <div id="id-my-activity"><div class="mini-note">Loading activity...</div></div>
+    `;
+    fetchOwnCounts();
+    fetchOwnActivity();
+}
+
+async function fetchOwnCounts() {
+    if (!currentUser || !currentUser.id || typeof sbClient === 'undefined' || !sbClient) return;
+    const me = currentUser.id;
+    try {
+        const [f1, f2, f3] = await Promise.all([
+            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', me),
+            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', me),
+            sbClient.from('friendships').select('*', { count: 'exact', head: true }).eq('status', 'accepted').or(`requester_id.eq.${me},addressee_id.eq.${me}`)
+        ]);
+        ownCounts = { followers: f1.count || 0, following: f2.count || 0, friends: f3.count || 0 };
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('id-stat-followers', ownCounts.followers);
+        set('id-stat-following', ownCounts.following);
+        set('id-stat-friends', ownCounts.friends);
+    } catch (_) {}
+}
+
+async function fetchOwnActivity() {
+    const host = document.getElementById('id-my-activity');
+    if (!host || !currentUser || !currentUser.id || typeof sbClient === 'undefined' || !sbClient) return;
+    try {
+        const { data } = await sbClient.from('activity').select('kind, text, created_at').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(10);
+        host.innerHTML = activityHtml(data || []);
+    } catch (_) {
+        host.innerHTML = '<div class="mini-note">Activity is not available right now.</div>';
+    }
+}
+
+async function saveMyBio() {
+    if (!currentUser || !currentUser.id) return;
+    const input = document.getElementById('id-bio-input');
+    const val = (input?.value || '').trim().slice(0, 160);
+    playUiTap();
+    currentUser.bio = val;
+    persistProfile();
+    if (val) {
+        qEvent('bio', 1);
+        logActivity('bio', 'Updated their bio');
+    }
+    triggerNotification('ZynkID', 'Bio saved', 'profile');
+    renderProfileAppIfOpen();
+    refreshOwnIdentityUI();
+}
+
+function questRowHtml(q, st) {
+    const prog = questProgress(q, st);
+    const claimed = q.kind === 'daily' ? Boolean(st.dc[q.id]) : Boolean(st.oc[q.id]);
+    const done = prog >= q.target;
+    const pct = Math.round((prog / q.target) * 100);
+    const btnLabel = claimed ? 'Claimed' : (done ? 'Claim' : 'In Progress');
+    return `
+        <div class="quest-row">
+            <div class="quest-top">
+                <div>
+                    <div class="quest-title">${escapeHtml(q.name)}</div>
+                    <div class="quest-desc">${escapeHtml(q.desc)}</div>
+                </div>
+                <div class="quest-reward">+${q.xp} XP • +${q.z} Z</div>
+            </div>
+            <div class="quest-bottom">
+                <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>
+                <div class="quest-prog">${Math.min(prog, q.target)} / ${q.target}</div>
+                <button class="quest-claim" ${(!done || claimed) ? 'disabled' : ''} onclick="claimQuest('${q.id}')">${btnLabel}</button>
+            </div>
+        </div>`;
+}
+
+function renderQuests() {
+    const root = document.getElementById('id-quests-root');
+    if (!root) return;
+    updateBalanceLabels();
+    if (!currentUser || !currentUser.id) {
+        root.innerHTML = signInPromptHtml('Complete quests to earn XP and Z-credits.');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const st = currentUser.quests;
+    const dailies = QUESTS.filter(q => q.kind === 'daily');
+    const onces = QUESTS.filter(q => q.kind === 'once');
+    root.innerHTML = `
+        <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+            <div>
+                <div style="font-weight:800;font-size:15px;">Level ${levelInfo(currentUser.xp).level} • ${currentUser.xp.toLocaleString()} XP</div>
+                <div class="mini-note">Quests give XP and Z-credits. Daily quests reset every day.</div>
+            </div>
+            <span class="shop-balance">${currentUser.z_credits} Z</span>
+        </div>
+        <div class="quest-section-title">DAILY QUESTS</div>
+        <div class="glass-list">${dailies.map(q => questRowHtml(q, st)).join('')}</div>
+        <div class="quest-section-title">ONE-TIME QUESTS</div>
+        <div class="glass-list">${onces.map(q => questRowHtml(q, st)).join('')}</div>
+        <div class="reset-note">Daily quests reset at midnight on your device.</div>
+    `;
+}
+
+function isItemOwned(cat, item) {
+    if (item.price === 0) return true;
+    const field = SHOP_CATS[cat].field;
+    if (currentUser && currentUser[field] === item.id) return true;
+    const key = ownedKey(cat, item.id);
+    return Boolean(currentUser && Array.isArray(currentUser.owned_items) && currentUser.owned_items.includes(key));
+}
+
+function shopItemHtml(cat, item) {
+    const field = SHOP_CATS[cat].field;
+    const equipped = currentUser && currentUser[field] === item.id;
+    const owned = isItemOwned(cat, item);
+    const lvl = currentUser ? levelInfo(currentUser.xp).level : 1;
+    const levelLocked = item.minLevel && lvl < item.minLevel;
+    const canAfford = currentUser && (currentUser.z_credits || 0) >= item.price;
+    const initial = String(currentUser?.display_name || currentUser?.username || 'Z')[0].toUpperCase();
+
+    let preview = '';
+    if (cat === 'frame') preview = `<div class="av-preview ${item.id}">${escapeHtml(initial)}</div>`;
+    else if (cat === 'name') preview = `<div class="shop-preview-name ${nameColorClass(item.id)}">Name</div>`;
+    else preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
+
+    let priceLine = item.price === 0 ? '<span class="owned-tag">FREE</span>' : `<span class="shop-price">${item.price} Z</span>`;
+    let btn;
+    if (equipped) btn = `<button class="shop-btn on" onclick="shopAction('${cat}','${item.id}')">Equipped</button>`;
+    else if (owned) btn = `<button class="shop-btn equip" onclick="shopAction('${cat}','${item.id}')">Equip</button>`;
+    else if (levelLocked) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Reach Lv ${item.minLevel}</span>`;
+    else if (!canAfford) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Not enough Z-credits</span>`;
+    else btn = `<button class="shop-btn" onclick="shopAction('${cat}','${item.id}')">Buy • ${item.price} Z</button>`;
+
+    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${levelLocked && !owned ? 'locked' : ''}">${preview}<div class="shop-name">${escapeHtml(item.name)}</div>${priceLine}${btn}</div>`;
+}
+
+function renderShop() {
+    const root = document.getElementById('id-shop-root');
+    if (!root) return;
+    updateBalanceLabels();
+    if (!currentUser || !currentUser.id) {
+        root.innerHTML = signInPromptHtml('Buy frames, username colors and chat text colors with Z-credits.');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const cats = ['frame', 'name', 'text'];
+    root.innerHTML = `
+        <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+            <div>
+                <div style="font-weight:800;font-size:15px;">Zynk Cosmetics Shop</div>
+                <div class="mini-note">Earn Z-credits from quests and level milestones.</div>
+            </div>
+            <span class="shop-balance" id="id-shop-balance">${currentUser.z_credits} Z</span>
+        </div>
+        ${cats.map(cat => `
+            <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
+            <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
+        `).join('')}
+    `;
+}
+
+async function shopAction(cat, id) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Shop', 'Sign in first', 'profile');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const def = SHOP_CATS[cat];
+    if (!def) return;
+    const item = def.items.find(x => x.id === id);
+    if (!item) return;
+    const owned = isItemOwned(cat, item);
+    if (!owned) {
+        const lvl = levelInfo(currentUser.xp).level;
+        if (item.minLevel && lvl < item.minLevel) {
+            triggerNotification('Shop', `Reach level ${item.minLevel} first`, 'profile');
+            return;
+        }
+        if (currentUser.z_credits < item.price) {
+            triggerNotification('Shop', 'Not enough Z-credits. Complete quests!', 'profile');
+            return;
+        }
+        currentUser.z_credits -= item.price;
+        const key = ownedKey(cat, id);
+        if (!currentUser.owned_items.includes(key)) currentUser.owned_items.push(key);
+        triggerNotification('Shop', `Bought ${item.name}!`, 'profile');
+        logActivity('shop', `Bought ${item.name}`);
+    }
+    currentUser[def.field] = id;
+    if (cat === 'frame' && id.startsWith('grad-')) currentUser.avatar_preset = id;
+    playUiTap();
+    persistProfile();
+    qEvent('cosmetic', 1);
+    refreshOwnIdentityUI();
+    renderShopIfOpen();
+    renderProfileAppIfOpen();
+}
+
+let profileModalData = null;
+
+function closeProfileModal() {
+    const m = document.getElementById('profile-modal');
+    if (m) m.classList.add('hidden');
+    profileModalData = null;
+}
+
+function openMyProfileApp() {
+    closeProfileModal();
+    openApp('profile');
+}
+
+async function openUserProfile(userId) {
+    if (!userId) return;
+    const modal = document.getElementById('profile-modal');
+    const body = document.getElementById('profile-modal-body');
+    if (!modal || !body) return;
+    playUiTap();
+    body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Loading profile...</p></div>';
+    modal.classList.remove('hidden');
+    if (typeof sbClient === 'undefined' || !sbClient) {
+        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Profiles need a connection.</p></div>';
+        return;
+    }
+    const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
+    try {
+        const { data: prof, error } = await sbClient
+            .from('profiles')
+            .select('id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, created_at')
+            .eq('id', userId)
+            .maybeSingle();
+        if (error || !prof) {
+            body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">This profile could not be found.</p></div>';
+            return;
+        }
+        const [followersRes, followingRes, friendsRes, followRes, friendRes, actRes] = await Promise.all([
+            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
+            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+            sbClient.from('friendships').select('*', { count: 'exact', head: true }).eq('status', 'accepted').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
+            me ? sbClient.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', userId).maybeSingle() : Promise.resolve({ data: null }),
+            me ? sbClient.from('friendships').select('id, requester_id, addressee_id, status').or(`and(requester_id.eq.${me},addressee_id.eq.${userId}),and(requester_id.eq.${userId},addressee_id.eq.${me})`).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+            sbClient.from('activity').select('kind, text, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(10)
+        ]);
+        profileModalData = {
+            prof,
+            followers: followersRes.count || 0,
+            following: followingRes.count || 0,
+            friends: friendsRes.count || 0,
+            isFollowing: Boolean(followRes.data),
+            friendship: friendRes.data || null,
+            activity: actRes.data || [],
+            isMe: Boolean(me && me === userId),
+            myRole: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.role : 'member'
+        };
+        renderProfileModal();
+    } catch (err) {
+        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Could not load this profile.</p></div>';
+    }
+}
+
+function renderProfileModal() {
+    const body = document.getElementById('profile-modal-body');
+    const d = profileModalData;
+    if (!body || !d) return;
+    const p = d.prof;
+    const info = levelInfo(p.xp || 0);
+    const role = ROLE_INFO[p.role] || ROLE_INFO.member;
+    const frame = safeFrame(p.frame || p.avatar_preset);
+    const name = p.display_name || p.username || 'User';
+    const initial = String(name)[0].toUpperCase();
+    const joined = p.created_at ? new Date(p.created_at).toLocaleDateString([], { month: 'short', year: 'numeric' }) : '';
+    const questsClaimed = d.isMe && currentUser ? countQuestsClaimed(currentUser.quests) : 0;
+    const badges = computeBadges(p, { followers: d.followers, friends: d.friends, questsClaimed });
+
+    let actions = '';
+    if (d.isMe) {
+        actions = `<button class="ios-btn gold" onclick="openMyProfileApp()">Open ZynkID</button>`;
+    } else if (!currentUser || !currentUser.id) {
+        actions = `<button class="ios-btn secondary" onclick="closeProfileModal(); openSettingsSub('account')">Sign in to follow or add friend</button>`;
+    } else {
+        const followBtn = d.isFollowing
+            ? `<button class="ios-btn success" onclick="toggleFollow('${p.id}')">Following ✓</button>`
+            : `<button class="ios-btn" onclick="toggleFollow('${p.id}')">+ Follow</button>`;
+        let friendBtn = `<button class="ios-btn secondary" onclick="friendAction('${p.id}','request')">+ Add Friend</button>`;
+        const fr = d.friendship;
+        if (fr) {
+            if (fr.status === 'accepted') {
+                friendBtn = `<button class="ios-btn warn" onclick="friendAction('${p.id}','remove')">Friends ✓ (Remove)</button>`;
+            } else if (fr.requester_id === currentUser.id) {
+                friendBtn = `<button class="ios-btn secondary" onclick="friendAction('${p.id}','cancel')">Request Sent (Cancel)</button>`;
+            } else {
+                friendBtn = `<button class="ios-btn success" onclick="friendAction('${p.id}','accept')">Accept Friend</button>
+                    <button class="ios-btn danger" onclick="friendAction('${p.id}','decline')">Decline</button>`;
+            }
+        }
+        const msgBtn = `<button class="ios-btn secondary" onclick="openUserDmFromModal('${p.id}')">Message</button>`;
+        const reportBtn = `<button class="ios-btn danger" onclick="reportProfileFromModal('${p.id}')">Report</button>`;
+        actions = `${followBtn}${friendBtn}${msgBtn}${reportBtn}`;
+    }
+
+    let roleEditor = '';
+    const canEditRole = currentUser && (d.myRole === 'owner' || d.myRole === 'admin') && !d.isMe && p.role !== 'owner';
+    if (canEditRole) {
+        const options = d.myRole === 'owner' ? ['admin', 'mod', 'jrmod', 'member'] : ['mod', 'jrmod', 'member'];
+        if (!options.includes(p.role) && d.myRole === 'admin') options.unshift(p.role);
+        roleEditor = `
+            <div class="section-title">CHANGE ROLE (${d.myRole === 'owner' ? 'OWNER' : 'ADMIN'})</div>
+            <select class="ios-input" onchange="changeUserRole('${p.id}', this.value)">
+                ${options.map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${escapeHtml((ROLE_INFO[r] || ROLE_INFO.member).label)}</option>`).join('')}
+            </select>`;
+    }
+
+    body.innerHTML = `
+        <div class="profile-cover ${role.cover}"></div>
+        <div class="profile-hero-body" style="padding-top:0;">
+            <div class="profile-hero-avatar-row">
+                <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
+                <div class="chip-row">${roleChipHtml(p.role)}${levelChipHtml(p.xp || 0)}</div>
+            </div>
+            <div class="profile-hero-name"><span class="${nameColorClass(p.name_color)}">${escapeHtml(name)}</span></div>
+            <div class="profile-handle">@${escapeHtml(p.username || 'user')}${joined ? ` • Joined ${escapeHtml(joined)}` : ''}</div>
+            <div class="profile-bio">${p.bio ? escapeHtml(p.bio) : '<span class="mini-note">This user has no bio yet.</span>'}</div>
+            <div class="xp-bar"><div class="xp-fill" style="width:${info.pct}%"></div></div>
+            <div class="xp-meta">
+                <span>Level ${info.level} / ${MAX_LEVEL}</span>
+                <span>${info.maxed ? 'MAX LEVEL' : `${info.into.toLocaleString()} / ${info.need.toLocaleString()} XP`}</span>
+            </div>
+            <div class="profile-stats-row">
+                <div class="profile-stat"><b>${d.followers}</b><span>Followers</span></div>
+                <div class="profile-stat"><b>${d.following}</b><span>Following</span></div>
+                <div class="profile-stat"><b>${d.friends}</b><span>Friends</span></div>
+            </div>
+            <div class="profile-actions">${actions}</div>
+            ${roleEditor}
+            <div class="section-title">BADGES</div>
+            ${badgesHtml(badges)}
+            <div class="section-title">ACTIVITY</div>
+            ${activityHtml(d.activity)}
+        </div>`;
+}
+
+function openUserDmFromModal(userId) {
+    const name = profileModalData?.prof?.display_name || profileModalData?.prof?.username || 'User';
+    closeProfileModal();
+    openApp('messages');
+    ensureThreadTab(`dm:${userId}`, `@${name}`);
+    selectChatThread(`dm:${userId}`, `@${name}`);
+}
+
+async function toggleFollow(userId) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Follow', 'Sign in to follow people', 'profile');
+        return;
+    }
+    const d = profileModalData;
+    if (!d || typeof sbClient === 'undefined') return;
+    if (d.isFollowing) {
+        const { error } = await sbClient.from('follows').delete().eq('follower_id', currentUser.id).eq('following_id', userId);
+        if (error) { triggerNotification('Follow', 'Could not unfollow. Try again.', 'profile'); return; }
+        d.isFollowing = false;
+        d.followers = Math.max(0, d.followers - 1);
+        playUiTap();
+    } else {
+        const { error } = await sbClient.from('follows').insert({ follower_id: currentUser.id, following_id: userId });
+        if (error) { triggerNotification('Follow', 'Could not follow. Try again.', 'profile'); return; }
+        d.isFollowing = true;
+        d.followers++;
+        qEvent('follow', 1);
+        logActivity('follow', `Started following @${d.prof.username}`);
+        awardXp(10, 'New follow');
+    }
+    if (ownCounts.following !== null) ownCounts.following = Math.max(0, ownCounts.following + (d.isFollowing ? 1 : -1));
+    renderProfileModal();
+}
+
+async function friendAction(userId, action) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Friends', 'Sign in to add friends', 'profile');
+        return;
+    }
+    const d = profileModalData;
+    if (!d || typeof sbClient === 'undefined') return;
+    const me = currentUser.id;
+    try {
+        if (action === 'request') {
+            const { error } = await sbClient.from('friendships').insert({ requester_id: me, addressee_id: userId });
+            if (error) {
+                const msg = String(error.code || '').includes('23505') || /duplicate/i.test(error.message || '')
+                    ? 'A friend request already exists.' : 'Could not send friend request.';
+                triggerNotification('Friends', msg, 'profile');
+                return;
+            }
+            triggerNotification('Friends', `Friend request sent to @${d.prof.username}`, 'profile');
+        } else if (action === 'accept' && d.friendship) {
+            const { error } = await sbClient.from('friendships').update({ status: 'accepted' }).eq('id', d.friendship.id);
+            if (error) { triggerNotification('Friends', 'Could not accept the request.', 'profile'); return; }
+            d.friendship.status = 'accepted';
+            d.friends++;
+            qEvent('friend', 1);
+            logActivity('friend', `Became friends with @${d.prof.username}`);
+            awardXp(25, 'New friend');
+        } else if ((action === 'decline' || action === 'cancel' || action === 'remove') && d.friendship) {
+            const wasAccepted = d.friendship.status === 'accepted';
+            const { error } = await sbClient.from('friendships').delete().eq('id', d.friendship.id);
+            if (error) { triggerNotification('Friends', 'Could not update friends.', 'profile'); return; }
+            d.friendship = null;
+            if (wasAccepted) d.friends = Math.max(0, d.friends - 1);
+        } else {
+            return;
+        }
+        playUiTap();
+        const { data: fr } = await sbClient
+            .from('friendships')
+            .select('id, requester_id, addressee_id, status')
+            .or(`and(requester_id.eq.${me},addressee_id.eq.${userId}),and(requester_id.eq.${userId},addressee_id.eq.${me})`)
+            .limit(1)
+            .maybeSingle();
+        d.friendship = fr || null;
+        if (ownCounts.friends !== null && action === 'accept' && fr) ownCounts.friends++;
+        if (ownCounts.friends !== null && action === 'remove') ownCounts.friends = Math.max(0, ownCounts.friends - 1);
+        renderProfileModal();
+    } catch (_) {
+        triggerNotification('Friends', 'Something went wrong. Try again.', 'profile');
+    }
+}
+
+async function changeUserRole(userId, newRole) {
+    if (!currentUser || !currentUser.id) return;
+    if (typeof sbClient === 'undefined') return;
+    const { error } = await sbClient.rpc('set_user_role', { p_target: userId, p_role: newRole });
+    if (error) {
+        triggerNotification('Roles', error.message || 'Could not change the role.', 'profile');
+        renderProfileModal();
+        return;
+    }
+    playUiTap();
+    triggerNotification('Roles', `Role changed to ${(ROLE_INFO[newRole] || ROLE_INFO.member).label}`, 'profile');
+    if (profileModalData) {
+        profileModalData.prof.role = newRole;
+        if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+            const du = directoryUsers.find(u => u.id === userId);
+            if (du) du.role = newRole;
+        }
+        await logActivity('role', `Changed @${profileModalData.prof.username} to ${(ROLE_INFO[newRole] || ROLE_INFO.member).label}`);
+        renderProfileModal();
+    }
+}
+
+let lastPrivSig = '';
+let adminTab = 'overview';
+let adminUsersCache = [];
+let adminSelectedUserId = null;
+let adminSearchTerm = '';
+let reportFilter = 'open';
+let reportsCache = [];
+let reportsChannel = null;
+let reportsBadgeCount = 0;
+let pendingReport = null;
+
+function canUseAdminPanel() {
+    return Boolean(typeof currentUser !== 'undefined' && currentUser && currentUser.id && currentUser.role === 'owner');
+}
+function isStaffUser() {
+    return Boolean(typeof currentUser !== 'undefined' && currentUser && currentUser.id && ['owner', 'admin', 'mod', 'jrmod'].includes(currentUser.role));
+}
+
+function updatePrivilegedEntries() {
+    const founder = canUseAdminPanel();
+    const staff = isStaffUser();
+    const adminBtn = document.getElementById('home-admin-btn');
+    const repBtn = document.getElementById('home-reports-btn');
+    if (adminBtn) adminBtn.classList.toggle('hidden', !founder);
+    if (repBtn) repBtn.classList.toggle('hidden', !staff);
+    if (!staff) {
+        const badge = document.getElementById('reports-badge');
+        if (badge) badge.classList.add('hidden');
+    }
+    const sig = `${founder}|${staff}`;
+    if (sig !== lastPrivSig) {
+        lastPrivSig = sig;
+        try {
+            if (typeof filterAppLibrary === 'function') {
+                const sp = document.getElementById('spotlight-input');
+                filterAppLibrary(sp ? sp.value : '');
+            }
+            if (typeof renderAppStore === 'function') renderAppStore();
+        } catch (_) {}
+    }
+}
+
+function switchAdminTab(tab) {
+    playUiTap();
+    adminTab = tab;
+    ['overview', 'users'].forEach(t => {
+        const btn = document.getElementById('admin-tab-' + t);
+        const view = document.getElementById('admin-view-' + t);
+        if (btn) btn.classList.toggle('active', t === tab);
+        if (view) view.classList.toggle('hidden', t !== tab);
+    });
+    renderAdminTab();
+}
+
+function renderAdminApp() {
+    if (!canUseAdminPanel()) {
+        triggerNotification('Admin Panel', 'Only the Founder can open the Admin Panel.', 'admin');
+        return;
+    }
+    renderAdminTab();
+}
+
+function renderAdminTab() {
+    if (!canUseAdminPanel()) return;
+    if (adminTab === 'users') {
+        if (adminUsersCache.length === 0) loadAdminUsers();
+        else renderAdminUsers();
+    } else {
+        renderAdminOverview();
+    }
+}
+
+async function renderAdminOverview() {
+    const root = document.getElementById('admin-overview-root');
+    if (!root || !canUseAdminPanel()) return;
+    root.innerHTML = '<div class="mini-note">Loading overview...</div>';
+    try {
+        const [u, s, open, resolved, dismissed] = await Promise.all([
+            sbClient.from('profiles').select('*', { count: 'exact', head: true }),
+            sbClient.from('profiles').select('*', { count: 'exact', head: true }).in('role', ['owner', 'admin', 'mod', 'jrmod']),
+            sbClient.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'open'),
+            sbClient.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'resolved'),
+            sbClient.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'dismissed')
+        ]);
+        const totalReports = (open.count || 0) + (resolved.count || 0) + (dismissed.count || 0);
+        root.innerHTML = `
+            <div class="glass-card" style="margin-bottom:14px;background:linear-gradient(135deg,rgba(255,215,0,0.22),rgba(139,92,246,0.22));">
+                <div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:0.6px;">FOUNDER ACCESS</div>
+                <h3 style="font-size:21px;margin:4px 0;">Welcome, ${escapeHtml(currentUser.display_name || currentUser.username)}</h3>
+                <p class="dim-text">Only the Founder sees this panel. Staff reports are in the Staff Desk app.</p>
+            </div>
+            <div class="admin-stat-grid">
+                <div class="admin-stat"><b>${u.count || 0}</b><span>Users</span></div>
+                <div class="admin-stat"><b>${s.count || 0}</b><span>Staff</span></div>
+                <div class="admin-stat"><b>${open.count || 0}</b><span>Open Reports</span></div>
+                <div class="admin-stat"><b>${totalReports}</b><span>All Reports</span></div>
+            </div>
+            <div class="glass-list">
+                <button class="list-row" onclick="switchAdminTab('users')"><span class="row-left">Manage Users</span><span class="row-arrow">XP, Z-credits, items, roles ›</span></button>
+                <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">${open.count || 0} open ›</span></button>
+            </div>
+            <div class="settings-group-title">FOUNDER POWERS</div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Member).<br>• Reset a user's quests.<br>• Handle reports in the Staff Desk.</p></div>
+        `;
+    } catch (_) {
+        root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load the overview. Run the latest SQL script first.</p></div>';
+    }
+}
+
+async function loadAdminUsers() {
+    if (!canUseAdminPanel()) return;
+    const root = document.getElementById('admin-users-root');
+    if (root) root.innerHTML = '<div class="mini-note">Loading users...</div>';
+    let { data, error } = await sbClient
+        .from('profiles')
+        .select('id, username, display_name, role, xp, z_credits, owned_items, avatar_preset, frame')
+        .order('username', { ascending: true })
+        .limit(200);
+    if (error) {
+        const legacy = await sbClient.from('profiles').select('id, username, display_name').order('username', { ascending: true }).limit(200);
+        data = legacy.data;
+        error = legacy.error;
+    }
+    if (error) {
+        if (root) root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load users. Run the latest SQL script first.</p></div>';
+        return;
+    }
+    adminUsersCache = data || [];
+    if (adminSelectedUserId && !adminUsersCache.some(u => u.id === adminSelectedUserId)) adminSelectedUserId = null;
+    renderAdminUsers();
+}
+
+function searchAdminUsers(term) {
+    adminSearchTerm = term || '';
+    const list = document.getElementById('admin-users-list');
+    if (list) list.innerHTML = adminUsersListHtml();
+}
+
+function selectAdminUser(id) {
+    adminSelectedUserId = id;
+    playUiTap();
+    renderAdminUsers();
+}
+
+function adminUsersListHtml() {
+    const q = adminSearchTerm.trim().toLowerCase();
+    const list = adminUsersCache.filter(u => !q || (u.username || '').toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q));
+    if (!list.length) return '<div class="mini-note" style="padding:10px 12px;">No users found.</div>';
+    return list.map(u => {
+        const name = u.display_name || u.username || 'User';
+        const li = levelInfo(u.xp || 0);
+        const selected = u.id === adminSelectedUserId ? 'selected' : '';
+        return `<button class="list-row admin-user-row ${selected}" onclick="selectAdminUser('${u.id}')">
+            <span class="row-left">
+                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name)[0].toUpperCase())}</span>
+                <span><b>${escapeHtml(name)}</b><br><span class="mini-note">@${escapeHtml(u.username || 'user')} • Lv ${li.level} • ${u.z_credits ?? 0} Z</span></span>
+            </span>
+            ${roleChipHtml(u.role || 'member')}
+        </button>`;
+    }).join('');
+}
+
+function adminUserPanelHtml(u) {
+    const name = u.display_name || u.username || 'User';
+    const li = levelInfo(u.xp || 0);
+    const itemOptions = [
+        ...FRAME_ITEMS.map(i => ({ key: ownedKey('frame', i.id), label: `${i.name} (Frame)` })),
+        ...NAME_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('name', i.id), label: `${i.name} (Name Color)` })),
+        ...TEXT_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('text', i.id), label: `${i.name} (Chat Text)` }))
+    ];
+    const roleOpts = ['admin', 'mod', 'jrmod', 'member'];
+    return `
+    <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
+        <div class="row-left" style="gap:10px;">
+            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:48px;height:48px;font-size:19px;">${escapeHtml(String(name)[0].toUpperCase())}</div>
+            <div>
+                <div style="font-weight:800;font-size:16px;">${escapeHtml(name)}</div>
+                <div class="mini-note">@${escapeHtml(u.username || 'user')} • Lv ${li.level} • ${(Number(u.xp) || 0).toLocaleString()} XP • ${u.z_credits ?? 0} Z</div>
+            </div>
+        </div>
+        <div class="chip-row">${roleChipHtml(u.role || 'member')}<button class="ios-link-btn" onclick="closeApp(); openUserProfile('${u.id}')">Open Profile</button></div>
+        <div class="settings-group-title" style="margin:4px 0 0;">GIVE REWARDS</div>
+        <div class="admin-form-row">
+            <input type="number" class="ios-input" id="admin-xp-amount" placeholder="XP (e.g. 500)" min="-100000" max="100000">
+            <input type="number" class="ios-input" id="admin-z-amount" placeholder="Z-credits (e.g. 250)" min="-1000000" max="1000000">
+        </div>
+        <button class="ios-btn full" onclick="adminGive('${u.id}')">Give XP &amp; Z-credits</button>
+        <div class="settings-group-title" style="margin:4px 0 0;">GRANT AN ITEM</div>
+        <select class="ios-input" id="admin-item-select">${itemOptions.map(o => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join('')}</select>
+        <button class="ios-btn secondary full" onclick="adminGrantItem('${u.id}')">Grant Item</button>
+        <div class="settings-group-title" style="margin:4px 0 0;">ROLE &amp; QUESTS</div>
+        ${u.role === 'owner' ? '<div class="mini-note">The Founder role cannot be changed.</div>' : `<select class="ios-input" id="admin-role-select">${roleOpts.map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_INFO[r].label}</option>`).join('')}</select><button class="ios-btn secondary full" onclick="adminSetRole('${u.id}')">Set Role</button>`}
+        <button class="ios-btn warn full" onclick="adminResetQuests('${u.id}')">Reset Quests</button>
+    </div>`;
+}
+
+function renderAdminUsers() {
+    const root = document.getElementById('admin-users-root');
+    if (!root || !canUseAdminPanel()) return;
+    const sel = adminUsersCache.find(u => u.id === adminSelectedUserId);
+    root.innerHTML = `
+        <div class="glass-card" style="padding:12px;margin-bottom:12px;">
+            <input class="ios-input" id="admin-user-search" placeholder="Search users..." value="${escapeHtml(adminSearchTerm)}" oninput="searchAdminUsers(this.value)">
+        </div>
+        <div class="glass-list">${adminUsersListHtml()}</div>
+        ${sel ? adminUserPanelHtml(sel) : '<div class="glass-card"><p class="dim-text">Pick a user above to give rewards, items, or roles.</p></div>'}
+    `;
+}
+
+async function adminGive(targetId) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    const xp = parseInt(document.getElementById('admin-xp-amount')?.value || '0', 10) || 0;
+    const z = parseInt(document.getElementById('admin-z-amount')?.value || '0', 10) || 0;
+    if (!xp && !z) {
+        triggerNotification('Admin Panel', 'Enter an XP or Z-credit amount first.', 'admin');
+        return;
+    }
+    playUiTap();
+    const { data, error } = await sbClient.rpc('owner_give_rewards', { p_target: targetId, p_xp: xp, p_credits: z });
+    if (error) {
+        triggerNotification('Admin Panel', error.message || 'Could not give rewards.', 'admin');
+        return;
+    }
+    const u = adminUsersCache.find(x => x.id === targetId);
+    if (u) {
+        u.xp = data && data.xp != null ? Number(data.xp) : Math.max(0, (Number(u.xp) || 0) + xp);
+        u.z_credits = data && data.z_credits != null ? Number(data.z_credits) : Math.max(0, (Number(u.z_credits) || 0) + z);
+    }
+    if (targetId === currentUser.id) {
+        const before = levelInfo(currentUser.xp).level;
+        currentUser.xp = u ? u.xp : Math.max(0, currentUser.xp + xp);
+        currentUser.z_credits = u ? u.z_credits : Math.max(0, currentUser.z_credits + z);
+        const after = levelInfo(currentUser.xp).level;
+        if (after > before) await handleLevelUp(before, after);
+        else { refreshOwnIdentityUI(); persistProfile(); }
+    }
+    triggerNotification('Admin Panel', `Gave ${xp} XP and ${z} Z-credits.`, 'admin');
+    renderAdminUsers();
+}
+
+async function adminGrantItem(targetId) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    const itemKey = document.getElementById('admin-item-select')?.value;
+    if (!itemKey) return;
+    playUiTap();
+    const { data, error } = await sbClient.rpc('owner_grant_item', { p_target: targetId, p_item: itemKey });
+    if (error) {
+        triggerNotification('Admin Panel', error.message || 'Could not grant the item.', 'admin');
+        return;
+    }
+    const u = adminUsersCache.find(x => x.id === targetId);
+    if (u && Array.isArray(data)) u.owned_items = data;
+    if (targetId === currentUser.id && Array.isArray(data)) {
+        currentUser.owned_items = data;
+        refreshOwnIdentityUI();
+        renderShopIfOpen();
+    }
+    const it = findItem(itemKey);
+    triggerNotification('Admin Panel', `Granted ${it ? it.name : itemKey} to the user.`, 'admin');
+    renderAdminUsers();
+}
+
+async function adminSetRole(targetId) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    const role = document.getElementById('admin-role-select')?.value;
+    if (!role || !ROLE_INFO[role]) return;
+    playUiTap();
+    const { error } = await sbClient.rpc('set_user_role', { p_target: targetId, p_role: role });
+    if (error) {
+        triggerNotification('Admin Panel', error.message || 'Could not change the role.', 'admin');
+        return;
+    }
+    const u = adminUsersCache.find(x => x.id === targetId);
+    if (u) {
+        u.role = role;
+        logActivity('role', `Changed @${u.username} to ${ROLE_INFO[role].label}`);
+    }
+    if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+        const du = directoryUsers.find(x => x.id === targetId);
+        if (du) du.role = role;
+    }
+    triggerNotification('Admin Panel', `Role set to ${ROLE_INFO[role].label}.`, 'admin');
+    renderAdminUsers();
+}
+
+async function adminResetQuests(targetId) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    if (!confirm('Clear all quest progress for this user?')) return;
+    playUiTap();
+    const { error } = await sbClient.rpc('owner_reset_quests', { p_target: targetId });
+    if (error) {
+        triggerNotification('Admin Panel', error.message || 'Could not reset quests.', 'admin');
+        return;
+    }
+    if (targetId === currentUser.id) {
+        currentUser.quests = normalizeQuestState({});
+        persistProfile();
+        refreshOwnIdentityUI();
+        renderQuestsIfOpen();
+    }
+    triggerNotification('Admin Panel', 'Quest progress cleared.', 'admin');
+    renderAdminUsers();
+}
+
+function openReportModal(info) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Report', 'Sign in to send a report.', 'reports');
+        return;
+    }
+    pendingReport = info || null;
+    const line = document.getElementById('report-target-line');
+    if (line) {
+        const kind = pendingReport?.type === 'profile' ? 'profile' : 'message';
+        line.textContent = `Reporting ${pendingReport?.targetName || 'a user'} (${kind}). A staff member will review it.`;
+    }
+    const det = document.getElementById('report-details');
+    if (det) det.value = '';
+    const sel = document.getElementById('report-reason');
+    if (sel) sel.selectedIndex = 0;
+    const m = document.getElementById('report-modal');
+    if (m) m.classList.remove('hidden');
+}
+function closeReportModal() {
+    const m = document.getElementById('report-modal');
+    if (m) m.classList.add('hidden');
+    pendingReport = null;
+}
+function reportProfileFromModal(userId) {
+    const d = profileModalData;
+    if (!d) return;
+    openReportModal({
+        type: 'profile',
+        targetId: userId,
+        targetUserId: userId,
+        targetName: d.prof.display_name || d.prof.username || 'User',
+        excerpt: (d.prof.bio || '').slice(0, 140)
+    });
+}
+async function submitReport() {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Report', 'Sign in to send a report.', 'reports');
+        return;
+    }
+    if (!pendingReport || !pendingReport.targetUserId) return;
+    const reason = document.getElementById('report-reason')?.value || 'Other';
+    const details = (document.getElementById('report-details')?.value || '').trim().slice(0, 500);
+    playUiTap();
+    const { error } = await sbClient.from('reports').insert({
+        reporter_id: currentUser.id,
+        target_user_id: pendingReport.targetUserId,
+        target_type: pendingReport.type || 'message',
+        target_id: pendingReport.targetId ? String(pendingReport.targetId) : null,
+        target_excerpt: String(pendingReport.excerpt || '').slice(0, 200),
+        reason,
+        details
+    });
+    if (error) {
+        triggerNotification('Report', error.message || 'Could not send the report. Try again.', 'reports');
+        return;
+    }
+    closeReportModal();
+    triggerNotification('Report', 'Report sent to the staff team. Thank you.', 'reports');
+    logActivity('report', 'Sent a report to staff');
+}
+
+function subscribeReports() {
+    if (typeof sbClient === 'undefined' || !sbClient) return;
+    if (!isStaffUser()) {
+        if (reportsChannel) {
+            try { sbClient.removeChannel(reportsChannel); } catch (_) {}
+            reportsChannel = null;
+        }
+        return;
+    }
+    if (reportsChannel) return;
+    reportsChannel = sbClient
+        .channel('staff:reports')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, (payload) => {
+            if (!isStaffUser()) return;
+            if (payload.eventType === 'INSERT') {
+                const r = payload.new || {};
+                if (currentUser && r.reporter_id !== currentUser.id) {
+                    triggerNotification('Staff Desk', `New report: ${r.reason || 'Report'}`, 'reports');
+                }
+            }
+            refreshReportsBadge();
+            const win = document.getElementById('app-reports');
+            if (win && !win.classList.contains('hidden')) loadReports(true);
+        })
+        .subscribe();
+}
+
+async function refreshReportsBadge() {
+    if (!isStaffUser() || typeof sbClient === 'undefined' || !sbClient) return;
+    try {
+        const { count, error } = await sbClient.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'open');
+        if (error) return;
+        reportsBadgeCount = count || 0;
+        const badge = document.getElementById('reports-badge');
+        if (badge) {
+            badge.textContent = reportsBadgeCount;
+            badge.classList.toggle('hidden', reportsBadgeCount === 0);
+        }
+    } catch (_) {}
+}
+
+function setReportFilter(f) {
+    playUiTap();
+    reportFilter = f;
+    ['open', 'closed', 'all'].forEach(x => {
+        const b = document.getElementById('rep-filter-' + x);
+        if (b) b.classList.toggle('active', x === f);
+    });
+    renderReports();
+}
+
+async function loadReports(silent) {
+    if (!isStaffUser()) return;
+    const root = document.getElementById('reports-root');
+    if (!root) return;
+    if (!silent) root.innerHTML = '<div class="mini-note">Loading reports...</div>';
+    const cols = 'id, reporter_id, target_user_id, target_type, target_id, target_excerpt, reason, details, status, handled_by, resolution, created_at, handled_at, reporter:profiles!reports_reporter_id_fkey(username, display_name), target:profiles!reports_target_user_id_fkey(username, display_name), handler:profiles!reports_handled_by_fkey(username, display_name)';
+    let { data, error } = await sbClient.from('reports').select(cols).order('created_at', { ascending: false }).limit(100);
+    if (error) {
+        const fb = await sbClient.from('reports').select('*').order('created_at', { ascending: false }).limit(100);
+        data = fb.data;
+        error = fb.error;
+    }
+    if (error) {
+        root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load reports. Run the latest SQL script first.</p></div>';
+        return;
+    }
+    reportsCache = data || [];
+    renderReports();
+}
+
+function reportCardHtml(r) {
+    const statusLabel = r.status === 'open' ? 'Open' : r.status === 'resolved' ? 'Resolved' : 'Dismissed';
+    const statusCls = r.status === 'open' ? 'rep-open' : r.status === 'resolved' ? 'rep-resolved' : 'rep-dismissed';
+    const targetName = r.target?.display_name || r.target?.username || 'Unknown user';
+    const reporterName = r.reporter?.display_name || r.reporter?.username || 'Unknown';
+    const handlerName = r.handler?.display_name || r.handler?.username || 'staff';
+    const canDeleteMsg = r.target_type === 'message' && r.target_id;
+    return `
+    <div class="report-card">
+        <div class="report-top">
+            <span class="report-reason">${escapeHtml(r.reason || 'Report')}</span>
+            <span class="report-status ${statusCls}">${statusLabel}</span>
+            <span class="activity-time">${escapeHtml(timeAgo(r.created_at))}</span>
+        </div>
+        <div class="report-line"><b>Target:</b> ${escapeHtml(targetName)}${r.target_type ? ` <span class="mini-note">(${escapeHtml(r.target_type)})</span>` : ''}${r.target_user_id ? ` <button class="ios-link-btn" onclick="closeApp(); openUserProfile('${escapeHtml(r.target_user_id)}')">View Profile</button>` : ''}</div>
+        <div class="report-line mini-note">Reported by ${escapeHtml(reporterName)}</div>
+        ${r.target_excerpt ? `<div class="report-excerpt">"${escapeHtml(r.target_excerpt)}"</div>` : ''}
+        ${r.details ? `<div class="report-line"><b>Details:</b> ${escapeHtml(r.details)}</div>` : ''}
+        ${r.handled_at ? `<div class="report-line mini-note">${statusLabel} by ${escapeHtml(handlerName)}${r.resolution ? ` • ${escapeHtml(r.resolution)}` : ''} • ${escapeHtml(timeAgo(r.handled_at))}</div>` : ''}
+        ${r.status === 'open' ? `
+        <div class="report-actions">
+            <button class="ios-btn success" onclick="resolveReport('${r.id}')">Resolve</button>
+            <button class="ios-btn secondary" onclick="dismissReport('${r.id}')">Dismiss</button>
+            ${canDeleteMsg ? `<button class="ios-btn danger" onclick="deleteReportedMessage('${r.id}')">Delete Message</button>` : ''}
+        </div>` : ''}
+    </div>`;
+}
+
+function renderReports() {
+    if (!isStaffUser()) return;
+    const root = document.getElementById('reports-root');
+    if (!root) return;
+    const rows = reportsCache.filter(r => reportFilter === 'all' ? true : reportFilter === 'open' ? r.status === 'open' : r.status !== 'open');
+    if (!rows.length) {
+        const label = reportFilter === 'open' ? 'open ' : reportFilter === 'closed' ? 'closed ' : '';
+        root.innerHTML = `<div class="glass-card center-placeholder"><p class="dim-text">No ${label}reports.</p></div>`;
+        return;
+    }
+    root.innerHTML = rows.map(reportCardHtml).join('');
+}
+
+async function setReportStatus(id, status, resolution) {
+    if (!isStaffUser() || !currentUser) return false;
+    const nowIso = new Date().toISOString();
+    const { error } = await sbClient.from('reports').update({
+        status, resolution, handled_by: currentUser.id, handled_at: nowIso
+    }).eq('id', id);
+    if (error) {
+        triggerNotification('Staff Desk', error.message || 'Could not update the report.', 'reports');
+        return false;
+    }
+    const r = reportsCache.find(x => x.id === id);
+    if (r) {
+        r.status = status;
+        r.resolution = resolution;
+        r.handled_by = currentUser.id;
+        r.handled_at = nowIso;
+        r.handler = { username: currentUser.username, display_name: currentUser.display_name };
+    }
+    refreshReportsBadge();
+    renderReports();
+    return true;
+}
+
+async function resolveReport(id) {
+    const note = prompt('Resolution note (optional):', 'Resolved');
+    if (note === null) return;
+    playUiTap();
+    if (await setReportStatus(id, 'resolved', (note || 'Resolved').slice(0, 200))) {
+        triggerNotification('Staff Desk', 'Report resolved.', 'reports');
+    }
+}
+
+async function dismissReport(id) {
+    const note = prompt('Reason to dismiss (optional):', 'Dismissed');
+    if (note === null) return;
+    playUiTap();
+    if (await setReportStatus(id, 'dismissed', (note || 'Dismissed').slice(0, 200))) {
+        triggerNotification('Staff Desk', 'Report dismissed.', 'reports');
+    }
+}
+
+async function deleteReportedMessage(id) {
+    if (!isStaffUser() || !currentUser) return;
+    const r = reportsCache.find(x => x.id === id);
+    if (!r || !r.target_id) return;
+    if (!confirm('Delete the reported message? This cannot be undone.')) return;
+    playUiTap();
+    const { error } = await sbClient.from('messages').delete().eq('id', r.target_id);
+    if (error) {
+        triggerNotification('Staff Desk', error.message || 'Could not delete the message.', 'reports');
+        return;
+    }
+    await setReportStatus(id, 'resolved', 'Message deleted');
+    logActivity('mod', `Deleted a reported message from @${r.target?.username || 'user'}`);
+    triggerNotification('Staff Desk', 'Message deleted and report resolved.', 'reports');
+}
+
+if (typeof currentUser !== 'undefined' && currentUser) {
+    ensureProgressionFields(currentUser);
+    refreshOwnIdentityUI();
+}
+/* Completed 12/17/26 - KingstenVibes
