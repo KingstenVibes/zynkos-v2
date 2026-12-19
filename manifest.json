@@ -1,9 +1,19 @@
 {
   "name": "ZynkOS",
   "short_name": "ZynkOS",
-  "start_url": ".",
+  "description": "ZynkOS — a web desktop with chat, mail, calls, games and tools.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#090d16",
   "theme_color": "#090d16",
-  "orientation": "any"
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
