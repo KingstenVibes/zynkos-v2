@@ -1,4 +1,3 @@
-
 const island = document.getElementById('dynamic-island');
 const diMiniArt = document.getElementById('di-mini-art');
 const diTimerPill = document.getElementById('di-timer-pill');
@@ -313,7 +312,8 @@ function setScreenBrightness(val) {
     currentBrightness = num;
     const darkness = ((100 - num) / 100) * 0.72;
     document.getElementById('brightness-overlay').style.opacity = darkness.toFixed(2);
-    document.getElementById('set-brightness-range').value = num;
+    const range = document.getElementById('set-brightness-range');
+    if (range) range.value = num;
     const fill = document.getElementById('cc-bright-fill');
     if (fill) fill.style.height = num + '%';
 }
@@ -617,14 +617,14 @@ requestLiveWeather(false);
 
 let openAppsStack = [];
 
-// ---- ZynkArcade -------------------------------------------------------------
 const arcade = {
     game: 'neon',
     running: false,
     raf: null,
     score: 0,
     state: null,
-    keyHandler: null
+    keyHandler: null,
+    keyUpHandler: null
 };
 function arcadeBest(game) {
     return Number(localStorage.getItem('zynkos_best_' + game) || 0);
@@ -661,22 +661,32 @@ function startSelectedArcadeGame() {
 
     const onKey = (e) => {
         if (!arcade.running) return;
-        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); st.input = 'up'; }
+        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); st.hold = true; }
         if (e.key === 'ArrowLeft' || e.key === 'a') st.input = 'left';
         if (e.key === 'ArrowRight' || e.key === 'd') st.input = 'right';
     };
+    const onKeyUp = (e) => {
+        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') st.hold = false;
+    };
     arcade.keyHandler = onKey;
+    arcade.keyUpHandler = onKeyUp;
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
 
     const onPointer = (e) => {
         if (!arcade.running) return;
         const r = canvas.getBoundingClientRect();
-        const t = e.touches ? e.touches[0] : e;
-        st.px = (t.clientX - r.left) * (W / r.width);
-        st.input = 'tap';
+        st.px = (e.clientX - r.left) * (W / r.width);
+        if (arcade.game === 'neon') st.hold = true;
+        else if (arcade.game === 'orb') { /* ship follows the pointer */ }
+        else if (e.type === 'pointerdown') st.input = 'tap';
     };
-    canvas.onmousedown = onPointer;
-    canvas.ontouchstart = onPointer;
+    const onPointerUp = () => { st.hold = false; };
+    canvas.onpointerdown = onPointer;
+    canvas.onpointermove = (e) => { if (arcade.game === 'orb') onPointer(e); };
+    canvas.onpointerup = onPointerUp;
+    canvas.onpointercancel = onPointerUp;
+    canvas.onpointerleave = onPointerUp;
 
     let last = performance.now();
     const loop = (now) => {
@@ -699,9 +709,17 @@ function stopArcadeGame() {
     if (arcade.raf) cancelAnimationFrame(arcade.raf);
     arcade.raf = null;
     if (arcade.keyHandler) window.removeEventListener('keydown', arcade.keyHandler);
+    if (arcade.keyUpHandler) window.removeEventListener('keyup', arcade.keyUpHandler);
     arcade.keyHandler = null;
+    arcade.keyUpHandler = null;
     const canvas = document.getElementById('arcade-canvas');
-    if (canvas) { canvas.onmousedown = null; canvas.ontouchstart = null; }
+    if (canvas) {
+        canvas.onpointerdown = null;
+        canvas.onpointermove = null;
+        canvas.onpointerup = null;
+        canvas.onpointercancel = null;
+        canvas.onpointerleave = null;
+    }
     const btn = document.getElementById('arcade-start-btn');
     if (btn) btn.textContent = 'Play Game';
 }
@@ -714,19 +732,17 @@ function endArcadeGame() {
 }
 function initArcadeState(game, W, H) {
     if (game === 'neon') {
-        return { y: H / 2, vy: 0, obstacles: [], t: 0, spawn: 0, input: null, px: W / 2 };
+        return { y: H / 2, vy: 0, obstacles: [], t: 0, spawn: 0, input: null, px: W / 2, hold: false };
     }
     if (game === 'orb') {
         return { x: W / 2, bullets: [], enemies: [], t: 0, spawn: 0, shoot: 0, input: null, px: W / 2 };
     }
     return { blocks: [], cur: { x: W / 2 - 40, y: 0, w: 80, dir: 1 }, t: 0, input: null, px: W / 2, stackH: 0 };
 }
-// Each step returns false when the game is over.
 function stepArcade(game, st, dt, W, H) {
     st.t += dt;
     if (game === 'neon') {
-        // Gravity pulls down. Holding up gives a constant upward acceleration that is stronger than gravity.
-        const holding = st.input === 'up';
+        const holding = st.hold === true || st.input === 'up';
         st.vy += (holding ? -700 : 600) * dt;
         st.vy = Math.max(-260, Math.min(360, st.vy));
         st.input = null;
@@ -773,7 +789,6 @@ function stepArcade(game, st, dt, W, H) {
         st.bullets = st.bullets.filter(b => !b.dead);
         return true;
     }
-    // stack: tap to drop a moving block onto the tower
     st.cur.x += st.cur.dir * (160 + st.stackH * 2) * dt;
     if (st.cur.x < 0) { st.cur.x = 0; st.cur.dir = 1; }
     if (st.cur.x + st.cur.w > W) { st.cur.x = W - st.cur.w; st.cur.dir = -1; }
@@ -835,6 +850,8 @@ const appMetaMap = {
     mail: { name: 'ZynkMail', grad: 'mail-grad', svg: '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>' },
     phone: { name: 'Phone', grad: 'phone-grad', svg: '<path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>' },
     browser: { name: 'ZynkBrowser', grad: 'safari-grad', svg: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/>' },
+    appstore: { name: 'ZynkStore', grad: 'store-grad', svg: '<path d="M12 3L4 19h3l1.5-3h7l1.5 3h3L12 3zm-2.2 10L12 8.4 14.2 13H9.8z"/>' },
+    arcade: { name: 'ZynkArcade', grad: 'arcade-grad', svg: '<path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>' },
     weather: { name: 'Weather', grad: 'weather-grad', svg: '<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/>' },
     notes: { name: 'Notes', grad: 'notes-grad', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"/>' },
     calculator: { name: 'Calculator', grad: 'calc-grad', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 14H7v-2h4v2zm6 0h-4v-6h4v6z"/>' },
@@ -888,9 +905,28 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
+const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch'];
+function renderAppStore() {
+    const list = document.getElementById('appstore-list');
+    if (!list) return;
+    list.innerHTML = '';
+    STORE_APP_IDS.forEach(id => {
+        const meta = appMetaMap[id];
+        if (!meta) return;
+        const row = document.createElement('button');
+        row.className = 'list-row';
+        row.innerHTML = `<span class="row-left"><span class="app-squircle ${meta.grad}" style="width:34px;height:34px;border-radius:10px;"><svg viewBox="0 0 24 24" fill="white" style="width:20px;height:20px;">${meta.svg}</svg></span>${meta.name}</span><span style="color:#0a84ff;font-weight:600;">Open</span>`;
+        row.onclick = () => openApp(id);
+        list.appendChild(row);
+    });
+}
+renderAppStore();
+
 function openApp(appId) {
     playUiTap();
     closeAppSwitcher();
+
+    if (appId !== 'camera') stopCameraStream();
 
     if (appMetaMap[appId] && !openAppsStack.includes(appId)) {
         openAppsStack.unshift(appId);
@@ -913,18 +949,22 @@ function openApp(appId) {
         if (appId === 'mail') {
             document.getElementById('mail-badge').classList.add('hidden');
             if (typeof unreadMailCount !== 'undefined') unreadMailCount = 0;
+            if (typeof loadZynkMail === 'function' && currentUser) loadZynkMail(activeMailBox);
         }
         if (appId === 'settings') {
             document.getElementById('about-res-val').textContent = `${window.innerWidth}x${window.innerHeight}`;
         }
         if (appId === 'photos') renderPhotosGallery();
+        if (appId === 'appstore') renderAppStore();
         if (appId === 'phone' && typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
+        if (appId === 'camera' && !camStream) startCameraStream();
     }
 }
 
 function openSettingsSub(subId) {
     playUiTap();
     closeAppSwitcher();
+    stopCameraStream();
     if (!openAppsStack.includes('settings')) openAppsStack.unshift('settings');
     document.querySelectorAll('.app-window').forEach(win => {
         win.classList.add('hidden');
@@ -942,6 +982,7 @@ function closeApp() {
     document.body.classList.remove('app-open');
     if (!activeWin) return;
     playUiTap();
+    if (activeWin.id === 'app-camera') stopCameraStream();
     activeWin.classList.add('closing');
     setTimeout(() => {
         activeWin.classList.add('hidden');
@@ -993,8 +1034,10 @@ function openAppSwitcher() {
             card.addEventListener('touchmove', (e) => onMove(e.touches[0].clientY), { passive: true });
             card.addEventListener('touchend', (e) => onEnd(e.changedTouches[0].clientY));
             card.addEventListener('mousedown', (e) => { if (!e.target.closest('button')) onStart(e.clientY); });
-            window.addEventListener('mousemove', (e) => onMove(e.clientY));
-            window.addEventListener('mouseup', (e) => onEnd(e.clientY));
+            card._onMove = (e) => onMove(e.clientY);
+            card._onEnd = (e) => onEnd(e.clientY);
+            window.addEventListener('mousemove', card._onMove);
+            window.addEventListener('mouseup', card._onEnd);
 
             track.appendChild(card);
         });
@@ -1006,10 +1049,11 @@ function closeAppSwitcher() { document.getElementById('app-switcher').classList.
 function terminateAppFromSwitcher(e, appId) {
     if (e) e.stopPropagation();
     playUiTap();
+    if (appId === 'camera') stopCameraStream();
     openAppsStack = openAppsStack.filter(id => id !== appId);
     openAppSwitcher();
 }
-function closeAllRunningApps() { playUiTap(); openAppsStack = []; closeAppSwitcher(); }
+function closeAllRunningApps() { playUiTap(); stopCameraStream(); openAppsStack = []; closeAppSwitcher(); }
 
 const homeBar = document.getElementById('home-indicator-area');
 let barStartY = 0, barActive = false;
@@ -1028,16 +1072,22 @@ homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0]
 homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
 window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY); });
 
+window.applyWallpaperClass = function(wallClass) {
+    const valid = /^wall-[a-z]+$/;
+    Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
+    if (valid.test(wallClass)) document.body.classList.add(wallClass);
+};
+
 function setWallpaper(wallClass) {
     playUiTap();
-    document.body.className = wallClass;
+    window.applyWallpaperClass(wallClass);
     localStorage.setItem('zynkos_wall', wallClass);
     if (typeof window.syncProfileSettingsToCloud === 'function') {
         window.syncProfileSettingsToCloud({ wallpaper: wallClass });
     }
 }
 const savedWall = localStorage.getItem('zynkos_wall');
-if (savedWall) document.body.className = savedWall;
+if (savedWall) window.applyWallpaperClass(savedWall);
 
 function openZHorizonStart() {
     playUiTap();
@@ -1070,7 +1120,6 @@ function renderSafariMessage(list, text) {
     list.appendChild(row);
 }
 
-// Only the query is sent to DuckDuckGo. Results are built with textContent and checked links.
 async function searchZynkSafari(e) {
     if (e) e.preventDefault();
     const q = document.getElementById('browser-url-input').value.trim();
@@ -1154,13 +1203,16 @@ async function searchZynkSafari(e) {
         list.appendChild(row);
     }
 }
-
 let camStream = null;
 let camFacing = 'user';
 let camZoom = 1;
 async function startCameraStream() {
     playUiTap();
     stopCameraStream();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        triggerNotification('Camera', 'Camera is not supported by this browser', 'camera');
+        return;
+    }
     try {
         camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing } });
         document.getElementById('camera-video').srcObject = camStream;
@@ -1174,7 +1226,6 @@ function flipCameraFacing() {
     camFacing = camFacing === 'user' ? 'environment' : 'user';
     if (camStream) startCameraStream();
 }
-// Zoom uses a CSS transform on the preview. Hardware zoom is not supported on all devices.
 function applyCameraZoom() {
     const video = document.getElementById('camera-video');
     if (video) video.style.transform = `scale(${camZoom})`;
@@ -1188,11 +1239,27 @@ function setCameraZoom(level, key) {
         if (btn) btn.classList.toggle('active', k === key);
     });
 }
-function stopCameraStream() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
+function stopCameraStream() {
+    if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    const video = document.getElementById('camera-video');
+    if (video) video.srcObject = null;
+}
+function savePhotosList(photos) {
+    try {
+        localStorage.setItem('zynkos_photos', JSON.stringify(photos.slice(0, 12)));
+        return true;
+    } catch (e) {
+        triggerNotification('Photos', 'Photo storage is full. Delete some photos first.', 'photos');
+        return false;
+    }
+}
 function capturePhotoToGallery() {
     playUiTap();
     const video = document.getElementById('camera-video');
-    if (!video.srcObject) return;
+    if (!video.srcObject) {
+        triggerNotification('Camera', 'Tap Start to turn on the camera first', 'camera');
+        return;
+    }
     const canvas = document.getElementById('camera-canvas');
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
@@ -1200,8 +1267,7 @@ function capturePhotoToGallery() {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
     const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
     photos.unshift(dataUrl);
-    localStorage.setItem('zynkos_photos', JSON.stringify(photos.slice(0, 12)));
-    triggerNotification('Photos', 'Photo saved to gallery', 'photos');
+    if (savePhotosList(photos)) triggerNotification('Photos', 'Photo saved to gallery', 'photos');
 }
 
 function safeImageSrc(src) {
@@ -1298,10 +1364,12 @@ function runTerminalCmd(e) {
     input.value = '';
     const low = cmd.toLowerCase();
     let reply = `Unknown command: ${cmd}. Type "help".`;
-    if (low === 'help') reply = 'Commands: help, whoami, status, date, clear, open [app]';
+    if (low === 'help') reply = 'Commands: help, whoami, status, date, clear, apps, echo [text], open [app]';
     else if (low === 'whoami') reply = currentUser ? `${currentUser.username} (${currentUser.zynk_email}) • ${currentUser.phone_number || ''}` : 'guest@zynkos.me';
-    else if (low === 'status') reply = `ZynkOS 2.0.7 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
+    else if (low === 'status') reply = `ZynkOS 2.1.0 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
     else if (low === 'date') reply = new Date().toString();
+    else if (low === 'apps') reply = Object.keys(appMetaMap).join(', ');
+    else if (low.startsWith('echo ')) reply = cmd.slice(5);
     else if (low === 'clear') { out.innerHTML = ''; return; }
     else if (low.startsWith('open ')) {
         const appName = low.slice(5).trim();
@@ -1326,8 +1394,7 @@ function saveSketchToPhotos() {
     if (!cvs) return;
     const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
     photos.unshift(cvs.toDataURL('image/png'));
-    localStorage.setItem('zynkos_photos', JSON.stringify(photos.slice(0, 12)));
-    triggerNotification('Photos', 'Drawing saved to Photos', 'photos');
+    if (savePhotosList(photos)) triggerNotification('Photos', 'Drawing saved to Photos', 'photos');
 }
 (function initSketchPad() {
     const cvs = document.getElementById('sketch-canvas');
@@ -1407,21 +1474,34 @@ let calcCurrent = '0', calcPrev = null, calcOperator = null, calcResetNext = fal
 function updateCalcDisplay() { document.getElementById('calc-display').textContent = calcCurrent; }
 function calcDigit(d) {
     playUiTap();
+    if (calcCurrent === 'Error') { calcCurrent = '0'; calcPrev = null; calcOperator = null; }
     if (calcResetNext || calcCurrent === '0') { calcCurrent = d; calcResetNext = false; }
     else if (calcCurrent.length < 11) { calcCurrent += d; }
     updateCalcDisplay();
 }
 function calcDot() {
     playUiTap();
+    if (calcCurrent === 'Error') { calcCurrent = '0'; calcPrev = null; calcOperator = null; }
     if (calcResetNext) { calcCurrent = '0.'; calcResetNext = false; }
     else if (!calcCurrent.includes('.')) { calcCurrent += '.'; }
     updateCalcDisplay();
 }
-function calcClear() { playUiTap(); calcCurrent = '0'; calcPrev = null; calcOperator = null; updateCalcDisplay(); }
-function calcSign() { playUiTap(); calcCurrent = String(parseFloat(calcCurrent) * -1); updateCalcDisplay(); }
-function calcPercent() { playUiTap(); calcCurrent = String(parseFloat(calcCurrent) / 100); updateCalcDisplay(); }
+function calcClear() { playUiTap(); calcCurrent = '0'; calcPrev = null; calcOperator = null; calcResetNext = false; updateCalcDisplay(); }
+function calcSign() {
+    playUiTap();
+    const n = parseFloat(calcCurrent);
+    if (!isFinite(n)) { calcClear(); return; }
+    calcCurrent = String(n * -1); updateCalcDisplay();
+}
+function calcPercent() {
+    playUiTap();
+    const n = parseFloat(calcCurrent);
+    if (!isFinite(n)) { calcClear(); return; }
+    calcCurrent = String(Number((n / 100).toFixed(8))); updateCalcDisplay();
+}
 function calcOp(op) {
     playUiTap();
+    if (calcCurrent === 'Error') return;
     if (calcOperator && !calcResetNext) calcEquals();
     calcPrev = parseFloat(calcCurrent);
     calcOperator = op;
@@ -1436,6 +1516,7 @@ function calcEquals() {
     if (calcOperator === '-') res = calcPrev - curr;
     if (calcOperator === '*') res = calcPrev * curr;
     if (calcOperator === '/') res = curr === 0 ? 'Error' : calcPrev / curr;
+    if (typeof res === 'number' && !isFinite(res)) res = 'Error';
     calcCurrent = typeof res === 'number' ? String(Number(res.toFixed(8))) : res;
     calcOperator = null; calcPrev = null; calcResetNext = true;
     updateCalcDisplay();
@@ -1483,7 +1564,6 @@ function addCalendarEvent() {
     input.value = ''; renderCalendar();
 }
 renderCalendar();
-
 const worldCities = [
     { name: 'New York', tz: 'America/New_York' }, { name: 'Chicago', tz: 'America/Chicago' },
     { name: 'Los Angeles', tz: 'America/Los_Angeles' }, { name: 'London', tz: 'Europe/London' },
@@ -1584,7 +1664,8 @@ let enteredPin = '';
 
 function applyAvatarClass(el, preset) {
     if (!el) return;
-    el.className = el.className.replace(/\bgrad-\S+/g, '').trim() + ' ' + (preset || 'grad-blue');
+    Array.from(el.classList).forEach(c => { if (c.startsWith('grad-')) el.classList.remove(c); });
+    el.classList.add(preset || 'grad-blue');
 }
 
 function syncAccountAndSecurityUI() {
@@ -1654,7 +1735,6 @@ async function selectAvatarPreset(preset) {
     triggerNotification('ZynkOS ID', 'Profile avatar updated', 'settings');
 }
 
-// Shared helper. Defined here, not in supabase.js, because app.js calls it during startup and loads first.
 function escapeHtml(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1681,7 +1761,6 @@ function toggleAuthMode() {
 async function handleAuthSubmit() {
     playUiTap();
     const identifier = document.getElementById('auth-email').value.trim();
-    // Do not trim the password: trimming silently changes it.
     const password = document.getElementById('auth-password').value;
     const username = document.getElementById('auth-username').value.trim();
     const errBox = document.getElementById('auth-error');
@@ -1830,8 +1909,30 @@ if (systemTimezone !== 'auto') {
     document.getElementById('about-tz-val').textContent = systemTimezone.split('/')[1].replace('_', ' ');
 }
 
+function initUiState() {
+    const soundLbl = document.getElementById('sound-status-lbl');
+    if (soundLbl) soundLbl.textContent = soundEnabled ? 'On' : 'Off';
+    const ccSound = document.getElementById('cc-sound');
+    if (ccSound) ccSound.classList.toggle('active', soundEnabled);
+    const ccDnd = document.getElementById('cc-dnd');
+    if (ccDnd) ccDnd.classList.toggle('active', doNotDisturb);
+    const lpmLbl = document.getElementById('lpm-status-lbl');
+    if (lpmLbl) lpmLbl.textContent = lowPowerMode ? 'On' : 'Off';
+    const range = document.getElementById('set-brightness-range');
+    if (range) range.value = currentBrightness;
+    const volFill = document.getElementById('cc-vol-fill');
+    if (volFill) volFill.style.height = Math.round(masterVolume * 100) + '%';
+}
+initUiState();
+
 syncAccountAndSecurityUI();
 if (currentUser && savedPasscode) {
     lockSystemNow();
+}
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
 }
 
