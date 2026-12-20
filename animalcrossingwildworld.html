@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>animalcrossingwildworld</title>
+<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05060c; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    #bar { position: fixed; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: rgba(10, 12, 24, 0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid rgba(255, 255, 255, 0.14); z-index: 10; font-size: 13px; font-weight: 700; }
+    #bar button { background: rgba(255, 255, 255, 0.14); border: none; color: #fff; font-weight: 700; font-size: 13px; border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+    #wrap { position: absolute; top: 40px; left: 0; right: 0; bottom: 0; }
+    #game { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px; z-index: 5; background: #05060c; }
+    #loading h1 { margin: 0; font-size: 22px; }
+    #loading p { margin: 0; color: #94a3b8; font-size: 13px; max-width: 360px; line-height: 1.5; }
+    .bar { width: 220px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #22d3ee); transition: width 0.3s ease; }
+</style>
+</head>
+<body>
+<div id="bar">
+    <button type="button" onclick="parent.postMessage({ type: 'za-animalcrossingwildworld-back' }, '*')">‹ Back to Arcade</button>
+    <span>animalcrossingwildworld</span>
+    <button type="button" onclick="location.reload()">Reload</button>
+</div>
+<div id="wrap">
+    <div id="loading">
+        <h1>animalcrossingwildworld</h1>
+        <p id="load-note">Loading Animal Crossing - Wild World (USA). The game downloads from a CDN, so the first load can take a moment.</p>
+        <div class="bar"><div id="load-fill"></div></div>
+    </div>
+    <div id="game"></div>
+</div>
+<script>
+    window.gameconfig = {
+        name: "Animal Crossing - Wild World (USA)",
+        url: "https://cdn.jsdelivr.net/gh/bubbls/ugss@4cee1f0ea2fbd85800ca8d90804abe42ce8dfb33/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201)/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201).nds",
+        core: "desmume2015",
+        min: 1,
+        max: 2
+    };
+
+    function getParts(file, start, end) {
+        var parts = [];
+        for (var i = start; i <= end; i++) parts.push(file + ".part" + i);
+        return parts;
+    }
+
+    function mergeFiles(fileParts, cb) {
+        return new Promise(function (resolve, reject) {
+            var buffers = [];
+            function fetchPart(index) {
+                if (index >= fileParts.length) {
+                    resolve(URL.createObjectURL(new Blob(buffers)));
+                    return;
+                }
+                fetch(fileParts[index])
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('Part ' + (index + 1) + ' failed: ' + response.status);
+                        return response.arrayBuffer();
+                    })
+                    .then(function (data) {
+                        buffers.push(data);
+                        cb(index + 1);
+                        fetchPart(index + 1);
+                    })
+                    .catch(reject);
+            }
+            fetchPart(0);
+        });
+    }
+
+    function setLoadingText(text) {
+        var note = document.getElementById('load-note');
+        if (note) note.textContent = text;
+    }
+
+    function hideLoading() {
+        var l = document.getElementById('loading');
+        if (l) l.style.display = 'none';
+    }
+
+    var parts = getParts(window.gameconfig.url, window.gameconfig.min, window.gameconfig.max);
+
+    function updateLoadingProgress(loaded) {
+        var fill = document.getElementById('load-fill');
+        if (fill) fill.style.width = Math.round((loaded / parts.length) * 100) + '%';
+        setLoadingText('Loading game files: ' + loaded + '/' + parts.length + '. First load can take a moment.');
+    }
+
+    mergeFiles(parts, updateLoadingProgress)
+        .then(function (gameUrl) {
+            setLoadingText('Starting the emulator...');
+            window.EJS_player = '#game';
+            window.EJS_core = window.gameconfig.core;
+            window.EJS_gameName = window.gameconfig.name;
+            window.EJS_color = '#0064ff';
+            window.EJS_startOnLoaded = true;
+            window.EJS_pathtodata = 'https://cdn.jsdelivr.net/gh/ap-math-class/emu@master/';
+            window.EJS_gameUrl = gameUrl;
+            window.EJS_onGameStart = function () { hideLoading(); };
+            window.EJS_onExit = function (message) {
+                if (message) setLoadingText(String(message));
+            };
+            var script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/gh/ap-math-class/emu@master/loader.js';
+            script.onerror = function () {
+                setLoadingText('The emulator script did not load. Check your connection, then press Reload.');
+            };
+            document.body.appendChild(script);
+        })
+        .catch(function (error) {
+            console.error(error);
+            setLoadingText('The game files did not load. Check your connection, then press Reload.');
+        });
+</script>
+</body>
+</html>
