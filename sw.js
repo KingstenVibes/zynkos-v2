@@ -1,5 +1,5 @@
-const CACHE_NAME = 'zynkos-shell-v2';
-const SHELL_FILES = ['./', './index.html', './style.css', './cosmetics.css', './app.js', './progression.js', './supabase.js', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'zynkos-shell-v3';
+const SHELL_FILES = ['./', './index.html', './style.css', './cosmetics.css', './app.js', './progression.js', './supabase.js', './vendor/supabase.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
