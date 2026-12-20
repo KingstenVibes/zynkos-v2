@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cosmetics.css">
 </head>
-<body class="wall-plum" style="background:#0f0a18;color:#ffffff;">
+<body class="wall-plum auth-locked" style="background:#0f0a18;color:#ffffff;">
     <div class="wallpaper-layer">
         <div class="paper-wave wave-top"></div>
         <div class="paper-wave wave-left"></div>
@@ -41,6 +41,36 @@
         </div>
     </div>
     <div class="brightness-overlay" id="brightness-overlay"></div>
+
+    <section class="auth-gate" id="auth-gate" aria-label="Sign in to ZynkOS">
+        <div class="auth-gate-card">
+            <div class="auth-gate-brand">
+                <div class="auth-gate-logo">Z</div>
+                <div>
+                    <h1>ZynkOS</h1>
+                    <p>Sign in with your ZynkOS ID to continue.</p>
+                </div>
+            </div>
+            <div class="auth-seg" role="tablist" aria-label="Account action">
+                <button type="button" class="active" id="gate-tab-signin" onclick="setGateAuthMode('signin')">Sign In</button>
+                <button type="button" id="gate-tab-signup" onclick="setGateAuthMode('signup')">Create Account</button>
+            </div>
+            <form class="auth-gate-form" onsubmit="event.preventDefault(); handleGateAuthSubmit();" novalidate>
+                <input type="text" class="ios-input hidden" id="gate-username" placeholder="Username (3-20 letters, numbers or _)" autocomplete="username" autocapitalize="none" spellcheck="false">
+                <input type="text" class="ios-input" id="gate-identifier" placeholder="Username, @zynkos.me, or Email" autocomplete="username" autocapitalize="none" spellcheck="false">
+                <input type="password" class="ios-input" id="gate-password" placeholder="Password (at least 6 characters)" autocomplete="current-password">
+                <label class="auth-consent hidden" id="gate-consent-row"><input type="checkbox" id="gate-consent"> <span>I am 13 or older and agree to the Privacy Policy and Terms.</span></label>
+                <div class="auth-message hidden" id="gate-message" role="alert"></div>
+                <button class="ios-btn full auth-gate-submit" id="gate-submit-btn" type="submit">Sign In</button>
+            </form>
+            <button type="button" class="ios-link-btn hidden" id="gate-resend-btn" onclick="resendVerificationEmail()">Resend verification email</button>
+            <button type="button" class="ios-link-btn auth-legal-link" onclick="document.getElementById('gate-legal').classList.toggle('hidden')">Privacy Policy &amp; Terms</button>
+            <div class="auth-legal hidden" id="gate-legal">
+                <p>ZynkOS stores your account name, @zynkos.me address and the content you create. Your real email is used only for sign-in and account recovery and is not shown to other members. Camera, microphone and location are used only when you choose to use those features. You can delete your account and content in Settings after you sign in.</p>
+            </div>
+            <p class="auth-gate-foot">Your account is protected by Supabase Auth and email verification.</p>
+        </div>
+    </section>
 
     <section class="lock-screen hidden" id="lock-screen">
         <div class="ls-swipe-hint" aria-hidden="true"></div>
@@ -544,28 +574,62 @@
         </div>
     </section>
 
-    <section class="app-window hidden" id="app-camera">
-        <div class="app-header">
-            <button class="back-btn" onclick="closeApp(); stopCameraStream();"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
-            <h2>Camera</h2>
-            <button class="back-btn" onclick="flipCameraFacing()">Flip</button>
-        </div>
-        <div class="app-body" style="display:flex;flex-direction:column;gap:12px;">
-            <div style="position:relative;width:100%;height:380px;background:#000;border-radius:26px;overflow:hidden;border:1px solid rgba(255,255,255,0.18);">
-                <video id="camera-video" autoplay playsinline style="width:100%;height:100%;object-fit:cover;transition:transform 0.2s ease;"></video>
-                <div style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(0,0,0,0.55);padding:5px 10px;border-radius:999px;">
-                    <button class="ch-pill" id="cam-zoom-05" onclick="setCameraZoom(1, '05')">.5x</button>
-                    <button class="ch-pill active" id="cam-zoom-1" onclick="setCameraZoom(1.25, '1')">1x</button>
-                    <button class="ch-pill" id="cam-zoom-2" onclick="setCameraZoom(2.1, '2')">2x</button>
+    <section class="app-window hidden cam-app" id="app-camera">
+        <div class="cam-stage" id="cam-stage">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <div class="cam-vignette" aria-hidden="true"></div>
+            <div class="cam-grid hidden" id="cam-grid" aria-hidden="true"></div>
+            <div class="cam-letterbox" aria-hidden="true"><span></span><span></span></div>
+            <div class="cam-flash" id="cam-flash" aria-hidden="true"></div>
+
+            <div class="cam-topbar">
+                <button class="cam-glass-btn" onclick="closeApp()" aria-label="Close Camera">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="cam-pills">
+                    <button class="cam-pill" id="cam-flash-btn" onclick="cycleCameraFlash()">Flash Auto</button>
+                    <button class="cam-pill" id="cam-timer-btn" onclick="cycleCameraTimer()">Timer Off</button>
+                    <button class="cam-pill" id="cam-grid-btn" onclick="toggleCameraGrid()">Grid</button>
                 </div>
             </div>
-            <canvas id="camera-canvas" class="hidden"></canvas>
-            <div style="display:flex;justify-content:space-around;align-items:center;padding:8px 0;">
-                <button class="ios-btn secondary" onclick="openApp('photos')">Photos</button>
-                <button onclick="capturePhotoToGallery()" aria-label="Shutter" style="width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,0.25);padding:4px;cursor:pointer;"><span style="display:block;width:100%;height:100%;border-radius:50%;background:#fff;"></span></button>
-                <button class="ios-btn secondary" onclick="startCameraStream()">Start</button>
+
+            <div class="cam-zoom-bar" id="cam-zoom-bar">
+                <button class="cam-zoom-btn active" id="cam-zoom-1" onclick="setCameraZoom(1, '1')">1x</button>
+                <button class="cam-zoom-btn" id="cam-zoom-2" onclick="setCameraZoom(2, '2')">2x</button>
+                <button class="cam-zoom-btn" id="cam-zoom-5" onclick="setCameraZoom(5, '5')">5x</button>
+            </div>
+
+            <div class="cam-rec-indicator hidden" id="cam-rec-indicator"><span class="cam-rec-dot"></span><span id="cam-rec-time">00:00</span></div>
+            <div class="cam-mode-label hidden" id="cam-mode-label">CINEMATIC</div>
+            <div class="cam-countdown hidden" id="cam-countdown">3</div>
+
+            <div class="cam-bottom">
+                <button class="cam-thumb-btn" id="cam-thumb-btn" onclick="openApp('photos')" aria-label="Open Photos">
+                    <img id="cam-last-thumb" alt="Last photo">
+                </button>
+                <button class="cam-shutter" id="cam-shutter-btn" onclick="cameraShutter()" aria-label="Take photo or record"><span></span></button>
+                <button class="cam-glass-btn cam-flip-btn" onclick="flipCameraFacing()" aria-label="Flip camera">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+                </button>
+            </div>
+
+            <div class="cam-modes" id="cam-modes">
+                <button class="cam-mode active" data-mode="photo" onclick="setCameraMode('photo')">PHOTO</button>
+                <button class="cam-mode" data-mode="video" onclick="setCameraMode('video')">VIDEO</button>
+                <button class="cam-mode" data-mode="cinematic" onclick="setCameraMode('cinematic')">CINEMATIC</button>
+            </div>
+
+            <div class="cam-status hidden" id="cam-status"></div>
+            <div class="cam-permission" id="cam-permission">
+                <div class="cam-permission-card">
+                    <div class="cam-permission-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="34" height="34"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+                    <h3>Camera Access</h3>
+                    <p class="dim-text">Allow camera access to take photos and record video. Video recording also asks for the microphone.</p>
+                    <button class="ios-btn" onclick="startCameraStream()">Turn On Camera</button>
+                </div>
             </div>
         </div>
+        <canvas id="camera-canvas" class="hidden"></canvas>
     </section>
 
     <section class="app-window hidden" id="app-photos">
@@ -686,6 +750,7 @@
             <div style="width:65px;"></div>
         </div>
         <div class="app-body calc-layout">
+            <div class="calc-history" id="calc-history"></div>
             <div class="calc-display" id="calc-display">0</div>
             <div class="calc-grid">
                 <button class="calc-btn fn" onclick="calcClear()">AC</button>
@@ -971,7 +1036,7 @@
                 <p class="dim-text"><strong>6. Retention and deletion.</strong> Data is kept while your account exists. You can delete your account and content in Settings &gt; ZynkOS ID &gt; Delete Account &amp; Content. You can also contact [CONTACT EMAIL].</p>
                 <p class="dim-text"><strong>7. Your rights.</strong> Depending on where you live, you may have rights to access, correct, export or delete your data. Contact [CONTACT EMAIL] to exercise them.</p>
                 <h3 style="margin-top:8px;">Terms of Service</h3>
-                <p class="dim-text">By using ZynkOS you agree to communicate respectfully, to avoid spam, harassment, illegal content and attempts to break the service, and to keep your credentials secure. ZynkOS is provided as-is for personal and educational use. Owner: ZynkOS (KingstenVibes; AlexMercer12). Domain: zynkos.linkpc.net.</p>
+                <p class="dim-text">By using ZynkOS you agree to communicate respectfully, to avoid spam, harassment, illegal content and attempts to break the service, and to keep your credentials secure. ZynkOS is provided as-is for personal and educational use. Operator: ZynkOS (zynkos.linkpc.net). Domain: zynkos.linkpc.net.</p>
             </div>
         </div>
     </section>
@@ -1158,7 +1223,8 @@
         <div class="home-indicator"></div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+    <script src="vendor/supabase.js"></script>
+    <script>if (!window.supabase) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><\/script>');</script>
     <script src="app.js"></script>
     <script src="progression.js"></script>
     <script src="supabase.js"></script>
