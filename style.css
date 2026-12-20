@@ -18,7 +18,8 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100dvh; width: 100vw; overflow: hidden; color: var(--text-primary); user-select: none; }
+html, body { height: 100vh; height: 100dvh; width: 100%; overflow: hidden; color: var(--text-primary); user-select: none; -webkit-text-size-adjust: 100%; }
+button, a, input, select, textarea { touch-action: manipulation; }
 .hidden { display: none !important; }
 
 .wallpaper-layer { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--wave-base); transition: background 0.45s ease; }
@@ -133,7 +134,7 @@ body.wall-indigo { --wave-base: #0c0a24; --wave-1: #17133d; --wave-2: #312e81; -
 .switcher-card { position: relative; flex: 0 0 230px; height: 350px; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--glass-border); border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; scroll-snap-align: center; cursor: pointer; transition: transform 0.2s ease, opacity 0.2s ease; }
 .switcher-close-x { position: absolute; top: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; background: rgba(0, 0, 0, 0.65); border: 1px solid rgba(255, 255, 255, 0.3); color: #ffffff; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 
-.home-screen { position: relative; z-index: 10; height: 100dvh; max-width: 720px; margin: 0 auto; padding: 62px 0 112px; display: flex; flex-direction: column; transition: transform 0.3s var(--spring), opacity 0.26s ease; }
+.home-screen { position: relative; z-index: 10; height: 100vh; height: 100dvh; max-width: 720px; margin: 0 auto; padding: 62px 0 112px; display: flex; flex-direction: column; transition: transform 0.3s var(--spring), opacity 0.26s ease; }
 body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .home-pager { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .home-pager::-webkit-scrollbar { display: none; }
@@ -179,7 +180,7 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 
 .glass-dock { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border: 1px solid var(--glass-border); border-radius: 28px; padding: 12px 16px; display: flex; gap: 14px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); z-index: 50; }
 
-.app-window { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; z-index: 300; background: var(--glass-bg-heavy); backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); display: flex; flex-direction: column; opacity: 1; transform: scale(1); transition: opacity 0.22s ease, transform 0.26s var(--spring); }
+.app-window { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 300; background: linear-gradient(180deg, rgba(24, 28, 46, 0.78), rgba(9, 11, 20, 0.88)); backdrop-filter: blur(44px) saturate(180%); -webkit-backdrop-filter: blur(44px) saturate(180%); display: flex; flex-direction: column; opacity: 1; transform: scale(1); border-radius: 0; overflow: hidden; transition: opacity 0.22s ease, transform 0.26s var(--spring); will-change: transform, opacity; }
 .app-window.closing { opacity: 0; transform: scale(0.94); pointer-events: none; }
 @keyframes appZoomIn { 0% { opacity: 0; transform: scale(0.94); } 100% { opacity: 1; transform: scale(1); } }
 
@@ -241,7 +242,7 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .set-icon.indigo { background: #5e5ce6; }
 .set-icon.green { background: #30d158; }
 
-.ios-input { width: 100%; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 13px; padding: 13px 15px; color: #ffffff; font-size: 15px; outline: none; }
+.ios-input { width: 100%; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 13px; padding: 13px 15px; color: #ffffff; font-size: 16px; outline: none; }
 .ios-input option { background: #121622; color: #ffffff; }
 .ios-input:focus { border-color: var(--ios-blue); }
 .ios-textarea { min-height: 120px; resize: vertical; font-family: inherit; }
@@ -303,5 +304,3 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .home-indicator-area { position: fixed; bottom: 0; left: 0; right: 0; height: 32px; display: flex; justify-content: center; align-items: center; z-index: 950; cursor: grab; touch-action: none; }
 .home-indicator { width: 142px; height: 5px; background: #ffffff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); transition: transform 0.18s ease, width 0.18s ease; }
 .home-indicator-area:hover .home-indicator, .home-indicator-area:active .home-indicator { width: 158px; transform: translateY(-2px); }
-
-/* Completed 12/18/26 - KingstenVibes & AlexMercer12
