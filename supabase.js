@@ -138,6 +138,7 @@ function updateAppGates() {
     }
 }
 
+
 async function signInWithIdentifier(identifier, password) {
     const clean = identifier.trim().toLowerCase();
     const looksLikeEmail = clean.includes('@') && !clean.endsWith('@zynkos.me');
@@ -190,7 +191,146 @@ window.syncProfileSettingsToCloud = async function(updates) {
     await sbClient.from('profiles').update(updates).eq('id', currentUser.id);
 };
 
-async function hydrateSupabaseSession() {
+let hydratePromise = null;
+let authEventsBound = false;
+const STAFF_ROLES = ['owner', 'admin', 'mod', 'jrmod'];
+
+function authRedirectUrl() {
+
+    try {
+        const u = new URL(window.location.href);
+        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token'].forEach(k => u.searchParams.delete(k));
+        u.hash = '';
+        return u.toString();
+    } catch (_) {
+        return window.location.origin + window.location.pathname;
+    }
+}
+
+function friendlyAuthError(err) {
+    const msg = String((err && err.message) || err || 'Authentication failed');
+    const low = msg.toLowerCase();
+    if (low.includes('database error saving new user')) {
+        return 'The database could not create your account. Run the latest supabase-setup.sql in the Supabase SQL Editor, then try again.';
+    }
+    if (low.includes('already registered') || low.includes('already exists') || low.includes('user already')) {
+        return 'This email already has an account. Sign in instead, or verify your email if you just signed up.';
+    }
+    if (low.includes('email not confirmed') || low.includes('not confirmed') || low.includes('not verified') || low.includes('verify your email')) {
+        return 'Verify your email first. Open the link we sent to your inbox, then sign in.';
+    }
+    if (low.includes('failed to send a request to the edge function') || low.includes('function not found')) {
+        return 'Username sign-in is not set up. Sign in with your real email and password instead.';
+    }
+    if (low.includes('invalid login') || low.includes('invalid credentials')) {
+        return 'Wrong email, username or password.';
+    }
+    if (low.includes('rate limit') || low.includes('too many') || low.includes('over_email_send')) {
+        return 'Too many emails or attempts. Wait a few minutes and try again.';
+    }
+    if (low.includes('unable to validate email') || low.includes('invalid email') || low.includes('email address is invalid')) {
+        return 'Enter a valid email address.';
+    }
+    if (low.includes('password should be') || low.includes('password is too short')) {
+        return 'Password is too short. Use at least 6 characters.';
+    }
+    if (low.includes('signups not allowed') || low.includes('signup is disabled')) {
+        return 'New account sign-ups are turned off in Supabase.';
+    }
+    if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed')) {
+        return 'Could not reach the server. Check your connection or proxy and try again.';
+    }
+    return msg;
+}
+
+function cleanAuthParamsFromUrl() {
+    try {
+        const url = new URL(window.location.href);
+        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token'].forEach(k => url.searchParams.delete(k));
+        if (url.hash) {
+            const hp = new URLSearchParams(url.hash.replace(/^#/, ''));
+            ['access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token', 'error', 'error_code', 'error_description'].forEach(k => hp.delete(k));
+            const rest = hp.toString();
+            url.hash = rest ? '#' + rest : '';
+        }
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
+}
+
+async function completeAuthRedirect() {
+    try {
+        const url = new URL(window.location.href);
+        const hp = new URLSearchParams((url.hash || '').replace(/^#/, ''));
+        const qErr = url.searchParams.get('error_description') || url.searchParams.get('error');
+        const hErr = hp.get('error_description') || hp.get('error');
+        const code = url.searchParams.get('code');
+        const tokenHash = url.searchParams.get('token_hash');
+        const otpType = url.searchParams.get('type');
+        const hAccess = hp.get('access_token');
+        const hRefresh = hp.get('refresh_token');
+        const hadAuthParams = Boolean(code || tokenHash || hAccess || hRefresh || qErr || hErr || hp.get('type'));
+        if (qErr || hErr) {
+            const notice = String(qErr || hErr).replace(/\+/g, ' ');
+            sessionStorage.setItem('zynkos_auth_notice', notice);
+            if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
+        } else if (tokenHash && otpType) {
+            try {
+                const { error } = await sbClient.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+                if (error) {
+                    const notice = friendlyAuthError(error);
+                    sessionStorage.setItem('zynkos_auth_notice', notice);
+                    if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
+                }
+            } catch (e) {
+                const notice = 'Could not verify this email link. Open the newest link or resend the email.';
+                sessionStorage.setItem('zynkos_auth_notice', notice);
+                if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
+            }
+        } else if (code) {
+            try {
+                const { error } = await sbClient.auth.exchangeCodeForSession(code);
+                if (error) {
+                    const notice = friendlyAuthError(error);
+                    sessionStorage.setItem('zynkos_auth_notice', notice);
+                    if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
+                }
+            } catch (e) {
+                const notice = 'Could not verify this email link. Open the newest link or resend the email.';
+                sessionStorage.setItem('zynkos_auth_notice', notice);
+                if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
+            }
+        } else if (hAccess && hRefresh) {
+            const { data: sessData } = await sbClient.auth.getSession();
+            if (!sessData.session) {
+                try { await sbClient.auth.setSession({ access_token: hAccess, refresh_token: hRefresh }); } catch (_) {}
+            }
+        }
+        if (hadAuthParams) cleanAuthParamsFromUrl();
+    } catch (_) {}
+}
+
+function enterSignedOutUi() {
+    if (chatSubscription) { try { sbClient.removeChannel(chatSubscription); } catch (_) {} }
+    if (mailSubscription) { try { sbClient.removeChannel(mailSubscription); } catch (_) {} }
+    if (callChannel) { try { sbClient.removeChannel(callChannel); } catch (_) {} }
+    chatSubscription = null;
+    mailSubscription = null;
+    callChannel = null;
+    activeThread = 'ch:general';
+    unreadCount = 0;
+    unreadMailCount = 0;
+    currentUser = null;
+    localStorage.removeItem('zynkos_user');
+    if (typeof unsubscribeReports === 'function') unsubscribeReports();
+    if (typeof stopCameraStream === 'function') stopCameraStream();
+    if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
+    if (typeof updateAppGates === 'function') updateAppGates();
+    if (typeof updatePrivilegedEntries === 'function') updatePrivilegedEntries();
+    if (typeof setAuthGate === 'function') setAuthGate(true);
+}
+
+async function hydrateSupabaseSessionInner() {
+    await completeAuthRedirect();
     const { data: { session } } = await sbClient.auth.getSession();
     if (session && session.user) {
         let profile = null;
@@ -203,31 +343,42 @@ async function hydrateSupabaseSession() {
         }
         profile = res.data;
 
-        const uname = profile?.username || session.user.user_metadata?.username || session.user.email.split('@')[0];
+        const metaName = session.user.user_metadata && session.user.user_metadata.username;
+        const emailName = String(session.user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user';
+        let uname = String(profile?.username || metaName || emailName).toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user';
         let phone = profile?.phone_number;
         if (!phone) {
             phone = await generateUniqueZynkPhone();
-            // Real email stays in Supabase Auth only. The profiles table must not store it.
-            const { error: upsertErr } = await sbClient.from('profiles').upsert({
-                id: session.user.id,
-                username: uname.toLowerCase(),
-                display_name: profile?.display_name || uname,
-                zynk_email: `${uname.toLowerCase()}@zynkos.me`,
-                phone_number: phone
-            });
-            if (!upsertErr) {
 
-                const fresh = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
-                if (!fresh.error && fresh.data) profile = fresh.data;
-                else profile = { ...(profile || {}), phone_number: phone };
+            let upserted = false;
+            for (let attempt = 0; attempt < 12 && !upserted; attempt++) {
+                const candidate = attempt === 0 ? uname : `${uname.slice(0, 15)}_${Math.floor(1000 + Math.random() * 9000)}`;
+                const { error: upsertErr } = await sbClient.from('profiles').upsert({
+                    id: session.user.id,
+                    username: candidate,
+                    display_name: profile?.display_name || metaName || candidate,
+                    zynk_email: `${candidate}@zynkos.me`,
+                    phone_number: phone
+                });
+                if (!upsertErr) {
+                    uname = candidate;
+                    upserted = true;
+
+                    const fresh = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
+                    if (!fresh.error && fresh.data) profile = fresh.data;
+                    else profile = { ...(profile || {}), username: candidate, phone_number: phone, zynk_email: `${candidate}@zynkos.me` };
+                } else if (upsertErr.code !== '23505') {
+                    break;
+                } else if (String(upsertErr.message || '').toLowerCase().includes('phone')) {
+                    phone = await generateUniqueZynkPhone();
+                }
             }
         }
 
         const role = profile?.role || (profile?.is_admin ? 'admin' : 'member');
-        const staff = ['owner', 'admin', 'mod', 'jrmod'];
         currentUser = {
             id: session.user.id,
-            email: session.user.email,
+            email: session.user.email || '',
             username: uname,
             display_name: profile?.display_name || uname,
             zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`,
@@ -242,7 +393,7 @@ async function hydrateSupabaseSession() {
             owned_items: Array.isArray(profile?.owned_items) ? profile.owned_items : [],
             quests: (profile?.quests && typeof profile.quests === 'object') ? profile.quests : {},
             role,
-            is_admin: Boolean(profile?.is_admin) || staff.includes(role)
+            is_admin: Boolean(profile?.is_admin) || STAFF_ROLES.includes(role)
         };
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
@@ -253,6 +404,8 @@ async function hydrateSupabaseSession() {
             }
             localStorage.setItem('zynkos_wall', profile.wallpaper);
         }
+
+        if (typeof setAuthGate === 'function') setAuthGate(false);
         syncAccountAndSecurityUI();
         updateAppGates();
         if (typeof onProfileLoaded === 'function') onProfileLoaded();
@@ -262,58 +415,125 @@ async function hydrateSupabaseSession() {
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
     } else {
-        updateAppGates();
+        enterSignedOutUi();
     }
 }
 
-window.supabaseAuthAction = async function(isSignUp, identifier, password, username) {
-    const errBox = document.getElementById('auth-error');
-    const submitBtn = document.getElementById('auth-submit-btn');
-    errBox.classList.add('hidden');
-    errBox.textContent = '';
-    submitBtn.disabled = true;
+async function hydrateSupabaseSession() {
+    if (hydratePromise) return hydratePromise;
+    hydratePromise = hydrateSupabaseSessionInner()
+        .catch((err) => {
+            console.error('ZynkOS sign-in hydrate failed:', err);
+            if (!currentUser) {
+                if (typeof window.setGateMessage === 'function') window.setGateMessage(friendlyAuthError(err));
+                enterSignedOutUi();
+            }
+        })
+        .finally(() => { hydratePromise = null; });
+    return hydratePromise;
+}
+
+window.supabaseAuthAction = async function(isSignUp, identifier, password, username, options) {
+    const source = options && options.source === 'gate' ? 'gate' : 'settings';
+    const errBox = document.getElementById(source === 'gate' ? 'gate-message' : 'auth-error');
+    const submitBtn = document.getElementById(source === 'gate' ? 'gate-submit-btn' : 'auth-submit-btn');
+    const setMsg = (text, kind = 'error') => {
+        if (source === 'gate' && typeof window.setGateMessage === 'function') {
+            window.setGateMessage(text, kind);
+            return;
+        }
+        if (!errBox) return;
+        errBox.textContent = text || '';
+        errBox.style.color = kind === 'success' ? '#34d399' : '';
+        errBox.classList.toggle('hidden', !text);
+    };
+    setMsg('');
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
         if (isSignUp) {
-            const cleanUser = username.toLowerCase().replace(/[^a-z0-9_]/g, '');
-            if (!cleanUser) throw new Error('Username must use letters or numbers.');
+            const cleanUser = String(username || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+            if (!/^[a-z0-9_]{3,20}$/.test(cleanUser)) throw new Error('Username must be 3 to 20 characters. Use letters, numbers or underscore.');
             if (password.length < 6) throw new Error('Password must have at least 6 characters.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) throw new Error('Enter a real email address. We send the verification link there.');
 
+            const email = identifier.trim().toLowerCase();
             const { data, error } = await sbClient.auth.signUp({
-                email: identifier,
+                email,
                 password,
-                options: { data: { username: cleanUser, display_name: username } }
+                options: {
+                    data: { username: cleanUser, display_name: String(username).trim() },
+                    emailRedirectTo: authRedirectUrl()
+                }
             });
             if (error) throw error;
 
             if (data.session && data.user) {
+
+                sessionStorage.removeItem('zynkos_pending_email');
+                if (typeof setAuthGate === 'function') setAuthGate(false);
                 await hydrateSupabaseSession();
                 triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
             } else if (data.user) {
-                // Email confirmation is on: there is no session yet.
-                errBox.textContent = `Account created. Open the link we sent to ${identifier}, then sign in.`;
-                errBox.style.color = '#34d399';
-                errBox.classList.remove('hidden');
-                toggleAuthMode();
-                document.getElementById('auth-email').value = identifier;
+
+                sessionStorage.setItem('zynkos_pending_email', email);
+                if (source === 'gate') {
+                    if (typeof window.showGateVerificationMessage === 'function') window.showGateVerificationMessage(email);
+                } else {
+                    if (isSignUpMode) toggleAuthMode();
+                    const idInput = document.getElementById('auth-email');
+                    if (idInput) idInput.value = identifier;
+                    setMsg(`Account created. Open the link we sent to ${email}, then sign in.`, 'success');
+                }
             } else {
-                errBox.textContent = 'Account could not be created. Try again.';
-                errBox.classList.remove('hidden');
+                throw new Error('Account could not be created. Try again.');
             }
         } else {
-            const { data, error } = await signInWithIdentifier(identifier, password);
+            const { data, error } = await signInWithIdentifier(identifier, String(password || ''));
             if (error) throw error;
-            if (data.user) {
+            if (data && data.user) {
+                sessionStorage.removeItem('zynkos_pending_email');
+                sessionStorage.removeItem('zynkos_unlocked');
                 await hydrateSupabaseSession();
-                triggerNotification('ZynkOS ID', `Welcome back, ${currentUser.display_name}`, 'settings');
+                triggerNotification('ZynkOS ID', `Welcome back, ${currentUser ? currentUser.display_name : 'friend'}`, 'settings');
+            } else {
+                throw new Error('Sign-in failed. Check your username and password.');
             }
         }
     } catch (err) {
-        errBox.style.color = '';
-        errBox.textContent = err.message || 'Authentication failed';
-        errBox.classList.remove('hidden');
+        const msg = friendlyAuthError(err);
+        setMsg(msg);
+        if (source === 'gate' && msg.toLowerCase().includes('verify your email')) {
+            const r = document.getElementById('gate-resend-btn');
+            if (r) r.classList.remove('hidden');
+        }
     } finally {
-        submitBtn.disabled = false;
+        if (submitBtn) submitBtn.disabled = false;
+    }
+};
+
+window.resendVerificationEmail = async function() {
+    const input = document.getElementById('gate-identifier');
+    const typed = input ? input.value.trim() : '';
+    const email = (typed || sessionStorage.getItem('zynkos_pending_email') || '').toLowerCase();
+    const btn = document.getElementById('gate-resend-btn');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (typeof window.setGateMessage === 'function') window.setGateMessage('Type your email in the sign-up form first, then press Resend.');
+        return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+        const { error } = await sbClient.auth.resend({
+            type: 'signup',
+            email,
+            options: { emailRedirectTo: authRedirectUrl() }
+        });
+        if (error) throw error;
+        if (typeof window.setGateMessage === 'function') window.setGateMessage(`Verification email sent again to ${email}.`, 'success');
+    } catch (err) {
+        if (typeof window.setGateMessage === 'function') window.setGateMessage(friendlyAuthError(err));
+    } finally {
+        if (btn) btn.disabled = false;
     }
 };
 
@@ -321,20 +541,8 @@ window.supabaseSignOutAction = async function() {
     if (typeof endActiveCall === 'function') {
         try { endActiveCall(false); } catch (_) {}
     }
-    await sbClient.auth.signOut();
-    if (chatSubscription) sbClient.removeChannel(chatSubscription);
-    if (mailSubscription) sbClient.removeChannel(mailSubscription);
-    if (callChannel) sbClient.removeChannel(callChannel);
-    chatSubscription = null;
-    mailSubscription = null;
-    callChannel = null;
-    activeThread = 'ch:general';
-    unreadCount = 0;
-    unreadMailCount = 0;
-    currentUser = null;
-    localStorage.removeItem('zynkos_user');
-    syncAccountAndSecurityUI();
-    updateAppGates();
+    try { await sbClient.auth.signOut(); } catch (_) {}
+    enterSignedOutUi();
 };
 
 
@@ -351,7 +559,6 @@ function setThreadUnreadDot(threadKey, show) {
 function appendMessageBubble(msg) {
     const stream = document.getElementById('chat-stream');
     const isMine = currentUser && msg.user_id === currentUser.id;
-    // For my own messages, use my newest cosmetics from the local profile.
     const p = (isMine && currentUser) ? currentUser : (msg.profiles || {});
     const senderName = p.display_name || p.username || 'User';
     const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -418,7 +625,6 @@ async function loadDmDirectory() {
         .order('username', order)
         .limit(100);
     if (!data) {
-
         const legacy = await sbClient
             .from('profiles')
             .select('id, username, display_name, phone_number')
@@ -582,7 +788,6 @@ async function loadThreadMessages(threadKey) {
     if (!runQuery(false)) return;
     let { data, error } = await runQuery(false);
     if (error) ({ data, error } = await runQuery(true));
-    // The newest 60 come back first. Show them oldest first, like a normal chat.
     if (!error && data) data.slice().reverse().forEach(m => appendMessageBubble(m));
 }
 
@@ -658,6 +863,7 @@ async function sendChatMessage(e) {
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
+
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
@@ -765,14 +971,13 @@ async function sendZynkMail(e) {
     }
 
     playUiTap();
-    // Check that the recipient exists, so mail is not sent into empty space.
     const { data: target } = await sbClient
         .from('profiles')
         .select('id')
         .ilike('zynk_email', toAddr)
         .maybeSingle();
     if (!target) {
-        triggerNotification('ZynkMail', `No ZynkOS user/email with ${toAddr}`, 'mail');
+        triggerNotification('ZynkMail', `No ZynkOS user with ${toAddr}`, 'mail');
         return;
     }
 
@@ -919,6 +1124,7 @@ async function handleIncomingCallSignal(payload) {
 
     if (payload.offer) {
         if (activeCallPeerId) {
+
             callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, hangup: true } });
             return;
         }
@@ -1040,4 +1246,16 @@ function subscribeToRealtime() {
         .subscribe();
 }
 
+if (!authEventsBound) {
+    authEventsBound = true;
+    sbClient.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+            if (currentUser) setTimeout(() => enterSignedOutUi(), 0);
+        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && session && session.user) {
+            if (!currentUser || currentUser.id !== session.user.id) {
+                setTimeout(() => { hydrateSupabaseSession(); }, 0);
+            }
+        }
+    });
+}
 hydrateSupabaseSession();
