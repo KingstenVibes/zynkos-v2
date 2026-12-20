@@ -318,17 +318,27 @@ function setScreenBrightness(val) {
     if (fill) fill.style.height = num + '%';
 }
 
-function openAboutBlankCloak() {
+async function openAboutBlankCloak() {
     playUiTap();
     const win = window.open('about:blank', '_blank');
     if (!win) {
         triggerNotification('Privacy', 'Allow pop-ups to open in about:blank', 'settings');
         return;
     }
-    const doc = win.document;
-    doc.open();
-    doc.write(`<!DOCTYPE html><html><head><title>New Tab</title><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:none;overflow:hidden;background:#090d16;}</style></head><body><iframe src="${window.location.href}"></iframe></body></html>`);
-    doc.close();
+  
+    try {
+        const res = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) throw new Error('Could not read this page');
+        let html = await res.text();
+        const baseTag = `<base href="${escapeHtml(window.location.href)}">`;
+        if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + baseTag);
+        else html = baseTag + html;
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+    } catch (err) {
+        win.location.replace(window.location.href);
+    }
 }
 
 function renderNotifHistory() {
@@ -613,11 +623,10 @@ function requestLiveWeather(userInitiated = false) {
         { enableHighAccuracy: false, timeout: 8000 }
     );
 }
-requestLiveWeather(false);
+let weatherRequested = false;
 
 let openAppsStack = [];
 
-// ---- ZynkArcade -------------------------------------------------------------
 const arcade = {
     game: 'neon',
     running: false,
@@ -674,7 +683,6 @@ function startSelectedArcadeGame() {
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
 
-    // Pointer controls: hold on Neon Runner to thrust, drag on Orb Blaster to aim, tap on Cyber Stack to drop.
     const onPointer = (e) => {
         if (!arcade.running) return;
         const r = canvas.getBoundingClientRect();
@@ -746,11 +754,9 @@ function initArcadeState(game, W, H) {
     }
     return { blocks: [], cur: { x: W / 2 - 40, y: 0, w: 80, dir: 1 }, t: 0, input: null, px: W / 2, stackH: 0 };
 }
-// Each step returns false when the game is over.
 function stepArcade(game, st, dt, W, H) {
     st.t += dt;
     if (game === 'neon') {
-        // Gravity pulls down. Holding up (key or touch) gives a stronger upward acceleration.
         const holding = st.hold === true || st.input === 'up';
         st.vy += (holding ? -700 : 600) * dt;
         st.vy = Math.max(-260, Math.min(360, st.vy));
@@ -798,7 +804,6 @@ function stepArcade(game, st, dt, W, H) {
         st.bullets = st.bullets.filter(b => !b.dead);
         return true;
     }
-    // stack: tap to drop a moving block onto the tower
     st.cur.x += st.cur.dir * (160 + st.stackH * 2) * dt;
     if (st.cur.x < 0) { st.cur.x = 0; st.cur.dir = 1; }
     if (st.cur.x + st.cur.w > W) { st.cur.x = W - st.cur.w; st.cur.dir = -1; }
@@ -920,7 +925,6 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
-// ZynkStore now lists the installed apps and opens them.
 const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch'];
 function renderAppStore() {
     const list = document.getElementById('appstore-list');
@@ -940,11 +944,65 @@ function renderAppStore() {
 }
 renderAppStore();
 
+const reduceMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+let lastTapOrigin = null;
+const appOpenOrigins = {};
+
+document.addEventListener('pointerdown', (e) => {
+    const holder = e.target.closest && e.target.closest('.app-item, .switcher-card, .profile-banner-row, .glass-widget, #appstore-list .list-row');
+    if (!holder) { lastTapOrigin = null; return; }
+    const dot = holder.querySelector && holder.querySelector('.app-squircle');
+    const r = (dot || holder).getBoundingClientRect();
+    lastTapOrigin = { x: r.left + r.width / 2, y: r.top + r.height / 2, t: Date.now() };
+}, true);
+
+function consumeOpenOrigin() {
+    const origin = (lastTapOrigin && Date.now() - lastTapOrigin.t < 900)
+        ? { x: lastTapOrigin.x, y: lastTapOrigin.y }
+        : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    lastTapOrigin = null;
+    return origin;
+}
+
+function animateAppOpen(el, origin) {
+    if (!el || reduceMotion || typeof el.animate !== 'function') return;
+    const rect = el.getBoundingClientRect();
+    const ox = Math.max(0, Math.min(rect.width, origin.x - rect.left));
+    const oy = Math.max(0, Math.min(rect.height, origin.y - rect.top));
+    el.style.transformOrigin = `${ox}px ${oy}px`;
+    const anim = el.animate([
+        { transform: 'scale(0.14)', opacity: 0.12, borderRadius: '44px', filter: 'blur(7px)' },
+        { transform: 'scale(0.62)', opacity: 0.92, borderRadius: '26px', filter: 'blur(0px)', offset: 0.52 },
+        { transform: 'scale(1)', opacity: 1, borderRadius: '0px', filter: 'blur(0px)' }
+    ], { duration: 560, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    const clear = () => { el.style.transformOrigin = ''; };
+    anim.onfinish = clear;
+    anim.oncancel = clear;
+}
+
+function animateAppClose(el, origin) {
+    if (!el || reduceMotion || typeof el.animate !== 'function') return false;
+    const rect = el.getBoundingClientRect();
+    const ox = Math.max(0, Math.min(rect.width, origin.x - rect.left));
+    const oy = Math.max(0, Math.min(rect.height, origin.y - rect.top));
+    el.style.transformOrigin = `${ox}px ${oy}px`;
+    const anim = el.animate([
+        { transform: 'scale(1)', opacity: 1, borderRadius: '0px' },
+        { transform: 'scale(0.16)', opacity: 0, borderRadius: '44px' }
+    ], { duration: 330, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+    anim.onfinish = () => {
+        el.classList.add('hidden');
+        el.classList.remove('closing');
+        el.style.transformOrigin = '';
+        anim.cancel();
+    };
+    return true;
+}
+
 function openApp(appId) {
     playUiTap();
     closeAppSwitcher();
 
-    // The Founder Panel is for the owner only. Staff Desk is for staff only.
     if (appId === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) {
         triggerNotification('Admin Panel', 'Only the Founder can open the Admin Panel.', 'admin');
         return;
@@ -955,6 +1013,8 @@ function openApp(appId) {
     }
 
     if (appId !== 'camera') stopCameraStream();
+
+    const origin = consumeOpenOrigin();
 
     if (appMetaMap[appId] && !openAppsStack.includes(appId)) {
         openAppsStack.unshift(appId);
@@ -969,6 +1029,8 @@ function openApp(appId) {
     if (target) {
         target.classList.remove('hidden', 'closing');
         document.body.classList.add('app-open');
+        appOpenOrigins[target.id] = origin;
+        animateAppOpen(target, origin);
 
         if (appId === 'messages') {
             document.getElementById('msg-badge').classList.add('hidden');
@@ -983,6 +1045,8 @@ function openApp(appId) {
             document.getElementById('about-res-val').textContent = `${window.innerWidth}x${window.innerHeight}`;
         }
         if (appId === 'photos') renderPhotosGallery();
+        if (appId === 'calculator') requestAnimationFrame(fitCalcDisplay);
+        if (appId === 'camera') camUpdateThumb();
         if (appId === 'profile' && typeof renderProfileApp === 'function') renderProfileApp();
         if (appId === 'admin' && typeof renderAdminApp === 'function') renderAdminApp();
         if (appId === 'reports' && typeof loadReports === 'function') {
@@ -1007,8 +1071,11 @@ function openSettingsSub(subId) {
     });
     const target = document.getElementById('app-settings-' + subId);
     if (target) {
+        const origin = consumeOpenOrigin();
         target.classList.remove('hidden', 'closing');
         document.body.classList.add('app-open');
+        appOpenOrigins[target.id] = origin;
+        animateAppOpen(target, origin);
     }
 }
 
@@ -1018,11 +1085,14 @@ function closeApp() {
     if (!activeWin) return;
     playUiTap();
     if (activeWin.id === 'app-camera') stopCameraStream();
-    activeWin.classList.add('closing');
-    setTimeout(() => {
-        activeWin.classList.add('hidden');
-        activeWin.classList.remove('closing');
-    }, 220);
+    const origin = appOpenOrigins[activeWin.id] || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    if (!animateAppClose(activeWin, origin)) {
+        activeWin.classList.add('closing');
+        setTimeout(() => {
+            activeWin.classList.add('hidden');
+            activeWin.classList.remove('closing');
+        }, 220);
+    }
 }
 
 function openAppSwitcher() {
@@ -1107,7 +1177,6 @@ homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0]
 homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
 window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY); });
 
-// Change the wallpaper classes only. Other body classes (like app-open) stay in place.
 window.applyWallpaperClass = function(wallClass) {
     const valid = /^wall-[a-z]+$/;
     Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
@@ -1156,7 +1225,6 @@ function renderSafariMessage(list, text) {
     list.appendChild(row);
 }
 
-// Only the query is sent to DuckDuckGo. Results are built with textContent and checked links.
 async function searchZynkSafari(e) {
     if (e) e.preventDefault();
     const q = document.getElementById('browser-url-input').value.trim();
@@ -1243,44 +1311,418 @@ async function searchZynkSafari(e) {
 let camStream = null;
 let camFacing = 'user';
 let camZoom = 1;
+let camMode = 'photo';
+let camFlash = 'auto';
+let camTimer = 0;
+let camGrid = false;
+let camRecording = false;
+let camMediaRecorder = null;
+let camRecChunks = [];
+let camRecTick = null;
+let camRecStarted = 0;
+let camRecDiscard = false;
+let camRecFinishPending = false;
+let camAudioStream = null;
+let camCompositeStream = null;
+let camCompositeCanvas = null;
+let camCompositeTimer = null;
+let camCountdownActive = false;
+let camCountdownTimer = null;
+let photoVideoUrls = [];
+
+function camSetStatus(text, ms = 1900) {
+    const el = document.getElementById('cam-status');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+function camShowPermission(message) {
+    const p = document.getElementById('cam-permission');
+    if (!p) return;
+    p.classList.remove('hidden');
+    const txt = p.querySelector('p');
+    if (message && txt) txt.textContent = message;
+}
+function camHidePermission() {
+    const p = document.getElementById('cam-permission');
+    if (p) p.classList.add('hidden');
+}
+function cameraErrorMessage(err) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'This browser does not support camera access. Open the site over HTTPS in a modern browser.';
+    if (err && err.name === 'NotAllowedError') return 'Camera permission is blocked. Allow camera access in your browser settings, then try again.';
+    if (err && err.name === 'NotFoundError') return 'No camera was found on this device.';
+    if (err && err.name === 'NotReadableError') return 'The camera is busy in another app. Close the other app and try again.';
+    return 'Camera permission denied or unavailable. Open the site over HTTPS and allow camera access.';
+}
 async function startCameraStream() {
     playUiTap();
+    if (camRecording) return;
     stopCameraStream();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        triggerNotification('Camera', 'Camera is not supported by this browser', 'camera');
+        camShowPermission(cameraErrorMessage(null));
         return;
     }
+    camShowPermission('Starting camera...');
+    let stream = null;
     try {
-        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing } });
-        document.getElementById('camera-video').srcObject = camStream;
-        applyCameraZoom();
-    } catch (e) {
-        triggerNotification('Camera', 'Camera permission denied or unavailable', 'camera');
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: camFacing === 'user' ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false
+        });
+    } catch (firstErr) {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch (secondErr) {
+            camShowPermission(cameraErrorMessage(secondErr));
+            return;
+        }
     }
+    const camApp = document.getElementById('app-camera');
+    if (!camApp || camApp.classList.contains('hidden')) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+    }
+    camStream = stream;
+    const video = document.getElementById('camera-video');
+    video.srcObject = camStream;
+    video.muted = true;
+    try { await video.play(); } catch (_) {}
+    camHidePermission();
+    applyCameraZoom();
+    if (camFlash === 'on') applyCameraTorch(true);
+    syncCameraUi();
 }
 function flipCameraFacing() {
     playUiTap();
+    if (camRecording) { camSetStatus('Stop recording before you flip the camera'); return; }
     camFacing = camFacing === 'user' ? 'environment' : 'user';
     if (camStream) startCameraStream();
+    else applyCameraZoom();
 }
-// Zoom uses a CSS transform on the preview. Hardware zoom is not supported on all devices.
+async function applyCameraTorch(on) {
+    const track = camStream && camStream.getVideoTracks ? camStream.getVideoTracks()[0] : null;
+    if (!track) return;
+    let caps = {};
+    try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (_) {}
+    if (!caps.torch) return;
+    try { await track.applyConstraints({ advanced: [{ torch: Boolean(on) }] }); } catch (_) {}
+}
 function applyCameraZoom() {
     const video = document.getElementById('camera-video');
-    if (video) video.style.transform = `scale(${camZoom})`;
+    if (!video) return;
+    const mirror = camFacing === 'user';
+    video.style.transform = `scaleX(${mirror ? -1 : 1}) scale(${camZoom})`;
 }
 function setCameraZoom(level, key) {
     playUiTap();
+    if (camRecording) { camSetStatus('Zoom is locked while recording'); return; }
     camZoom = level;
     applyCameraZoom();
-    ['05', '1', '2'].forEach(k => {
+    ['1', '2', '5'].forEach(k => {
         const btn = document.getElementById('cam-zoom-' + k);
         if (btn) btn.classList.toggle('active', k === key);
     });
 }
+function syncCameraUi() {
+    const stage = document.getElementById('cam-stage');
+    if (!stage) return;
+    stage.classList.toggle('mode-cinematic', camMode === 'cinematic');
+    stage.classList.toggle('mode-video', camMode !== 'photo');
+    stage.classList.toggle('is-recording', camRecording);
+    const shutter = document.getElementById('cam-shutter-btn');
+    if (shutter) {
+        shutter.classList.toggle('recording', camRecording);
+        shutter.classList.toggle('video-mode', camMode !== 'photo');
+        shutter.setAttribute('aria-label', camMode === 'photo' ? 'Take photo' : (camRecording ? 'Stop recording' : 'Start recording'));
+    }
+    const rec = document.getElementById('cam-rec-indicator');
+    if (rec) rec.classList.toggle('hidden', !camRecording);
+    const flashBtn = document.getElementById('cam-flash-btn');
+    if (flashBtn) flashBtn.textContent = camFlash === 'auto' ? 'Flash Auto' : (camFlash === 'on' ? 'Flash On' : 'Flash Off');
+    const timerBtn = document.getElementById('cam-timer-btn');
+    if (timerBtn) timerBtn.textContent = camTimer === 0 ? 'Timer Off' : `Timer ${camTimer}s`;
+    const gridBtn = document.getElementById('cam-grid-btn');
+    if (gridBtn) gridBtn.classList.toggle('active', camGrid);
+    const grid = document.getElementById('cam-grid');
+    if (grid) grid.classList.toggle('hidden', !camGrid);
+}
+function cycleCameraFlash() {
+    playUiTap();
+    camFlash = camFlash === 'auto' ? 'on' : (camFlash === 'on' ? 'off' : 'auto');
+    if (!camRecording) applyCameraTorch(camFlash === 'on');
+    syncCameraUi();
+    camSetStatus(camFlash === 'auto' ? 'Flash: Auto' : (camFlash === 'on' ? 'Flash: On' : 'Flash: Off'), 1100);
+}
+function cycleCameraTimer() {
+    playUiTap();
+    camTimer = camTimer === 0 ? 3 : (camTimer === 3 ? 10 : 0);
+    syncCameraUi();
+    camSetStatus(camTimer === 0 ? 'Timer: Off' : `Timer: ${camTimer} seconds`, 1100);
+}
+function toggleCameraGrid() {
+    playUiTap();
+    camGrid = !camGrid;
+    syncCameraUi();
+}
+function setCameraMode(mode) {
+    playUiTap();
+    if (!['photo', 'video', 'cinematic'].includes(mode)) return;
+    if (camRecording) stopCameraRecording(false);
+    camMode = mode;
+    document.querySelectorAll('#cam-modes .cam-mode').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
+    const label = document.getElementById('cam-mode-label');
+    if (label && mode === 'cinematic') {
+        label.classList.remove('hidden');
+        clearTimeout(label._hideTimer);
+        label._hideTimer = setTimeout(() => label.classList.add('hidden'), 1700);
+    } else if (label) {
+        label.classList.add('hidden');
+    }
+    syncCameraUi();
+}
+function camFlashScreen(duration = 220) {
+    const flash = document.getElementById('cam-flash');
+    if (!flash) return;
+    flash.classList.remove('fire');
+    void flash.offsetWidth;
+    flash.classList.add('fire');
+    setTimeout(() => flash.classList.remove('fire'), duration);
+}
+function camRunWithTimer(callback) {
+    if (camTimer <= 0) { callback(); return; }
+    if (camCountdownActive) return;
+    camCountdownActive = true;
+    const el = document.getElementById('cam-countdown');
+    let left = camTimer;
+    el.textContent = String(left);
+    el.classList.remove('hidden');
+    camCountdownTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+            clearInterval(camCountdownTimer);
+            camCountdownTimer = null;
+            el.classList.add('hidden');
+            camCountdownActive = false;
+            callback();
+        } else {
+            el.textContent = String(left);
+            el.classList.remove('pop');
+            void el.offsetWidth;
+            el.classList.add('pop');
+        }
+    }, 1000);
+}
+function drawCinematicVignette(ctx, w, h) {
+    try {
+        const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.28, w / 2, h / 2, Math.max(w, h) * 0.72);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.72, 'rgba(0,0,0,0.10)');
+        g.addColorStop(1, 'rgba(0,0,0,0.62)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+    } catch (_) {}
+}
+function drawCameraFrame(canvas, cinematic) {
+    const video = document.getElementById('camera-video');
+    if (!video || !video.videoWidth) return false;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const sw = video.videoWidth / camZoom;
+    const sh = video.videoHeight / camZoom;
+    const sx = (video.videoWidth - sw) / 2;
+    const sy = (video.videoHeight - sh) / 2;
+    ctx.save();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    if (camFacing === 'user') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    try { ctx.filter = cinematic ? 'contrast(1.08) saturate(1.14) sepia(0.14) brightness(1.03)' : 'none'; } catch (_) {}
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
+    ctx.restore();
+    if (cinematic) drawCinematicVignette(ctx, W, H);
+    return true;
+}
+function takeCameraPhoto() {
+    if (!camStream) { camSetStatus('Turn on the camera first'); camShowPermission(); return; }
+    const video = document.getElementById('camera-video');
+    if (!video.videoWidth) { camSetStatus('Camera is still starting'); return; }
+    if (camFlash !== 'off') {
+        camFlashScreen();
+        applyCameraTorch(true);
+        setTimeout(() => { if (!camRecording) applyCameraTorch(false); }, 260);
+    }
+    const canvas = document.getElementById('camera-canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    if (!drawCameraFrame(canvas, camMode === 'cinematic')) return;
+    let dataUrl;
+    try { dataUrl = canvas.toDataURL('image/jpeg', 0.82); } catch (e) { camSetStatus('Could not save this photo'); return; }
+    const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
+    photos.unshift(dataUrl);
+    if (savePhotosList(photos)) {
+        camUpdateThumb();
+        camSetStatus('Photo saved to Photos');
+        triggerNotification('Photos', 'Photo saved to gallery', 'photos');
+    }
+}
+async function startCameraRecording() {
+    if (camRecording || !camStream) return;
+    if (typeof MediaRecorder === 'undefined') { camSetStatus('Video recording is not supported by this browser'); return; }
+    const videoTrack = camStream.getVideoTracks()[0];
+    if (!videoTrack) { camSetStatus('No camera video track is available'); return; }
+
+    camAudioStream = null;
+    try { camAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) {}
+
+    let recordStream;
+    if (camMode === 'cinematic') {
+        camCompositeCanvas = document.createElement('canvas');
+        drawCinematicComposite();
+        if (camCompositeCanvas.captureStream) {
+            camCompositeStream = camCompositeCanvas.captureStream(30);
+            camCompositeTimer = setInterval(drawCinematicComposite, 33);
+            recordStream = new MediaStream([
+                ...camCompositeStream.getVideoTracks(),
+                ...(camAudioStream ? camAudioStream.getAudioTracks() : [])
+            ]);
+        } else {
+            recordStream = new MediaStream([videoTrack, ...(camAudioStream ? camAudioStream.getAudioTracks() : [])]);
+        }
+    } else {
+        recordStream = new MediaStream([videoTrack, ...(camAudioStream ? camAudioStream.getAudioTracks() : [])]);
+    }
+
+  
+    const made = createCameraRecorder(recordStream);
+    if (!made) {
+        camSetStatus('Could not start video recording');
+        camCleanupRecordingResources();
+        return;
+    }
+    camMediaRecorder = made.recorder;
+    const chosenMime = made.mime || 'video/webm';
+
+    camRecChunks = [];
+    camRecDiscard = false;
+    camRecFinishPending = false;
+    camMediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) camRecChunks.push(ev.data); };
+    camMediaRecorder.onstop = () => finishCameraRecording(chosenMime);
+    camMediaRecorder.onerror = () => camSetStatus('Recording stopped due to an error');
+    try { camMediaRecorder.start(1000); } catch (e) {
+        camSetStatus('Could not start video recording');
+        camCleanupRecordingResources();
+        return;
+    }
+    camRecording = true;
+    camRecStarted = Date.now();
+    if (camFlash === 'on') applyCameraTorch(true);
+    camFlashScreen(160);
+    updateCameraRecIndicator();
+    camRecTick = setInterval(updateCameraRecIndicator, 500);
+    syncCameraUi();
+    camSetStatus(camMode === 'cinematic' ? 'Cinematic recording started' : 'Video recording started', 1400);
+}
+function createCameraRecorder(stream) {
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (const t of types) {
+        try {
+            if (!MediaRecorder.isTypeSupported(t)) continue;
+            return { recorder: new MediaRecorder(stream, { mimeType: t, videoBitsPerSecond: 4000000 }), mime: t };
+        } catch (_) { /* try the next format */ }
+    }
+    try {
+        const recorder = new MediaRecorder(stream);
+        return { recorder, mime: recorder.mimeType || 'video/webm' };
+    } catch (_) {
+        return null;
+    }
+}
+function drawCinematicComposite() {
+    const video = document.getElementById('camera-video');
+    if (!camCompositeCanvas || !video || !video.videoWidth) return;
+    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    const w = Math.max(2, Math.round(video.videoWidth * scale));
+    const h = Math.max(2, Math.round(video.videoHeight * scale));
+    if (camCompositeCanvas.width !== w || camCompositeCanvas.height !== h) {
+        camCompositeCanvas.width = w;
+        camCompositeCanvas.height = h;
+    }
+    drawCameraFrame(camCompositeCanvas, true);
+}
+function updateCameraRecIndicator() {
+    const time = document.getElementById('cam-rec-time');
+    if (!time || !camRecording) return;
+    const secs = Math.max(0, Math.floor((Date.now() - camRecStarted) / 1000));
+    time.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+}
+function camCleanupRecordingResources() {
+    if (camRecTick) { clearInterval(camRecTick); camRecTick = null; }
+    if (camCompositeTimer) { clearInterval(camCompositeTimer); camCompositeTimer = null; }
+    if (camCompositeStream) { camCompositeStream.getTracks().forEach(t => t.stop()); camCompositeStream = null; }
+    if (camAudioStream) { camAudioStream.getTracks().forEach(t => t.stop()); camAudioStream = null; }
+    camCompositeCanvas = null;
+    camMediaRecorder = null;
+    camRecording = false;
+    applyCameraTorch(false);
+    syncCameraUi();
+}
+async function finishCameraRecording(mime) {
+    if (camRecFinishPending) return;
+    camRecFinishPending = true;
+    const chunks = camRecChunks.splice(0);
+    const discard = camRecDiscard;
+    camCleanupRecordingResources();
+    if (discard || !chunks.length) return;
+    const blob = new Blob(chunks, { type: (mime || 'video/webm').split(';')[0] });
+    if (!blob.size) return;
+    try {
+        await saveVideoBlob(blob);
+        camUpdateThumb();
+        camSetStatus('Video saved to Photos');
+        triggerNotification('Photos', 'Video saved to gallery', 'photos');
+    } catch (e) {
+        camSetStatus('Could not save the video on this device');
+    }
+}
+function stopCameraRecording(discard = false) {
+    if (!camRecording || !camMediaRecorder) { camCleanupRecordingResources(); return; }
+    camRecDiscard = discard;
+    camRecording = false;
+    if (camRecTick) { clearInterval(camRecTick); camRecTick = null; }
+    syncCameraUi();
+    try {
+        if (camMediaRecorder.state !== 'inactive') camMediaRecorder.stop();
+        else camCleanupRecordingResources();
+    } catch (_) {
+        camCleanupRecordingResources();
+    }
+}
+function cameraShutter() {
+    playUiTap();
+    if (camCountdownActive) return;
+    if (!camStream) { camShowPermission(); return; }
+    if (camMode === 'photo') {
+        camRunWithTimer(takeCameraPhoto);
+    } else if (camRecording) {
+        stopCameraRecording(false);
+    } else {
+        camRunWithTimer(() => { startCameraRecording(); });
+    }
+}
+function capturePhotoToGallery() { cameraShutter(); }
 function stopCameraStream() {
+    if (camCountdownTimer) { clearInterval(camCountdownTimer); camCountdownTimer = null; }
+    if (camCountdownActive) { camCountdownActive = false; const c = document.getElementById('cam-countdown'); if (c) c.classList.add('hidden'); }
+    if (camRecording) stopCameraRecording(false);
+    if (camCompositeTimer) { clearInterval(camCompositeTimer); camCompositeTimer = null; }
+    if (camCompositeStream) { camCompositeStream.getTracks().forEach(t => t.stop()); camCompositeStream = null; }
+    if (camAudioStream) { camAudioStream.getTracks().forEach(t => t.stop()); camAudioStream = null; }
     if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
     const video = document.getElementById('camera-video');
     if (video) video.srcObject = null;
+    applyCameraTorch(false);
+    syncCameraUi();
 }
 function savePhotosList(photos) {
     try {
@@ -1291,32 +1733,79 @@ function savePhotosList(photos) {
         return false;
     }
 }
-function capturePhotoToGallery() {
-    playUiTap();
-    const video = document.getElementById('camera-video');
-    if (!video.srcObject) {
-        triggerNotification('Camera', 'Tap Start to turn on the camera first', 'camera');
-        return;
-    }
-    const canvas = document.getElementById('camera-canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    canvas.getContext('2d').drawImage(video, 0, 0);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-    const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
-    photos.unshift(dataUrl);
-    if (savePhotosList(photos)) triggerNotification('Photos', 'Photo saved to gallery', 'photos');
+function camUpdateThumb() {
+    const img = document.getElementById('cam-last-thumb');
+    if (!img) return;
+    try {
+        const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
+        const safe = safeImageSrc(photos[0] || '');
+        if (safe) { img.src = safe; img.style.display = 'block'; }
+        else { img.removeAttribute('src'); img.style.display = 'none'; }
+    } catch (_) {}
+}
+function openZynkMediaDb() {
+    return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) { reject(new Error('IndexedDB is not supported')); return; }
+        const req = indexedDB.open('zynkos-media', 1);
+        req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('Could not open media storage'));
+    });
+}
+async function saveVideoBlob(blob) {
+    const db = await openZynkMediaDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('videos', 'readwrite');
+        const req = tx.objectStore('videos').add({ blob, createdAt: Date.now(), type: blob.type || 'video/webm' });
+        tx.oncomplete = () => { db.close(); resolve(req.result); };
+        tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not save video')); };
+    });
+}
+async function getSavedVideos() {
+    const db = await openZynkMediaDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('videos', 'readonly');
+        const req = tx.objectStore('videos').getAll();
+        req.onsuccess = () => { db.close(); resolve((req.result || []).sort((a, b) => b.createdAt - a.createdAt)); };
+        req.onerror = () => { db.close(); reject(req.error || new Error('Could not read videos')); };
+    });
+}
+async function deleteSavedVideo(id) {
+    const db = await openZynkMediaDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('videos', 'readwrite');
+        tx.objectStore('videos').delete(id);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not delete video')); };
+    });
+}
+async function clearSavedVideos() {
+    const db = await openZynkMediaDb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('videos', 'readwrite');
+        tx.objectStore('videos').clear();
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not clear videos')); };
+    });
 }
 
 function safeImageSrc(src) {
     return typeof src === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src) ? src : '';
 }
 
-function renderPhotosGallery() {
+async function renderPhotosGallery() {
     const grid = document.getElementById('photos-grid');
+    if (!grid) return;
+    photoVideoUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} });
+    photoVideoUrls = [];
     const photos = JSON.parse(localStorage.getItem('zynkos_photos') || '[]');
-    if (!photos.length) {
-        grid.innerHTML = '<div class="dim-text">No photos yet. Open Camera or Sketchpad to save one!</div>';
+    let videos = [];
+    try { videos = await getSavedVideos(); } catch (_) { videos = []; }
+    if (!photos.length && !videos.length) {
+        grid.innerHTML = '<div class="dim-text" style="grid-column:1/-1;">No photos yet. Open Camera or Sketchpad to save one!</div>';
         return;
     }
     grid.innerHTML = '';
@@ -1326,9 +1815,39 @@ function renderPhotosGallery() {
         const img = document.createElement('img');
         img.src = safe;
         img.alt = 'Saved photo';
-        img.style.cssText = 'width:100%;border-radius:14px;border:1px solid rgba(255,255,255,0.2);cursor:pointer;';
+        img.style.cssText = 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;border:1px solid rgba(255,255,255,0.2);cursor:pointer;';
         img.onclick = () => openPhotoLightbox(idx);
         grid.appendChild(img);
+    });
+    videos.forEach(video => {
+        const blob = video.blob;
+        if (!blob) return;
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'grid-column:1/-1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:8px;';
+        const vid = document.createElement('video');
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.setAttribute('playsinline', '');
+        const url = URL.createObjectURL(blob);
+        photoVideoUrls.push(url);
+        vid.src = url;
+        vid.style.cssText = 'width:100%;max-height:340px;border-radius:12px;background:#000;';
+        const foot = document.createElement('div');
+        foot.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;';
+        const cap = document.createElement('span');
+        cap.className = 'dim-text';
+        cap.textContent = `Video • ${new Date(video.createdAt || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+        const del = document.createElement('button');
+        del.className = 'ios-link-btn';
+        del.style.color = '#f87171';
+        del.textContent = 'Delete';
+        del.onclick = async () => {
+            try { await deleteSavedVideo(video.id); } catch (_) {}
+            renderPhotosGallery();
+        };
+        foot.append(cap, del);
+        wrap.append(vid, foot);
+        grid.appendChild(wrap);
     });
 }
 
@@ -1352,9 +1871,11 @@ function deleteSelectedPhoto() {
     renderPhotosGallery();
 }
 
-function clearPhotosGallery() {
+async function clearPhotosGallery() {
     playUiTap();
     localStorage.removeItem('zynkos_photos');
+    try { await clearSavedVideos(); } catch (_) {}
+    camUpdateThumb();
     renderPhotosGallery();
 }
 
@@ -1509,33 +2030,90 @@ function deleteCurrentNote() {
 renderNotes();
 
 let calcCurrent = '0', calcPrev = null, calcOperator = null, calcResetNext = false;
-function updateCalcDisplay() { document.getElementById('calc-display').textContent = calcCurrent; }
+let calcHistoryText = '', calcLastOp = null, calcLastOperand = null;
+
+function calcOpSymbol(op) {
+    return op === '+' ? '+' : (op === '-' ? '−' : (op === '*' ? '×' : (op === '/' ? '÷' : '')));
+}
+function calcNormalize(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return 'Error';
+    if (n === 0) return '0';
+    const abs = Math.abs(n);
+    if (abs >= 1e13 || abs < 1e-9) {
+        return n.toExponential(8).replace(/(\.\d*?)0+e/, '$1e').replace(/\.e/, 'e');
+    }
+    return String(Number(n.toPrecision(15)));
+}
+function fitCalcDisplay() {
+    const el = document.getElementById('calc-display');
+    if (!el) return;
+    el.style.fontSize = '56px';
+    let size = 56;
+    while (size > 17 && el.scrollWidth > el.clientWidth + 1) {
+        size -= 2;
+        el.style.fontSize = size + 'px';
+    }
+}
+function updateCalcDisplay() {
+    const el = document.getElementById('calc-display');
+    if (!el) return;
+    el.textContent = calcCurrent;
+    const hist = document.getElementById('calc-history');
+    if (hist) hist.textContent = calcHistoryText;
+    fitCalcDisplay();
+}
+function calcResetForInput() {
+    if (calcCurrent === 'Error') { calcCurrent = '0'; calcPrev = null; calcOperator = null; calcLastOp = null; calcLastOperand = null; calcHistoryText = ''; }
+}
 function calcDigit(d) {
     playUiTap();
-    if (calcCurrent === 'Error') { calcCurrent = '0'; calcPrev = null; calcOperator = null; }
-    if (calcResetNext || calcCurrent === '0') { calcCurrent = d; calcResetNext = false; }
-    else if (calcCurrent.length < 11) { calcCurrent += d; }
+    calcResetForInput();
+    if (calcResetNext || calcCurrent === '0') {
+        calcCurrent = d;
+        calcResetNext = false;
+        calcLastOp = null;
+        calcLastOperand = null;
+    } else if (calcCurrent.replace(/[-.]/g, '').length < 16) {
+        calcCurrent += d;
+    }
     updateCalcDisplay();
 }
 function calcDot() {
     playUiTap();
-    if (calcCurrent === 'Error') { calcCurrent = '0'; calcPrev = null; calcOperator = null; }
-    if (calcResetNext) { calcCurrent = '0.'; calcResetNext = false; }
+    calcResetForInput();
+    if (calcResetNext) { calcCurrent = '0.'; calcResetNext = false; calcLastOp = null; calcLastOperand = null; }
     else if (!calcCurrent.includes('.')) { calcCurrent += '.'; }
     updateCalcDisplay();
 }
-function calcClear() { playUiTap(); calcCurrent = '0'; calcPrev = null; calcOperator = null; calcResetNext = false; updateCalcDisplay(); }
+function calcClear() {
+    playUiTap();
+    calcCurrent = '0'; calcPrev = null; calcOperator = null; calcResetNext = false;
+    calcHistoryText = ''; calcLastOp = null; calcLastOperand = null;
+    updateCalcDisplay();
+}
+function calcBackspace() {
+    playUiTap();
+    if (calcCurrent === 'Error' || calcResetNext) return;
+    calcCurrent = calcCurrent.slice(0, -1);
+    if (calcCurrent === '' || calcCurrent === '-') calcCurrent = '0';
+    updateCalcDisplay();
+}
 function calcSign() {
     playUiTap();
-    const n = parseFloat(calcCurrent);
-    if (!isFinite(n)) { calcClear(); return; }
-    calcCurrent = String(n * -1); updateCalcDisplay();
+    if (calcCurrent === 'Error') { calcResetForInput(); updateCalcDisplay(); return; }
+    if (calcCurrent === '0') return;
+    calcCurrent = calcCurrent.startsWith('-') ? calcCurrent.slice(1) : '-' + calcCurrent;
+    updateCalcDisplay();
 }
 function calcPercent() {
     playUiTap();
+    if (calcCurrent === 'Error') { calcResetForInput(); updateCalcDisplay(); return; }
     const n = parseFloat(calcCurrent);
     if (!isFinite(n)) { calcClear(); return; }
-    calcCurrent = String(Number((n / 100).toFixed(8))); updateCalcDisplay();
+    const value = (calcOperator && calcPrev !== null) ? (calcPrev * n / 100) : (n / 100);
+    calcCurrent = calcNormalize(value);
+    calcResetNext = false;
+    updateCalcDisplay();
 }
 function calcOp(op) {
     playUiTap();
@@ -1544,21 +2122,50 @@ function calcOp(op) {
     calcPrev = parseFloat(calcCurrent);
     calcOperator = op;
     calcResetNext = true;
+    calcLastOp = null;
+    calcLastOperand = null;
+    calcHistoryText = `${calcNormalize(calcPrev)} ${calcOpSymbol(op)}`;
+    updateCalcDisplay();
+}
+function calcCalculate(a, op, b) {
+    let res;
+    if (op === '+') res = a + b;
+    else if (op === '-') res = a - b;
+    else if (op === '*') res = a * b;
+    else if (op === '/') res = b === 0 ? NaN : a / b;
+    else return 'Error';
+    return calcNormalize(res);
 }
 function calcEquals() {
     playUiTap();
-    if (calcOperator === null || calcPrev === null) return;
+    if (calcOperator === null && calcLastOp === null) return;
     const curr = parseFloat(calcCurrent);
-    let res = 0;
-    if (calcOperator === '+') res = calcPrev + curr;
-    if (calcOperator === '-') res = calcPrev - curr;
-    if (calcOperator === '*') res = calcPrev * curr;
-    if (calcOperator === '/') res = curr === 0 ? 'Error' : calcPrev / curr;
-    if (typeof res === 'number' && !isFinite(res)) res = 'Error';
-    calcCurrent = typeof res === 'number' ? String(Number(res.toFixed(8))) : res;
+    const op = calcOperator !== null ? calcOperator : calcLastOp;
+    const prev = (calcOperator !== null && calcPrev !== null) ? calcPrev : curr;
+    const second = calcOperator !== null ? curr : calcLastOperand;
+    const result = calcCalculate(prev, op, second);
+    calcHistoryText = `${calcNormalize(prev)} ${calcOpSymbol(op)} ${calcNormalize(second)} =`;
+    if (calcOperator !== null) { calcLastOp = calcOperator; calcLastOperand = curr; }
+    calcCurrent = result;
     calcOperator = null; calcPrev = null; calcResetNext = true;
     updateCalcDisplay();
 }
+document.addEventListener('keydown', (e) => {
+    const win = document.getElementById('app-calculator');
+    if (!win || win.classList.contains('hidden') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.target && e.target.closest && e.target.closest('#app-calculator button')) return;
+    if (document.querySelector('#profile-modal:not(.hidden), #report-modal:not(.hidden), #levelup-overlay:not(.hidden), #app-switcher:not(.hidden)')) return;
+    const k = e.key;
+    if (/^[0-9]$/.test(k)) { calcDigit(k); e.preventDefault(); }
+    else if (k === '.') { calcDot(); e.preventDefault(); }
+    else if (k === '+' || k === '-' || k === '*' || k === '/') { calcOp(k); e.preventDefault(); }
+    else if (k === 'Enter' || k === '=') { calcEquals(); e.preventDefault(); }
+    else if (k === 'Backspace') { calcBackspace(); e.preventDefault(); }
+    else if (k === 'Escape' || k === 'Delete') { calcClear(); e.preventDefault(); }
+    else if (k === '%') { calcPercent(); e.preventDefault(); }
+});
+window.addEventListener('resize', () => { if (!document.getElementById('app-calculator')?.classList.contains('hidden')) requestAnimationFrame(fitCalcDisplay); });
 
 let calEvents = JSON.parse(localStorage.getItem('zynkos_events') || '[]');
 function renderCalendar() {
@@ -1700,7 +2307,6 @@ let currentUser = JSON.parse(localStorage.getItem('zynkos_user') || 'null');
 let savedPasscode = localStorage.getItem('zynkos_passcode') || '';
 let enteredPin = '';
 
-// Replace only the grad-* and fr-* classes, so other avatar classes (like "large") stay.
 function applyAvatarClass(el, preset) {
     if (!el) return;
     Array.from(el.classList).forEach(c => { if (c.startsWith('grad-') || c.startsWith('fr-')) el.classList.remove(c); });
@@ -1762,7 +2368,6 @@ function syncAccountAndSecurityUI() {
         lockNowBtn.classList.add('hidden');
     }
 
-    // Level chip, role chip, frame and name color (from progression.js).
     if (typeof applyOwnCosmetics === 'function') applyOwnCosmetics();
 }
 
@@ -1783,7 +2388,6 @@ async function selectAvatarPreset(preset) {
     triggerNotification('ZynkOS ID', 'Profile avatar updated', 'settings');
 }
 
-// Shared helper. Defined here, not in supabase.js, because app.js calls it during startup and loads first.
 function escapeHtml(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -1804,13 +2408,14 @@ function toggleAuthMode() {
     document.getElementById('auth-toggle-btn').textContent = isSignUpMode
         ? 'Already have a ZynkOS ID? Sign In'
         : 'Create a ZynkOS ID & @zynkos.me Email';
-    document.getElementById('auth-error').classList.add('hidden');
+    const errBox = document.getElementById('auth-error');
+    errBox.classList.add('hidden');
+    errBox.style.color = '';
 }
 
 async function handleAuthSubmit() {
     playUiTap();
     const identifier = document.getElementById('auth-email').value.trim();
-    // Do not trim the password: trimming silently changes it.
     const password = document.getElementById('auth-password').value;
     const username = document.getElementById('auth-username').value.trim();
     const errBox = document.getElementById('auth-error');
@@ -1831,9 +2436,134 @@ async function handleAuthSubmit() {
     errBox.classList.add('hidden');
 
     if (typeof window.supabaseAuthAction === 'function') {
-        await window.supabaseAuthAction(isSignUpMode, identifier, password, username);
+        await window.supabaseAuthAction(isSignUpMode, identifier, password, username, { source: 'settings' });
     }
 }
+
+let gateAuthMode = 'signin';
+
+function setGateMessage(text, kind = 'error') {
+    const box = document.getElementById('gate-message');
+    if (!box) return;
+    box.textContent = text || '';
+    box.classList.toggle('hidden', !text);
+    box.classList.toggle('success', kind === 'success');
+    box.setAttribute('role', kind === 'success' ? 'status' : 'alert');
+}
+function setGateAuthMode(mode) {
+    gateAuthMode = mode === 'signup' ? 'signup' : 'signin';
+    const signup = gateAuthMode === 'signup';
+    const tabIn = document.getElementById('gate-tab-signin');
+    const tabUp = document.getElementById('gate-tab-signup');
+    if (tabIn) tabIn.classList.toggle('active', !signup);
+    if (tabUp) tabUp.classList.toggle('active', signup);
+    const user = document.getElementById('gate-username');
+    if (user) user.classList.toggle('hidden', !signup);
+    const consentRow = document.getElementById('gate-consent-row');
+    if (consentRow) consentRow.classList.toggle('hidden', !signup);
+    const ident = document.getElementById('gate-identifier');
+    if (ident) ident.placeholder = signup ? 'Your real email (we send a verification link)' : 'Username, @zynkos.me, or Email';
+    const pw = document.getElementById('gate-password');
+    if (pw) {
+        pw.placeholder = signup ? 'Password (at least 6 characters)' : 'Password';
+        pw.autocomplete = signup ? 'new-password' : 'current-password';
+    }
+    const submit = document.getElementById('gate-submit-btn');
+    if (submit) submit.textContent = signup ? 'Create Account' : 'Sign In';
+    const resend = document.getElementById('gate-resend-btn');
+    if (resend) resend.classList.add('hidden');
+    setGateMessage('');
+}
+function showGateVerificationMessage(email) {
+    const resend = document.getElementById('gate-resend-btn');
+    if (resend) resend.classList.remove('hidden');
+    setGateMessage(`We sent a verification link to ${email}. Open the link in that email, then sign in here. Check the spam folder too.`, 'success');
+}
+function setAuthGate(show) {
+    const gate = document.getElementById('auth-gate');
+    const locked = Boolean(show);
+    document.body.classList.toggle('auth-locked', locked);
+    if (gate) {
+        gate.classList.toggle('hidden', !locked);
+        gate.classList.toggle('visible', locked);
+        gate.setAttribute('aria-hidden', String(!locked));
+    }
+    if (locked) {
+        closeAppSwitcher();
+        document.querySelectorAll('.app-window').forEach(win => { win.classList.add('hidden'); win.classList.remove('closing'); });
+        document.body.classList.remove('app-open');
+        openAppsStack = [];
+        ['profile-modal', 'report-modal', 'levelup-overlay', 'app-switcher'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        });
+        stopCameraStream();
+        const lock = document.getElementById('lock-screen');
+        if (lock) lock.classList.add('hidden', 'unlocked');
+        sessionStorage.removeItem('zynkos_unlocked');
+        setGateAuthMode(gateAuthMode || 'signin');
+        const pw = document.getElementById('gate-password');
+        if (pw) pw.value = '';
+        const pending = sessionStorage.getItem('zynkos_pending_email');
+        if (pending) showGateVerificationMessage(pending);
+        const notice = sessionStorage.getItem('zynkos_auth_notice');
+        if (notice) {
+            sessionStorage.removeItem('zynkos_auth_notice');
+            setGateMessage(notice, 'error');
+            const r = document.getElementById('gate-resend-btn');
+            if (r && notice.toLowerCase().includes('verif')) r.classList.remove('hidden');
+        }
+    } else if (savedPasscode && !sessionStorage.getItem('zynkos_unlocked')) {
+        lockSystemNow();
+    } else if (!weatherRequested) {
+        weatherRequested = true;
+        requestLiveWeather(false);
+    }
+}
+window.setAuthGate = setAuthGate;
+window.setGateAuthMode = setGateAuthMode;
+window.showGateVerificationMessage = showGateVerificationMessage;
+window.setGateMessage = setGateMessage;
+
+async function handleGateAuthSubmit() {
+    playUiTap();
+    const signup = gateAuthMode === 'signup';
+    const identifier = document.getElementById('gate-identifier').value.trim();
+    const password = document.getElementById('gate-password').value;
+    const username = document.getElementById('gate-username').value.trim();
+    const resend = document.getElementById('gate-resend-btn');
+    if (resend) resend.classList.add('hidden');
+    if (!identifier || !password || (signup && !username)) {
+        setGateMessage('Please fill in all fields.');
+        return;
+    }
+    if (signup) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+            setGateMessage('Enter a real email address. We send the verification link there.');
+            return;
+        }
+        if (!/^[a-z0-9_]{3,20}$/.test(username.toLowerCase())) {
+            setGateMessage('Username must be 3 to 20 characters. Use letters, numbers or underscore.');
+            return;
+        }
+        if (password.length < 6) {
+            setGateMessage('Password must have at least 6 characters.');
+            return;
+        }
+        const consent = document.getElementById('gate-consent');
+        if (!consent || !consent.checked) {
+            setGateMessage('Please accept the Privacy Policy and Terms to create an account.');
+            return;
+        }
+    }
+    setGateMessage('');
+    if (typeof window.supabaseAuthAction === 'function') {
+        await window.supabaseAuthAction(signup, identifier, password, username, { source: 'gate' });
+    }
+}
+window.handleGateAuthSubmit = handleGateAuthSubmit;
+window.toggleAuthMode = toggleAuthMode;
+window.handleAuthSubmit = handleAuthSubmit;
 
 async function saveProfileDetails() {
     playUiTap();
@@ -1870,11 +2600,12 @@ async function handleSignOut() {
     playUiTap();
     if (typeof window.supabaseSignOutAction === 'function') {
         await window.supabaseSignOutAction();
+    } else {
+        currentUser = null;
+        localStorage.removeItem('zynkos_user');
+        syncAccountAndSecurityUI();
+        if (typeof setAuthGate === 'function') setAuthGate(true);
     }
-    currentUser = null;
-    localStorage.removeItem('zynkos_user');
-    syncAccountAndSecurityUI();
-    triggerNotification('ZynkOS ID', 'Signed out', 'settings');
 }
 
 function saveNewPasscode() {
@@ -1925,6 +2656,7 @@ function pressLockKey(digit) {
     if (enteredPin.length === 4) {
         setTimeout(() => {
             if (enteredPin === savedPasscode) {
+                sessionStorage.setItem('zynkos_unlocked', '1');
                 const lockScreen = document.getElementById('lock-screen');
                 lockScreen.classList.add('unlocked');
                 setTimeout(() => lockScreen.classList.add('hidden'), 320);
@@ -1959,7 +2691,6 @@ if (systemTimezone !== 'auto') {
     document.getElementById('about-tz-val').textContent = systemTimezone.split('/')[1].replace('_', ' ');
 }
 
-// Apply saved switches and labels at startup.
 function initUiState() {
     const soundLbl = document.getElementById('sound-status-lbl');
     if (soundLbl) soundLbl.textContent = soundEnabled ? 'On' : 'Off';
@@ -1976,13 +2707,17 @@ function initUiState() {
 }
 initUiState();
 
+camUpdateThumb();
 syncAccountAndSecurityUI();
-if (currentUser && savedPasscode) {
-    lockSystemNow();
-}
+setGateAuthMode('signin');
 
-// PWA service worker. Ignored on insecure origins and in preview frames.
-if ('serviceWorker' in navigator) {
+
+function isLikelyProxiedPage() {
+    if (window.self !== window.top) return true;
+    const path = window.location.pathname.toLowerCase();
+    return /https?:|%3a%2f|%2f%2f/.test(path) || /[?&](url|proxy|dest|target)=/i.test(window.location.search);
+}
+if ('serviceWorker' in navigator && !isLikelyProxiedPage()) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
