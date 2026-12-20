@@ -3,9 +3,13 @@ const MAX_LEVEL = 500;
 const ROLE_INFO = {
     owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '👑', style: 'gold' },
     admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '🛡️', style: 'gold' },
-    mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '⚔️', style: '' },
+    mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: 'Ω', style: '' },
     jrmod: { label: 'Jr. Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '🔰', style: '' },
+    beta: { label: 'Beta Tester', cls: 'role-beta', cover: 'cover-beta', badge: 'Beta Tester', ico: '🔨', style: 'beta' },
     member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '⇎', style: '' }
+
+    
+
 };
 
 function xpToNextLevel(level) {
@@ -80,7 +84,16 @@ const FRAME_ITEMS = [
     { id: 'fr-galaxy', name: 'Galaxy Ring', price: 850 },
     { id: 'fr-rainbow', name: 'Rainbow Flow', price: 1000 },
     { id: 'fr-crown', name: 'Royal Crown', price: 1400 },
-    { id: 'fr-celestial', name: 'Celestial', price: 2500, minLevel: 100 }
+    { id: 'fr-celestial', name: 'Celestial', price: 2500, minLevel: 100 },
+    { id: 'fr-bubblegum', name: 'Bubblegum Ring', price: 500 },
+    { id: 'fr-tidal', name: 'Tidal Ring', price: 600 },
+    { id: 'fr-ember', name: 'Ember Ring', price: 600 },
+    { id: 'fr-toxic', name: 'Toxic Ring', price: 700 },
+    { id: 'fr-sakura', name: 'Sakura Ring', price: 750 },
+    { id: 'fr-storm', name: 'Storm Ring', price: 800 },
+    { id: 'fr-matrix', name: 'Matrix Ring', price: 900 },
+    { id: 'fr-holo', name: 'Holo Prism', price: 950 },
+    { id: 'fr-supernova', name: 'Supernova', price: 1800, minLevel: 50 }
 ];
 
 const NAME_COLOR_ITEMS = [
@@ -96,7 +109,14 @@ const NAME_COLOR_ITEMS = [
     { id: 'fire', name: 'Flame Shine', price: 500 },
     { id: 'gold', name: 'Gold Shine', price: 650 },
     { id: 'galaxy', name: 'Galaxy', price: 900 },
-    { id: 'rainbow', name: 'Rainbow', price: 1300 }
+    { id: 'rainbow', name: 'Rainbow', price: 1300 },
+    { id: 'lime', name: 'Lime Pop', price: 200 },
+    { id: 'teal', name: 'Teal Wave', price: 200 },
+    { id: 'magenta', name: 'Magenta', price: 300 },
+    { id: 'bubblegum', name: 'Bubblegum', price: 500 },
+    { id: 'sunset', name: 'Sunset Shine', price: 550 },
+    { id: 'emerald', name: 'Emerald Shine', price: 600 },
+    { id: 'matrix', name: 'Matrix Green', price: 600 }
 ];
 
 const TEXT_COLOR_ITEMS = [
@@ -113,7 +133,15 @@ const TEXT_COLOR_ITEMS = [
     { id: 'ice', name: 'Frost Shine', price: 500 },
     { id: 'fire', name: 'Flame Shine', price: 500 },
     { id: 'gold', name: 'Gold Shine', price: 650 },
-    { id: 'rainbow', name: 'Rainbow', price: 1100 }
+    { id: 'rainbow', name: 'Rainbow', price: 1100 },
+    { id: 'lime', name: 'Lime', price: 150 },
+    { id: 'teal', name: 'Teal', price: 150 },
+    { id: 'amber', name: 'Amber', price: 150 },
+    { id: 'lavender', name: 'Lavender', price: 150 },
+    { id: 'bubblegum', name: 'Bubblegum', price: 450 },
+    { id: 'sunset', name: 'Sunset Shine', price: 550 },
+    { id: 'emerald', name: 'Emerald Shine', price: 550 },
+    { id: 'galaxy', name: 'Galaxy Shine', price: 900 }
 ];
 
 const SHOP_CATS = {
@@ -272,7 +300,7 @@ async function persistProfile() {
     };
     try {
         await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
-    } catch (_) { /* offline or old table: local data still works */ }
+    } catch (_) {  }
 }
 
 let questSaveTimer = null;
@@ -886,43 +914,72 @@ async function openUserProfile(userId) {
     playUiTap();
     body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Loading profile...</p></div>';
     modal.classList.remove('hidden');
-    if (typeof sbClient === 'undefined' || !sbClient) {
-        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Profiles need a connection.</p></div>';
+    const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
+    const cached = (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) ? directoryUsers.find(u => u.id === userId) : null;
+    let prof = null;
+    if (typeof sbClient !== 'undefined' && sbClient) {
+        const colSets = [
+            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, created_at',
+            'id, username, display_name, bio, avatar_preset, created_at',
+            'id, username, display_name, avatar_preset, created_at'
+        ];
+        for (const cols of colSets) {
+            try {
+                const { data, error } = await sbClient.from('profiles').select(cols).eq('id', userId).maybeSingle();
+                if (!error && data) { prof = data; break; }
+            } catch (_) {  }
+        }
+    }
+    if (!prof && me && userId === me && typeof currentUser !== 'undefined' && currentUser) {
+        prof = { ...currentUser, created_at: currentUser.created_at || null };
+    }
+    if (!prof && cached) prof = { ...cached, bio: cached.bio || '', role: cached.role || 'member', xp: cached.xp || 0 };
+    if (!prof) {
+        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">This profile could not be found.</p><button class="ios-btn secondary" onclick="closeProfileModal()">Close</button></div>';
         return;
     }
-    const me = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
+    const safe = (p, fallback) => Promise.resolve(p).then(r => (r && !r.error) ? r : fallback).catch(() => fallback);
+    let results = [{ count: 0 }, { count: 0 }, { count: 0 }, { data: null }, { data: null }, { data: [] }];
+    if (typeof sbClient !== 'undefined' && sbClient) {
+        try {
+            results = await Promise.all([
+                safe(sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId), { count: 0 }),
+                safe(sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId), { count: 0 }),
+                safe(sbClient.from('friendships').select('*', { count: 'exact', head: true }).eq('status', 'accepted').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`), { count: 0 }),
+                me ? safe(sbClient.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', userId).maybeSingle(), { data: null }) : { data: null },
+                me ? safe(sbClient.from('friendships').select('id, requester_id, addressee_id, status').or(`and(requester_id.eq.${me},addressee_id.eq.${userId}),and(requester_id.eq.${userId},addressee_id.eq.${me})`).limit(1).maybeSingle(), { data: null }) : { data: null },
+                safe(sbClient.from('activity').select('kind, text, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(10), { data: [] })
+            ]);
+        } catch (_) {  }
+    }
+    const [followersRes, followingRes, friendsRes, followRes, friendRes, actRes] = results;
     try {
-        const { data: prof, error } = await sbClient
-            .from('profiles')
-            .select('id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, created_at')
-            .eq('id', userId)
-            .maybeSingle();
-        if (error || !prof) {
-            body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">This profile could not be found.</p></div>';
-            return;
-        }
-        const [followersRes, followingRes, friendsRes, followRes, friendRes, actRes] = await Promise.all([
-            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
-            sbClient.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
-            sbClient.from('friendships').select('*', { count: 'exact', head: true }).eq('status', 'accepted').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
-            me ? sbClient.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', userId).maybeSingle() : Promise.resolve({ data: null }),
-            me ? sbClient.from('friendships').select('id, requester_id, addressee_id, status').or(`and(requester_id.eq.${me},addressee_id.eq.${userId}),and(requester_id.eq.${userId},addressee_id.eq.${me})`).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-            sbClient.from('activity').select('kind, text, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(10)
-        ]);
         profileModalData = {
-            prof,
-            followers: followersRes.count || 0,
-            following: followingRes.count || 0,
-            friends: friendsRes.count || 0,
-            isFollowing: Boolean(followRes.data),
-            friendship: friendRes.data || null,
-            activity: actRes.data || [],
+            prof: {
+                id: prof.id || userId,
+                username: prof.username || 'user',
+                display_name: prof.display_name || prof.username || 'User',
+                bio: prof.bio || '',
+                avatar_preset: prof.avatar_preset || 'grad-blue',
+                frame: prof.frame || prof.avatar_preset || 'grad-blue',
+                name_color: prof.name_color || 'default',
+                text_color: prof.text_color || 'default',
+                role: ROLE_INFO[prof.role] ? prof.role : 'member',
+                xp: Number(prof.xp) || 0,
+                created_at: prof.created_at || null
+            },
+            followers: (followersRes && followersRes.count) || 0,
+            following: (followingRes && followingRes.count) || 0,
+            friends: (friendsRes && friendsRes.count) || 0,
+            isFollowing: Boolean(followRes && followRes.data),
+            friendship: (friendRes && friendRes.data) || null,
+            activity: (actRes && actRes.data) || [],
             isMe: Boolean(me && me === userId),
             myRole: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.role : 'member'
         };
         renderProfileModal();
     } catch (err) {
-        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Could not load this profile.</p></div>';
+        body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">Could not load this profile.</p><button class="ios-btn secondary" onclick="closeProfileModal()">Close</button></div>';
     }
 }
 
@@ -969,7 +1026,7 @@ function renderProfileModal() {
     let roleEditor = '';
     const canEditRole = currentUser && (d.myRole === 'owner' || d.myRole === 'admin') && !d.isMe && p.role !== 'owner';
     if (canEditRole) {
-        const options = d.myRole === 'owner' ? ['admin', 'mod', 'jrmod', 'member'] : ['mod', 'jrmod', 'member'];
+        const options = d.myRole === 'owner' ? ['admin', 'mod', 'jrmod', 'beta', 'member'] : ['mod', 'jrmod', 'beta', 'member'];
         if (!options.includes(p.role) && d.myRole === 'admin') options.unshift(p.role);
         roleEditor = `
             <div class="section-title">CHANGE ROLE (${d.myRole === 'owner' ? 'OWNER' : 'ADMIN'})</div>
@@ -1077,7 +1134,6 @@ async function friendAction(userId, action) {
             return;
         }
         playUiTap();
-
         const { data: fr } = await sbClient
             .from('friendships')
             .select('id, requester_id, addressee_id, status')
@@ -1133,18 +1189,28 @@ function isStaffUser() {
     return Boolean(typeof currentUser !== 'undefined' && currentUser && currentUser.id && ['owner', 'admin', 'mod', 'jrmod'].includes(currentUser.role));
 }
 
+function isBetaTester() {
+    return Boolean(typeof currentUser !== 'undefined' && currentUser && currentUser.id && currentUser.role === 'beta');
+}
+function canUseBetaLab() {
+    return isBetaTester() || isStaffUser();
+}
+
 function updatePrivilegedEntries() {
     const founder = canUseAdminPanel();
     const staff = isStaffUser();
+    const beta = canUseBetaLab();
     const adminBtn = document.getElementById('home-admin-btn');
     const repBtn = document.getElementById('home-reports-btn');
+    const betaBtn = document.getElementById('home-beta-btn');
     if (adminBtn) adminBtn.classList.toggle('hidden', !founder);
     if (repBtn) repBtn.classList.toggle('hidden', !staff);
+    if (betaBtn) betaBtn.classList.toggle('hidden', !beta);
     if (!staff) {
         const badge = document.getElementById('reports-badge');
         if (badge) badge.classList.add('hidden');
     }
-    const sig = `${founder}|${staff}`;
+    const sig = `${founder}|${staff}|${beta}`;
     if (sig !== lastPrivSig) {
         lastPrivSig = sig;
         try {
@@ -1217,7 +1283,7 @@ async function renderAdminOverview() {
                 <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">${open.count || 0} open ›</span></button>
             </div>
             <div class="settings-group-title">FOUNDER POWERS</div>
-            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Member).<br>• Reset a user's quests.<br>• Handle reports in the Staff Desk.</p></div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Reset a user's quests.<br>• Handle reports in the Staff Desk.</p></div>
         `;
     } catch (_) {
         root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load the overview. Run the latest SQL script first.</p></div>';
@@ -1285,7 +1351,7 @@ function adminUserPanelHtml(u) {
         ...NAME_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('name', i.id), label: `${i.name} (Name Color)` })),
         ...TEXT_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('text', i.id), label: `${i.name} (Chat Text)` }))
     ];
-    const roleOpts = ['admin', 'mod', 'jrmod', 'member'];
+    const roleOpts = ['admin', 'mod', 'jrmod', 'beta', 'member'];
     return `
     <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
         <div class="row-left" style="gap:10px;">
@@ -1654,6 +1720,126 @@ async function deleteReportedMessage(id) {
     await setReportStatus(id, 'resolved', 'Message deleted');
     logActivity('mod', `Deleted a reported message from @${r.target?.username || 'user'}`);
     triggerNotification('Staff Desk', 'Message deleted and report resolved.', 'reports');
+}
+
+let betaTab = 'report';
+let betaCache = [];
+
+function switchBetaTab(tab) {
+    playUiTap();
+    betaTab = tab === 'board' ? 'board' : 'report';
+    ['report', 'board'].forEach(t => {
+        const b = document.getElementById('beta-tab-' + t);
+        const v = document.getElementById('beta-view-' + t);
+        if (b) b.classList.toggle('active', t === betaTab);
+        if (v) v.classList.toggle('hidden', t !== betaTab);
+    });
+    renderBetaApp();
+}
+
+function renderBetaApp() {
+    if (!canUseBetaLab()) {
+        triggerNotification('Beta Lab', 'Only Beta Testers and staff can open the Beta Lab.', 'beta');
+        return;
+    }
+    renderBetaReport();
+    loadBetaFeedback(betaTab !== 'board');
+}
+
+function renderBetaReport() {
+    const root = document.getElementById('beta-report-root');
+    if (!root || !currentUser) return;
+    const isBeta = isBetaTester();
+    root.innerHTML = `
+        <div class="glass-card beta-hero">
+            <div class="beta-hero-top"><span class="beta-flask">🧪</span><div><div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:.6px;">BETA LAB</div><h3 style="font-size:20px;margin:2px 0;">Welcome, ${escapeHtml(currentUser.display_name || currentUser.username)}</h3></div></div>
+            <p class="dim-text" style="text-align:left;">${isBeta ? 'You are a Beta Tester. Test new features early and send bugs or ideas here. The team can mark each note fixed.' : 'You have staff access to the Beta Lab. You can read and close feedback from testers.'}</p>
+            <div class="chip-row">${roleChipHtml(currentUser.role)}<span class="beta-tag">Early builds</span></div>
+        </div>
+        <div class="settings-group-title">SEND FEEDBACK</div>
+        <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;">
+            <select class="ios-input" id="beta-area"><option>Arcade</option><option>Chat</option><option>Sign in</option><option>App Store</option><option>Music</option><option>Profile and Shop</option><option>Other</option></select>
+            <select class="ios-input" id="beta-severity"><option value="Low">Low: small problem</option><option value="Medium" selected>Medium: normal bug</option><option value="High">High: blocks me</option></select>
+            <input class="ios-input" id="beta-title" maxlength="90" placeholder="Short title (e.g. Chess move is slow)">
+            <textarea class="ios-input ios-textarea" id="beta-details" maxlength="800" placeholder="What did you do? What went wrong? Which device?" style="min-height:100px;"></textarea>
+            <button class="ios-btn full" onclick="submitBetaFeedback()">Send to the Beta Board</button>
+        </div>
+        <div class="mini-note">Beta Testers see every note on the board. Everyone sees their own notes.</div>`;
+}
+
+async function submitBetaFeedback() {
+    if (!currentUser || !currentUser.id) { triggerNotification('Beta Lab', 'Sign in first.', 'beta'); return; }
+    const area = document.getElementById('beta-area')?.value || 'Other';
+    const severity = document.getElementById('beta-severity')?.value || 'Medium';
+    const title = (document.getElementById('beta-title')?.value || '').trim().slice(0, 90);
+    const details = (document.getElementById('beta-details')?.value || '').trim().slice(0, 800);
+    if (!title) { triggerNotification('Beta Lab', 'Add a short title first.', 'beta'); return; }
+    playUiTap();
+    if (typeof sbClient === 'undefined' || !sbClient) { triggerNotification('Beta Lab', 'Beta feedback needs a connection.', 'beta'); return; }
+    const { error } = await sbClient.from('beta_feedback').insert({ user_id: currentUser.id, area, severity, title, details });
+    if (error) { triggerNotification('Beta Lab', error.message || 'Could not send feedback. Run the latest SQL script.', 'beta'); return; }
+    const t = document.getElementById('beta-title'); if (t) t.value = '';
+    const d = document.getElementById('beta-details'); if (d) d.value = '';
+    triggerNotification('Beta Lab', 'Feedback sent. Thank you!', 'beta');
+    logActivity('beta', `Sent beta feedback: ${title}`);
+    betaTab = 'board';
+    switchBetaTab('board');
+}
+
+async function loadBetaFeedback(silent) {
+    if (!canUseBetaLab() || typeof sbClient === 'undefined' || !sbClient) return;
+    const root = document.getElementById('beta-board-root');
+    if (!root) return;
+    if (!silent) root.innerHTML = '<div class="glass-card"><p class="dim-text">Loading the feedback board...</p></div>';
+    const cols = 'id, user_id, area, severity, title, details, status, created_at, handled_at, profiles!beta_feedback_user_id_fkey(username, display_name)';
+    let { data, error } = await sbClient.from('beta_feedback').select(cols).order('created_at', { ascending: false }).limit(80);
+    if (error) {
+        const fb = await sbClient.from('beta_feedback').select('id, user_id, area, severity, title, details, status, created_at, handled_at').order('created_at', { ascending: false }).limit(80);
+        data = fb.data;
+        error = fb.error;
+    }
+    if (error) {
+        if (!silent) root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load beta feedback. Run the latest SQL script first.</p></div>';
+        return;
+    }
+    betaCache = data || [];
+    if (betaTab === 'board') renderBetaBoard();
+}
+
+function renderBetaBoard() {
+    const root = document.getElementById('beta-board-root');
+    if (!root) return;
+    if (!betaCache.length) {
+        root.innerHTML = '<div class="glass-card center-placeholder"><p class="dim-text">No beta feedback yet. Send the first note!</p></div>';
+        return;
+    }
+    const staff = isStaffUser();
+    const openCount = betaCache.filter(r => r.status === 'open').length;
+    root.innerHTML = `<div class="mini-note" style="margin-bottom:8px;">${betaCache.length} note${betaCache.length === 1 ? '' : 's'} \u2022 ${openCount} open</div>` + betaCache.map(r => {
+        const pf = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
+        const who = (pf && (pf.display_name || pf.username)) || ('@' + String(r.user_id || '').slice(0, 6));
+        const status = r.status === 'fixed' ? 'Fixed' : r.status === 'dismissed' ? 'Dismissed' : 'Open';
+        const cls = r.status === 'fixed' ? 'rep-resolved' : r.status === 'dismissed' ? 'rep-dismissed' : 'rep-open';
+        const sevCls = r.severity === 'High' ? 'rep-open' : r.severity === 'Low' ? 'rep-dismissed' : 'rep-resolved';
+        return `<div class="report-card beta-card">
+            <div class="report-top"><span class="report-reason">${escapeHtml(r.area || 'Other')}</span><span class="report-status ${cls}">${status}</span><span class="report-status ${sevCls}">${escapeHtml(r.severity || 'Medium')}</span><span class="activity-time">${escapeHtml(timeAgo(r.created_at))}</span></div>
+            <div class="report-line"><b>${escapeHtml(r.title || 'No title')}</b></div>
+            ${r.details ? `<div class="report-line">${escapeHtml(r.details)}</div>` : ''}
+            <div class="report-line mini-note">From ${escapeHtml(who)}</div>
+            ${staff && r.status === 'open' ? `<div class="report-actions"><button class="ios-btn success" onclick="setBetaStatus('${r.id}','fixed')">Mark Fixed</button><button class="ios-btn secondary" onclick="setBetaStatus('${r.id}','dismissed')">Dismiss</button></div>` : ''}
+        </div>`;
+    }).join('');
+}
+
+async function setBetaStatus(id, status) {
+    if (!isStaffUser() || !currentUser || typeof sbClient === 'undefined' || !sbClient) return;
+    playUiTap();
+    const { error } = await sbClient.from('beta_feedback').update({ status, handled_by: currentUser.id, handled_at: new Date().toISOString() }).eq('id', id);
+    if (error) { triggerNotification('Beta Lab', error.message || 'Could not update the note.', 'beta'); return; }
+    const r = betaCache.find(x => x.id === id);
+    if (r) { r.status = status; r.handled_at = new Date().toISOString(); }
+    triggerNotification('Beta Lab', `Marked ${status}.`, 'beta');
+    renderBetaBoard();
 }
 
 if (typeof currentUser !== 'undefined' && currentUser) {
