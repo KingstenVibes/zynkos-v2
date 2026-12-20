@@ -4,7 +4,7 @@ const ROLE_INFO = {
     owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '👑', style: 'gold' },
     admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '🛡️', style: 'gold' },
     mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '⚔️', style: '' },
-    jrmod: { label: 'Jr Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '🔰', style: '' },
+    jrmod: { label: 'Jr. Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '🔰', style: '' },
     member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '⇎', style: '' }
 };
 
@@ -25,7 +25,6 @@ function levelInfo(totalXp) {
     return { level, into: rem, need, pct, maxed: level >= MAX_LEVEL };
 }
 
-// ---- Milestones -------------------------------------------------------------
 const MILESTONE_LEVELS = [5, 10, 25, 50, 100, 250, 500];
 const MILESTONE_NAMES = {
     5: 'Rising Star', 10: 'Neon Cadet', 25: 'Champion', 50: 'Elite',
@@ -169,12 +168,12 @@ function levelChipHtml(xp) {
 
 const LEVEL_BADGES = [
     { lvl: 5, label: 'First Steps', ico: '🌱', style: '' },
-    { lvl: 10, label: 'Rising Star', ico: '🔥', style: 'gold' },
+    { lvl: 10, label: 'Rising Star', ico: '⭐', style: 'gold' },
     { lvl: 25, label: 'Champion', ico: '🏆', style: 'gold' },
     { lvl: 50, label: 'Elite', ico: '💎', style: 'gold' },
-    { lvl: 100, label: 'Master', ico: '🌌', style: 'gold' },
-    { lvl: 250, label: 'Grandmaster', ico: '⭐', style: 'rainbow' },
-    { lvl: 500, label: 'Legend', ico: '👑', style: 'rainbow' }
+    { lvl: 100, label: 'Master', ico: '👑', style: 'gold' },
+    { lvl: 250, label: 'Grandmaster', ico: '🔥', style: 'rainbow' },
+    { lvl: 500, label: 'Legend', ico: '🌌', style: 'rainbow' }
 ];
 
 function computeBadges(profile, extra = {}) {
@@ -196,7 +195,7 @@ function badgesHtml(badges) {
 }
 
 const QUESTS = [
-    { id: 'daily_login', kind: 'daily', name: 'Daily Check-in', desc: 'Open ZynkOS today', event: 'login', target: 1, xp: 100, z: 20 },
+    { id: 'daily_login', kind: 'daily', name: 'Daily Check-in', desc: 'Open ZynkOS today', event: 'login', target: 1, xp: 40, z: 20 },
     { id: 'daily_chat', kind: 'daily', name: 'Chatterbox', desc: 'Send 10 chat messages', event: 'chat', target: 10, xp: 80, z: 40 },
     { id: 'daily_mail', kind: 'daily', name: 'Mail Runner', desc: 'Send 2 ZynkMail messages', event: 'mail', target: 2, xp: 70, z: 35 },
     { id: 'daily_follow', kind: 'daily', name: 'Make Connections', desc: 'Follow 2 people', event: 'follow', target: 2, xp: 60, z: 30 },
@@ -475,7 +474,6 @@ async function handleLevelUp(fromLevel, toLevel) {
         if ((Number(st.op[q.id]) || 0) < p) st.op[q.id] = p;
     });
 
-    // Show the effect first, so a slow network never delays it.
     const sub = (toLevel - fromLevel > 1) ? `Levels ${fromLevel + 1}–${toLevel}` : `Level ${toLevel} reached`;
     showLevelUpOverlay(toLevel, topTitle, lines, sub);
     refreshOwnIdentityUI();
@@ -1079,6 +1077,7 @@ async function friendAction(userId, action) {
             return;
         }
         playUiTap();
+
         const { data: fr } = await sbClient
             .from('friendships')
             .select('id, requester_id, addressee_id, status')
@@ -1508,6 +1507,13 @@ function subscribeReports() {
         .subscribe();
 }
 
+function unsubscribeReports() {
+    if (reportsChannel && typeof sbClient !== 'undefined' && sbClient) {
+        try { sbClient.removeChannel(reportsChannel); } catch (_) {}
+    }
+    reportsChannel = null;
+}
+
 async function refreshReportsBadge() {
     if (!isStaffUser() || typeof sbClient === 'undefined' || !sbClient) return;
     try {
@@ -1654,4 +1660,3 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     ensureProgressionFields(currentUser);
     refreshOwnIdentityUI();
 }
-/* Completed 12/17/26 - KingstenVibes
