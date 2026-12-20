@@ -138,13 +138,19 @@ function updateAppGates() {
     }
 }
 
-
 async function signInWithIdentifier(identifier, password) {
     const clean = identifier.trim().toLowerCase();
     const looksLikeEmail = clean.includes('@') && !clean.endsWith('@zynkos.me');
     if (looksLikeEmail) {
         return sbClient.auth.signInWithPassword({ email: clean, password });
     }
+    try {
+        const { data: loginEmail, error: loginErr } = await sbClient.rpc('zynkos_login', { p_identifier: clean, p_password: password });
+        if (!loginErr) {
+            if (!loginEmail) return { data: null, error: new Error('Invalid login credentials') };
+            return sbClient.auth.signInWithPassword({ email: loginEmail, password });
+        }
+    } catch (_) {  }
     try {
         const { data, error } = await sbClient.functions.invoke('auth-login', {
             body: { identifier: clean, password }
@@ -157,7 +163,7 @@ async function signInWithIdentifier(identifier, password) {
                     const body = await ctx.json();
                     if (body?.error) msg = body.error;
                 }
-            } catch (_) { /* keep the default message */ }
+            } catch (_) {  }
             return { data: null, error: new Error(msg) };
         }
         if (!data || !data.session) {
@@ -196,7 +202,6 @@ let authEventsBound = false;
 const STAFF_ROLES = ['owner', 'admin', 'mod', 'jrmod'];
 
 function authRedirectUrl() {
-
     try {
         const u = new URL(window.location.href);
         ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token'].forEach(k => u.searchParams.delete(k));
@@ -331,6 +336,12 @@ function enterSignedOutUi() {
 
 async function hydrateSupabaseSessionInner() {
     await completeAuthRedirect();
+    try {
+        if (localStorage.getItem('zynkos_remember') === '0' && sessionStorage.getItem('zynkos_tab_session') !== '1') {
+            await sbClient.auth.signOut({ scope: 'local' });
+            localStorage.removeItem('zynkos_user');
+        }
+    } catch (_) {}
     const { data: { session } } = await sbClient.auth.getSession();
     if (session && session.user) {
         let profile = null;
@@ -338,7 +349,6 @@ async function hydrateSupabaseSessionInner() {
         const oldCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin';
         let res = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
         if (res.error) {
-
             res = await sbClient.from('profiles').select(oldCols).eq('id', session.user.id).maybeSingle();
         }
         profile = res.data;
@@ -349,7 +359,6 @@ async function hydrateSupabaseSessionInner() {
         let phone = profile?.phone_number;
         if (!phone) {
             phone = await generateUniqueZynkPhone();
-
             let upserted = false;
             for (let attempt = 0; attempt < 12 && !upserted; attempt++) {
                 const candidate = attempt === 0 ? uname : `${uname.slice(0, 15)}_${Math.floor(1000 + Math.random() * 9000)}`;
@@ -363,7 +372,6 @@ async function hydrateSupabaseSessionInner() {
                 if (!upsertErr) {
                     uname = candidate;
                     upserted = true;
-
                     const fresh = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
                     if (!fresh.error && fresh.data) profile = fresh.data;
                     else profile = { ...(profile || {}), username: candidate, phone_number: phone, zynk_email: `${candidate}@zynkos.me` };
@@ -404,7 +412,6 @@ async function hydrateSupabaseSessionInner() {
             }
             localStorage.setItem('zynkos_wall', profile.wallpaper);
         }
-
         if (typeof setAuthGate === 'function') setAuthGate(false);
         syncAccountAndSecurityUI();
         updateAppGates();
@@ -469,13 +476,12 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
             if (error) throw error;
 
             if (data.session && data.user) {
-
+                sessionStorage.setItem('zynkos_tab_session', '1');
                 sessionStorage.removeItem('zynkos_pending_email');
                 if (typeof setAuthGate === 'function') setAuthGate(false);
                 await hydrateSupabaseSession();
                 triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
             } else if (data.user) {
-
                 sessionStorage.setItem('zynkos_pending_email', email);
                 if (source === 'gate') {
                     if (typeof window.showGateVerificationMessage === 'function') window.showGateVerificationMessage(email);
@@ -492,6 +498,7 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
             const { data, error } = await signInWithIdentifier(identifier, String(password || ''));
             if (error) throw error;
             if (data && data.user) {
+                sessionStorage.setItem('zynkos_tab_session', '1');
                 sessionStorage.removeItem('zynkos_pending_email');
                 sessionStorage.removeItem('zynkos_unlocked');
                 await hydrateSupabaseSession();
@@ -542,6 +549,7 @@ window.supabaseSignOutAction = async function() {
         try { endActiveCall(false); } catch (_) {}
     }
     try { await sbClient.auth.signOut(); } catch (_) {}
+    try { sessionStorage.removeItem('zynkos_tab_session'); } catch (_) {}
     enterSignedOutUi();
 };
 
@@ -549,6 +557,40 @@ window.supabaseSignOutAction = async function() {
 function linkifyText(str) {
     const escaped = escapeHtml(str || '');
     return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function formatChatText(str) {
+    let text = escapeHtml(String(str || ''));
+    const slots = [];
+    const stash = (html) => { slots.push(html); return '\u0000' + (slots.length - 1) + '\u0000'; };
+    text = text.replace(/```([\s\S]+?)```/g, (m, code) => stash('<pre class="md-pre"><code>' + code.replace(/^\n+|\n+$/g, '') + '</code></pre>'));
+    text = text.replace(/`([^`\n]+)`/g, (m, code) => stash('<code class="md-code">' + code + '</code>'));
+    text = text.replace(/(https?:\/\/[^\s<]+)/g, (m, url) => stash('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>'));
+    text = text.replace(/\|\|([\s\S]+?)\|\|/g, (m, inner) => '<span class="md-spoiler" role="button" tabindex="0" title="Tap to reveal spoiler" onclick="this.classList.toggle(\'revealed\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.classList.toggle(\'revealed\');}">' + inner + '</span>');
+    text = text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/__([^_\n]+)__/g, '<u>$1</u>');
+    text = text.replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
+    text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    text = text.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+    text = text.split('\n').map(line => {
+        if (/^###\s+/.test(line)) return '<div class="md-h3">' + line.replace(/^###\s+/, '') + '</div>';
+        if (/^##\s+/.test(line)) return '<div class="md-h2">' + line.replace(/^##\s+/, '') + '</div>';
+        if (/^#\s+/.test(line)) return '<div class="md-h1">' + line.replace(/^#\s+/, '') + '</div>';
+        if (/^&gt;\s?/.test(line)) return '<blockquote class="md-quote">' + line.replace(/^&gt;\s?/, '') + '</blockquote>';
+        return line;
+    }).join('<br>');
+    text = text.replace(/\u0000(\d+)\u0000/g, (m, i) => slots[Number(i)] || '');
+    return text;
+}
+async function deleteOwnMessage(id, groupEl) {
+    if (!currentUser || !id) return;
+    if (!confirm('Delete this message?')) return;
+    playUiTap();
+    try {
+        const { error } = await sbClient.from('messages').delete().eq('id', id).eq('user_id', currentUser.id);
+        if (error) { triggerNotification('zMessages', 'Could not delete the message.', 'messages'); return; }
+        if (groupEl && groupEl.parentNode) groupEl.remove();
+    } catch (_) { triggerNotification('zMessages', 'Could not delete the message.', 'messages'); }
 }
 
 function setThreadUnreadDot(threadKey, show) {
@@ -564,7 +606,7 @@ function appendMessageBubble(msg) {
     const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const imgHtml = msg.image_url ? `<img class="msg-img" src="${escapeHtml(msg.image_url)}" alt="Attachment">` : '';
     const textCls = typeof textColorClass === 'function' ? textColorClass(p.text_color) : '';
-    const textHtml = msg.content ? `<div class="msg-text ${textCls}">${linkifyText(msg.content)}</div>` : '';
+    const textHtml = msg.content ? `<div class="msg-text ${textCls}">${formatChatText(msg.content)}</div>` : '';
     const frame = typeof safeFrame === 'function' ? safeFrame(p.frame || p.avatar_preset) : 'grad-blue';
     const nc = typeof nameColorClass === 'function' ? nameColorClass(p.name_color) : '';
     const roleChip = typeof roleChipHtml === 'function' ? roleChipHtml(p.role || 'member') : '';
@@ -574,6 +616,7 @@ function appendMessageBubble(msg) {
 
     const group = document.createElement('div');
     group.className = `msg-group ${isMine ? 'mine' : 'theirs'}`;
+    if (msg.id) group.dataset.msgId = msg.id;
     group.innerHTML = `
         <div class="msg-row">
             <div class="msg-avatar profile-avatar ${frame}" onclick="openUserProfile('${uid}')" style="cursor:pointer;" title="View profile">${escapeHtml(initial)}</div>
@@ -583,10 +626,14 @@ function appendMessageBubble(msg) {
                     ${roleChip}${lvChip}
                 </div>
                 <div class="msg-bubble">${textHtml}${imgHtml}</div>
-                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message">⚑ Report</button>' : ''}</div>
+                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message">⚑ Report</button>' : ''}${(isMine && msg.id) ? ' <button class="msg-report-btn msg-del-btn" title="Delete message">Delete</button>' : ''}</div>
             </div>
         </div>
     `;
+    if (isMine && msg.id) {
+        const del = group.querySelector('.msg-del-btn');
+        if (del) del.onclick = () => deleteOwnMessage(msg.id, group);
+    }
     if (!isMine && msg.id) {
         const flag = group.querySelector('.msg-report-btn');
         if (flag) {
@@ -863,12 +910,12 @@ async function sendChatMessage(e) {
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
-
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
     if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
     input.value = '';
+    if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
     clearChatImage();
     if (typeof qEvent === 'function') qEvent('chat', 1);
     if (typeof awardXp === 'function') awardXp(5, 'Chat message');
@@ -939,7 +986,7 @@ async function loadZynkMail(box) {
                 <span class="dim-text">${timeStr}</span>
             </div>
             <div style="font-weight:700;font-size:15px;">${escapeHtml(mail.subject)}</div>
-            <div class="dim-text msg-bubble" style="background:none;border:none;padding:0;">${linkifyText(mail.body)}</div>
+            <div class="dim-text msg-bubble" style="background:none;border:none;padding:0;">${formatChatText(mail.body)}</div>
             ${imgHtml}
         `;
         wrapper.appendChild(item);
@@ -1124,7 +1171,6 @@ async function handleIncomingCallSignal(payload) {
 
     if (payload.offer) {
         if (activeCallPeerId) {
-
             callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, hangup: true } });
             return;
         }
@@ -1176,6 +1222,11 @@ function subscribeToRealtime() {
 
     chatSubscription = sbClient
         .channel('public:messages')
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (payload) => {
+            const id = payload && payload.old && payload.old.id;
+            if (!id) return;
+            document.querySelectorAll('.msg-group[data-msg-id="' + id + '"]').forEach(node => node.remove());
+        })
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async (payload) => {
             if (!zynkCloudConnected) return;
             const newMsg = payload.new;
@@ -1259,3 +1310,4 @@ if (!authEventsBound) {
     });
 }
 hydrateSupabaseSession();
+/* SQL Editor; Query Update 
