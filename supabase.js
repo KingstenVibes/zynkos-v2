@@ -63,7 +63,7 @@ function compressImageFile(file) {
 function checkImageFile(file) {
     if (!file) return 'No file selected.';
     if (file.type && !file.type.startsWith('image/')) return 'Please pick an image file.';
-    if (file.size > 10 * 1024 * 1024) return 'Image is too large. Pick one under 9.99 MB.';
+    if (file.size > 10 * 1024 * 1024) return 'Image is too large. Pick one under 10 MB.';
     return '';
 }
 
@@ -138,7 +138,6 @@ function updateAppGates() {
     }
 }
 
-
 async function signInWithIdentifier(identifier, password) {
     const clean = identifier.trim().toLowerCase();
     const looksLikeEmail = clean.includes('@') && !clean.endsWith('@zynkos.me');
@@ -194,27 +193,38 @@ window.syncProfileSettingsToCloud = async function(updates) {
 async function hydrateSupabaseSession() {
     const { data: { session } } = await sbClient.auth.getSession();
     if (session && session.user) {
-        let { data: profile } = await sbClient
-            .from('profiles')
-            .select('username, display_name, email, zynk_email, phone_number, wallpaper, avatar_preset, is_admin')
-            .eq('id', session.user.id)
-            .maybeSingle();
+        let profile = null;
+        const fullCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin, xp, z_credits, bio, frame, name_color, text_color, role, quests, owned_items';
+        const oldCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin';
+        let res = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
+        if (res.error) {
+
+            res = await sbClient.from('profiles').select(oldCols).eq('id', session.user.id).maybeSingle();
+        }
+        profile = res.data;
 
         const uname = profile?.username || session.user.user_metadata?.username || session.user.email.split('@')[0];
         let phone = profile?.phone_number;
         if (!phone) {
             phone = await generateUniqueZynkPhone();
+            // Real email stays in Supabase Auth only. The profiles table must not store it.
             const { error: upsertErr } = await sbClient.from('profiles').upsert({
                 id: session.user.id,
                 username: uname.toLowerCase(),
                 display_name: profile?.display_name || uname,
-                email: session.user.email,
                 zynk_email: `${uname.toLowerCase()}@zynkos.me`,
                 phone_number: phone
             });
-            if (!upsertErr) profile = { ...(profile || {}), phone_number: phone };
+            if (!upsertErr) {
+
+                const fresh = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
+                if (!fresh.error && fresh.data) profile = fresh.data;
+                else profile = { ...(profile || {}), phone_number: phone };
+            }
         }
 
+        const role = profile?.role || (profile?.is_admin ? 'admin' : 'member');
+        const staff = ['owner', 'admin', 'mod', 'jrmod'];
         currentUser = {
             id: session.user.id,
             email: session.user.email,
@@ -223,7 +233,16 @@ async function hydrateSupabaseSession() {
             zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`,
             phone_number: phone,
             avatar_preset: profile?.avatar_preset || 'grad-blue',
-            is_admin: Boolean(profile?.is_admin)
+            frame: profile?.frame || profile?.avatar_preset || 'grad-blue',
+            name_color: profile?.name_color || 'default',
+            text_color: profile?.text_color || 'default',
+            bio: profile?.bio || '',
+            xp: Number(profile?.xp) || 0,
+            z_credits: profile?.z_credits == null ? 100 : (Number(profile.z_credits) || 0),
+            owned_items: Array.isArray(profile?.owned_items) ? profile.owned_items : [],
+            quests: (profile?.quests && typeof profile.quests === 'object') ? profile.quests : {},
+            role,
+            is_admin: Boolean(profile?.is_admin) || staff.includes(role)
         };
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
@@ -236,6 +255,7 @@ async function hydrateSupabaseSession() {
         }
         syncAccountAndSecurityUI();
         updateAppGates();
+        if (typeof onProfileLoaded === 'function') onProfileLoaded();
         await loadDmDirectory();
         await loadUserGroups();
         selectChatThread('ch:general', '# general');
@@ -270,6 +290,7 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
                 await hydrateSupabaseSession();
                 triggerNotification('ZynkOS ID', `Created ${cleanUser}@zynkos.me`, 'settings');
             } else if (data.user) {
+                // Email confirmation is on: there is no session yet.
                 errBox.textContent = `Account created. Open the link we sent to ${identifier}, then sign in.`;
                 errBox.style.color = '#34d399';
                 errBox.classList.remove('hidden');
@@ -330,18 +351,50 @@ function setThreadUnreadDot(threadKey, show) {
 function appendMessageBubble(msg) {
     const stream = document.getElementById('chat-stream');
     const isMine = currentUser && msg.user_id === currentUser.id;
-    const senderName = msg.profiles?.display_name || msg.profiles?.username || 'User';
+    // For my own messages, use my newest cosmetics from the local profile.
+    const p = (isMine && currentUser) ? currentUser : (msg.profiles || {});
+    const senderName = p.display_name || p.username || 'User';
     const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const imgHtml = msg.image_url ? `<img class="msg-img" src="${escapeHtml(msg.image_url)}" alt="Attachment">` : '';
-    const textHtml = msg.content ? `<div>${linkifyText(msg.content)}</div>` : '';
+    const textCls = typeof textColorClass === 'function' ? textColorClass(p.text_color) : '';
+    const textHtml = msg.content ? `<div class="msg-text ${textCls}">${linkifyText(msg.content)}</div>` : '';
+    const frame = typeof safeFrame === 'function' ? safeFrame(p.frame || p.avatar_preset) : 'grad-blue';
+    const nc = typeof nameColorClass === 'function' ? nameColorClass(p.name_color) : '';
+    const roleChip = typeof roleChipHtml === 'function' ? roleChipHtml(p.role || 'member') : '';
+    const lvChip = typeof levelChipHtml === 'function' ? levelChipHtml(p.xp || 0) : '';
+    const initial = String(senderName)[0].toUpperCase();
+    const uid = escapeHtml(msg.user_id);
 
     const group = document.createElement('div');
     group.className = `msg-group ${isMine ? 'mine' : 'theirs'}`;
     group.innerHTML = `
-        ${!isMine ? `<div class="msg-sender">${escapeHtml(senderName)}</div>` : ''}
-        <div class="msg-bubble">${textHtml}${imgHtml}</div>
-        <div class="msg-time">${timeStr}</div>
+        <div class="msg-row">
+            <div class="msg-avatar profile-avatar ${frame}" onclick="openUserProfile('${uid}')" style="cursor:pointer;" title="View profile">${escapeHtml(initial)}</div>
+            <div class="msg-col">
+                <div class="msg-meta">
+                    ${!isMine ? `<span class="msg-sender ${nc}" onclick="openUserProfile('${uid}')">${escapeHtml(senderName)}</span>` : ''}
+                    ${roleChip}${lvChip}
+                </div>
+                <div class="msg-bubble">${textHtml}${imgHtml}</div>
+                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message">⚑ Report</button>' : ''}</div>
+            </div>
+        </div>
     `;
+    if (!isMine && msg.id) {
+        const flag = group.querySelector('.msg-report-btn');
+        if (flag) {
+            flag.onclick = () => {
+                if (typeof openReportModal !== 'function') return;
+                openReportModal({
+                    type: 'message',
+                    targetId: msg.id,
+                    targetUserId: msg.user_id,
+                    targetName: senderName,
+                    excerpt: (msg.content || '[image]').slice(0, 140)
+                });
+            };
+        }
+    }
     stream.appendChild(group);
     stream.scrollTop = stream.scrollHeight;
 }
@@ -358,11 +411,21 @@ function toggleGroupCreator() {
 
 async function loadDmDirectory() {
     if (!currentUser || !zynkCloudConnected) return;
-    const { data } = await sbClient
+    const order = { ascending: true };
+    let { data } = await sbClient
         .from('profiles')
-        .select('id, username, display_name, phone_number')
-        .order('username', { ascending: true })
+        .select('id, username, display_name, phone_number, avatar_preset, frame, name_color, text_color, role, xp, bio')
+        .order('username', order)
         .limit(100);
+    if (!data) {
+
+        const legacy = await sbClient
+            .from('profiles')
+            .select('id, username, display_name, phone_number')
+            .order('username', order)
+            .limit(100);
+        data = legacy.data;
+    }
 
     directoryUsers = data || [];
     const totalMembers = directoryUsers.length;
@@ -490,28 +553,36 @@ async function loadThreadMessages(threadKey) {
     const stream = document.getElementById('chat-stream');
     stream.innerHTML = '';
 
-    const baseQuery = () => sbClient
-        .from('messages')
-        .select('id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)')
-        .order('created_at', { ascending: false })
-        .limit(60);
+    const cols = (legacy) => legacy
+        ? 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)'
+        : 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
 
-    let query;
-    if (threadKey.startsWith('ch:')) {
-        query = baseQuery()
-            .eq('channel', threadKey.slice(3))
-            .is('recipient_id', null)
-            .is('group_id', null);
-    } else if (threadKey.startsWith('dm:')) {
-        const peerId = threadKey.slice(3);
-        query = baseQuery().or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`);
-    } else if (threadKey.startsWith('grp:')) {
-        query = baseQuery().eq('group_id', threadKey.slice(4));
-    } else {
-        return;
-    }
+    const runQuery = (legacy) => {
+        const baseQuery = () => sbClient
+            .from('messages')
+            .select(cols(legacy))
+            .order('created_at', { ascending: false })
+            .limit(60);
+        if (threadKey.startsWith('ch:')) {
+            return baseQuery()
+                .eq('channel', threadKey.slice(3))
+                .is('recipient_id', null)
+                .is('group_id', null);
+        }
+        if (threadKey.startsWith('dm:')) {
+            const peerId = threadKey.slice(3);
+            return baseQuery().or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`);
+        }
+        if (threadKey.startsWith('grp:')) {
+            return baseQuery().eq('group_id', threadKey.slice(4));
+        }
+        return null;
+    };
 
-    const { data, error } = await query;
+    if (!runQuery(false)) return;
+    let { data, error } = await runQuery(false);
+    if (error) ({ data, error } = await runQuery(true));
+    // The newest 60 come back first. Show them oldest first, like a normal chat.
     if (!error && data) data.slice().reverse().forEach(m => appendMessageBubble(m));
 }
 
@@ -587,13 +658,14 @@ async function sendChatMessage(e) {
 
     const { error } = await sbClient.from('messages').insert(payload);
     if (error) {
-        // Keep what the user typed so nothing is lost.
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
     if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
     input.value = '';
     clearChatImage();
+    if (typeof qEvent === 'function') qEvent('chat', 1);
+    if (typeof awardXp === 'function') awardXp(5, 'Chat message');
 }
 function toggleMailCompose() {
     playUiTap();
@@ -693,6 +765,7 @@ async function sendZynkMail(e) {
     }
 
     playUiTap();
+    // Check that the recipient exists, so mail is not sent into empty space.
     const { data: target } = await sbClient
         .from('profiles')
         .select('id')
@@ -722,6 +795,8 @@ async function sendZynkMail(e) {
     resetMailAttach();
     switchMailBox('sent');
     triggerNotification('ZynkMail', `Sent to ${toAddr}`, 'mail');
+    if (typeof qEvent === 'function') qEvent('mail', 1);
+    if (typeof awardXp === 'function') awardXp(15, 'ZynkMail sent');
 }
 
 let localCallStream = null;
@@ -904,11 +979,15 @@ function subscribeToRealtime() {
             if (isDm && currentUser && newMsg.user_id !== currentUser.id && newMsg.recipient_id !== currentUser.id) return;
             if (isGrp && !userGroups.some(g => g.id === newMsg.group_id)) return;
 
-            const { data: profile } = await sbClient
+            let { data: profile } = await sbClient
                 .from('profiles')
-                .select('username, display_name')
+                .select('username, display_name, avatar_preset, frame, name_color, text_color, role, xp')
                 .eq('id', newMsg.user_id)
                 .single();
+            if (!profile) {
+                const legacyP = await sbClient.from('profiles').select('username, display_name').eq('id', newMsg.user_id).single();
+                profile = legacyP.data;
+            }
 
             newMsg.profiles = profile || { username: 'User' };
             const senderLabel = newMsg.profiles.display_name || newMsg.profiles.username;
