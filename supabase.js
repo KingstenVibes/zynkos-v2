@@ -1,7 +1,8 @@
 const SUPABASE_URL = 'https://ykduoizuqkdlvokczzmo.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZHVvaXp1cWtkbHZva2N6em1vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NzM4ODAsImV4cCI6MjExMjM0OTg4MH0.xbi4bb5NmQbTfWopFYfN4KDUn2P6UdVdlJXBo_7-um0';
 
-const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sbClient = (window.supabase && typeof window.supabase.createClient === 'function') ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+if (!sbClient) { console.error('ZynkOS: Supabase client library did not load. Sign-in is unavailable until the page is refreshed.'); }
 
 let activeThread = 'ch:general';
 let activeMailBox = 'inbox';
@@ -427,6 +428,7 @@ async function hydrateSupabaseSessionInner() {
 }
 
 async function hydrateSupabaseSession() {
+    if (!sbClient) { console.error('ZynkOS: Supabase client missing; cannot hydrate session.'); return; }
     if (hydratePromise) return hydratePromise;
     hydratePromise = hydrateSupabaseSessionInner()
         .catch((err) => {
@@ -456,6 +458,11 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
     };
     setMsg('');
     if (submitBtn) submitBtn.disabled = true;
+    if (!sbClient) {
+        setMsg('Supabase library failed to load. Refresh the page and try again.');
+        if (submitBtn) submitBtn.disabled = false;
+        return;
+    }
 
     try {
         if (isSignUp) {
@@ -1310,4 +1317,6 @@ if (!authEventsBound) {
     });
 }
 hydrateSupabaseSession();
+
+
 /* SQL Editor; Query Update 
