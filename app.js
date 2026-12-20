@@ -25,6 +25,7 @@ let notifHistory = JSON.parse(localStorage.getItem('zynkos_notifs') || '[]');
 let lofiAudioEl = new Audio();
 lofiAudioEl.crossOrigin = 'anonymous';
 lofiAudioEl.loop = true;
+let audioTrackUrl = '';
 
 const tracks = [
     {
@@ -47,6 +48,55 @@ const tracks = [
         bass: 146.83,
         chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]],
         lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880]
+    },
+    {
+        title: 'Soft Ambient',
+        artist: 'Sub_Clair • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/11/16/audio_3906695995.mp3?filename=sub_clair-soft-ambient-634887.mp3',
+        page: 'https://pixabay.com/music/ambient-soft-ambient-634887/',
+        dur: 246
+    },
+    {
+        title: 'Ambient Cinematic',
+        artist: 'leberch • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/10/28/audio_b00b8dab00.mp3?filename=leberch-ambient-cinematic-628167.mp3',
+        page: 'https://pixabay.com/music/ambient-ambient-cinematic-628167/',
+        dur: 168
+    },
+    {
+        title: 'Ambient Deep',
+        artist: 'Sub_Clair • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/11/18/audio_14130b06b3.mp3?filename=sub_clair-ambient-deep-638950.mp3',
+        page: 'https://pixabay.com/music/ambient-ambient-deep-638950/',
+        dur: 220
+    },
+    {
+        title: 'Calm Ambient Dreamscape',
+        artist: 'morgan-ambient • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/05/05/audio_bedae80d67.mp3?filename=morgan-ambient-calm-ambient-dreamscape-529861.mp3',
+        page: 'https://pixabay.com/music/ambient-calm-ambient-dreamscape-529861/',
+        dur: 222
+    },
+    {
+        title: 'Nature Ambient',
+        artist: 'Sub_Clair • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/11/01/audio_e9caf821da.mp3?filename=sub_clair-nature-ambient-630127.mp3',
+        page: 'https://pixabay.com/music/ambient-nature-ambient-630127/',
+        dur: 233
+    },
+    {
+        title: 'Relaxing Ambient',
+        artist: 'AtlasAudio • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/11/04/audio_b31d8e159c.mp3?filename=atlasaudio-relaxing-ambient-631942.mp3',
+        page: 'https://pixabay.com/music/ambient-relaxing-ambient-631942/',
+        dur: 157
+    },
+    {
+        title: 'Ambient Background',
+        artist: 'AtlasAudio • Pixabay',
+        url: 'https://cdn.pixabay.com/download/audio/2026/08/31/audio_00cb7f6f10.mp3?filename=atlasaudio-ambient-background-594878.mp3',
+        page: 'https://pixabay.com/music/ambient-ambient-background-594878/',
+        dur: 320
     }
 ];
 
@@ -325,7 +375,6 @@ async function openAboutBlankCloak() {
         triggerNotification('Privacy', 'Allow pop-ups to open in about:blank', 'settings');
         return;
     }
-  
     try {
         const res = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' });
         if (!res.ok) throw new Error('Could not read this page');
@@ -516,49 +565,158 @@ function syncTrackUI() {
     if (!island.classList.contains('notif-open') && !island.classList.contains('music-open')) {
         updateIdlePillState();
     }
+    if (document.getElementById('pixabay-track-list')) updatePixabayActive();
+}
+
+function setMusicProgress(cur, total) {
+    const t = Math.max(1, total || 150);
+    cur = Math.max(0, Math.min(t, cur || 0));
+    const curEl = document.getElementById('di-time-cur');
+    const remEl = document.getElementById('di-time-rem');
+    const fill = document.getElementById('di-progress-fill');
+    if (curEl) curEl.textContent = `${Math.floor(cur / 60)}:${String(Math.floor(cur % 60)).padStart(2, '0')}`;
+    if (remEl) remEl.textContent = `-${Math.floor((t - cur) / 60)}:${String(Math.floor((t - cur) % 60)).padStart(2, '0')}`;
+    if (fill) fill.style.width = `${(cur / t) * 100}%`;
+}
+
+function stopAudioElement() {
+    audioTrackUrl = '';
+    try { lofiAudioEl.pause(); lofiAudioEl.removeAttribute('src'); lofiAudioEl.load(); } catch (_) {}
+}
+
+function stopPlayback() {
+    clearInterval(musicInterval);
+    musicInterval = null;
+    stopAudioElement();
+}
+
+function startPlayback() {
+    const track = tracks[currentTrackIndex];
+    trackSeconds = 0;
+    clearInterval(musicInterval);
+    if (track.url) {
+        if (audioTrackUrl !== track.url) {
+            audioTrackUrl = track.url;
+            try { lofiAudioEl.pause(); } catch (_) {}
+            lofiAudioEl.src = track.url;
+            lofiAudioEl.volume = masterVolume;
+            setMusicProgress(0, track.dur || 150);
+        }
+        const started = lofiAudioEl.play();
+        if (started && started.catch) started.catch(() => {
+            isPlaying = false;
+            clearInterval(musicInterval);
+            syncTrackUI();
+            setAmbientStatus('This Pixabay track could not play. Check your connection, then tap play again.');
+        });
+        musicInterval = setInterval(() => {
+            const d = (isFinite(lofiAudioEl.duration) && lofiAudioEl.duration > 0) ? lofiAudioEl.duration : (track.dur || 150);
+            setMusicProgress(lofiAudioEl.currentTime, d);
+        }, 500);
+        return;
+    }
+    stopAudioElement();
+    playLofiChord(0);
+    playLofiNote(0);
+    setMusicProgress(0, 150);
+    musicInterval = setInterval(() => {
+        trackSeconds = (trackSeconds + 1) % 150;
+        if (trackSeconds % 4 === 0) playLofiChord(trackSeconds / 4);
+        if (trackSeconds % 2 === 0) playLofiNote(trackSeconds / 2);
+        setMusicProgress(trackSeconds, 150);
+    }, 1000);
 }
 
 function togglePlay(e) {
     if (e) e.stopPropagation();
     isPlaying = !isPlaying;
-    clearInterval(musicInterval);
-    if (isPlaying) {
-        let chordStep = Math.floor(trackSeconds / 4);
-        playLofiChord(chordStep);
-        playLofiNote(trackSeconds);
-        musicInterval = setInterval(() => {
-            trackSeconds = (trackSeconds + 1) % 150;
-            if (trackSeconds % 4 === 0) {
-                chordStep++;
-                playLofiChord(chordStep);
-            }
-            if (trackSeconds % 2 === 0) playLofiNote(trackSeconds / 2);
-            const mins = Math.floor(trackSeconds / 60);
-            const secs = String(trackSeconds % 60).padStart(2, '0');
-            const rem = 150 - trackSeconds;
-            document.getElementById('di-time-cur').textContent = `${mins}:${secs}`;
-            document.getElementById('di-time-rem').textContent = `-${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
-            document.getElementById('di-progress-fill').style.width = `${(trackSeconds / 150) * 100}%`;
-        }, 1000);
+    if (isPlaying) startPlayback();
+    else {
+        clearInterval(musicInterval);
+        if (lofiAudioEl.getAttribute('src')) stopAudioElement();
     }
     syncTrackUI();
 }
 
-function nextTrack(e) {
+function changeTrack(delta, e) {
     if (e) e.stopPropagation();
-    currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
-    trackSeconds = 0;
-    if (!isPlaying) togglePlay();
-    else { playLofiChord(0); syncTrackUI(); }
+    currentTrackIndex = (currentTrackIndex + delta + tracks.length) % tracks.length;
+    if (isPlaying) startPlayback();
+    else { trackSeconds = 0; setMusicProgress(0, tracks[currentTrackIndex].dur || 150); }
+    syncTrackUI();
+}
+function nextTrack(e) { changeTrack(1, e); }
+function prevTrack(e) { changeTrack(-1, e); }
+
+function setAmbientStatus(text) {
+    const s = document.getElementById('ambient-status');
+    if (s) s.textContent = text;
 }
 
-function prevTrack(e) {
-    if (e) e.stopPropagation();
-    currentTrackIndex = (currentTrackIndex - 1 + tracks.length) % tracks.length;
-    trackSeconds = 0;
-    if (!isPlaying) togglePlay();
-    else { playLofiChord(0); syncTrackUI(); }
+function updatePixabayActive() {
+    const list = document.getElementById('pixabay-track-list');
+    if (!list) return;
+    [...list.querySelectorAll('.pix-track')].forEach(b => {
+        const playing = isPlaying && Number(b.dataset.track) === currentTrackIndex;
+        b.classList.toggle('active', playing);
+        const badge = b.querySelector('.pix-play');
+        if (badge) badge.textContent = playing ? '❚❚ Playing' : '▶ Play';
+    });
 }
+
+function renderPixabayTrackList() {
+    const list = document.getElementById('pixabay-track-list');
+    if (!list || list.dataset.ready === '1') return;
+    list.dataset.ready = '1';
+    list.innerHTML = tracks.map((t, i) => {
+        if (!t.url) return '';
+        const mm = Math.floor(t.dur / 60), ss = String(t.dur % 60).padStart(2, '0');
+        return `<button type="button" class="pix-track" data-track="${i}" onclick="playPixabayTrack(${i})"><span class="pix-info"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.artist)} • ${mm}:${ss}</small></span><span class="pix-play">▶ Play</span></button>`;
+    }).join('');
+    updatePixabayActive();
+}
+
+function playPixabayTrack(index) {
+    const t = tracks[index];
+    if (!t || !t.url) return;
+    currentTrackIndex = index;
+    isPlaying = true;
+    startPlayback();
+    syncTrackUI();
+    setAmbientStatus(`Now playing: ${t.title} by ${t.artist.replace(' • Pixabay', '')} (Pixabay).`);
+    if (typeof triggerNotification === 'function') triggerNotification('Music', 'Now playing: ' + t.title, 'music');
+}
+
+function stopAmbientAudio() {
+    isPlaying = false;
+    stopPlayback();
+    syncTrackUI();
+    setAmbientStatus('Music stopped.');
+}
+
+function playAmbientFromUrl() {
+    const input = document.getElementById('ambient-url-input');
+    const url = (input && input.value || '').trim();
+    const ok = /^https?:\/\/.+/i.test(url) && /\.(mp3|ogg|wav|m4a|aac)(\?|#|$)/i.test(url);
+    if (!ok) { setAmbientStatus('Paste a direct audio link that ends in .mp3 (or .ogg, .wav, .m4a).'); return; }
+    isPlaying = false;
+    stopPlayback();
+    syncTrackUI();
+    try {
+        lofiAudioEl.src = url;
+        lofiAudioEl.volume = masterVolume;
+        const started = lofiAudioEl.play();
+        if (started && started.then) {
+            started.then(() => setAmbientStatus('Playing your ambient link.'))
+                .catch(() => setAmbientStatus('That link could not play. The host may block playing from other sites. Pick a Pixabay track above.'));
+        } else setAmbientStatus('Playing your ambient link.');
+    } catch (_) {
+        setAmbientStatus('That link could not play. Pick a Pixabay track above.');
+    }
+    if (typeof triggerNotification === 'function') triggerNotification('Music', 'Ambient link loaded', 'music');
+}
+renderPixabayTrackList();
+
 function setWeatherUnavailable(reason) {
     document.getElementById('w-weather-city').textContent = 'WEATHER';
     document.getElementById('w-weather-temp').textContent = '--°';
@@ -627,243 +785,15 @@ let weatherRequested = false;
 
 let openAppsStack = [];
 
-const arcade = {
-    game: 'neon',
-    running: false,
-    raf: null,
-    score: 0,
-    state: null,
-    keyHandler: null,
-    keyUpHandler: null
-};
-function arcadeBest(game) {
-    return Number(localStorage.getItem('zynkos_best_' + game) || 0);
-}
-function refreshArcadeLabels() {
-    const best = arcadeBest(arcade.game);
-    document.getElementById('arcade-best-pill').textContent = `Best: ${best}`;
-    document.getElementById('arcade-high-lbl').textContent = `High Score: ${best}`;
-    document.getElementById('arcade-score-lbl').textContent = `Score: ${arcade.score}`;
-    const w = document.getElementById('w-arcade-best');
-    if (w) w.textContent = `Top Game: ${arcadeBest('neon')} / ${arcadeBest('orb')} / ${arcadeBest('stack')}`;
-}
-function selectArcadeGame(game) {
-    playUiTap();
-    stopArcadeGame();
-    arcade.game = game;
-    ['neon', 'orb', 'stack'].forEach(g => {
-        document.getElementById('game-tab-' + g).classList.toggle('active', g === game);
-    });
-    arcade.score = 0;
-    drawArcadeIdle();
-    refreshArcadeLabels();
-}
-function startSelectedArcadeGame() {
-    playUiTap();
-    if (arcade.running) return;
-    const canvas = document.getElementById('arcade-canvas');
-    const W = canvas.width, H = canvas.height;
-    arcade.score = 0;
-    arcade.running = true;
-    document.getElementById('arcade-start-btn').textContent = 'Running';
-    const st = initArcadeState(arcade.game, W, H);
-    arcade.state = st;
-
-    const onKey = (e) => {
-        if (!arcade.running) return;
-        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); st.hold = true; }
-        if (e.key === 'ArrowLeft' || e.key === 'a') st.input = 'left';
-        if (e.key === 'ArrowRight' || e.key === 'd') st.input = 'right';
-    };
-    const onKeyUp = (e) => {
-        if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') st.hold = false;
-    };
-    arcade.keyHandler = onKey;
-    arcade.keyUpHandler = onKeyUp;
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKeyUp);
-
-    const onPointer = (e) => {
-        if (!arcade.running) return;
-        const r = canvas.getBoundingClientRect();
-        st.px = (e.clientX - r.left) * (W / r.width);
-        if (arcade.game === 'neon') st.hold = true;
-        else if (arcade.game === 'orb') { /* ship follows the pointer */ }
-        else if (e.type === 'pointerdown') st.input = 'tap';
-    };
-    const onPointerUp = () => { st.hold = false; };
-    canvas.onpointerdown = onPointer;
-    canvas.onpointermove = (e) => { if (arcade.game === 'orb') onPointer(e); };
-    canvas.onpointerup = onPointerUp;
-    canvas.onpointercancel = onPointerUp;
-    canvas.onpointerleave = onPointerUp;
-
-    let last = performance.now();
-    const loop = (now) => {
-        if (!arcade.running) return;
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        const alive = stepArcade(arcade.game, st, dt, W, H);
-        drawArcade(arcade.game, st, W, H);
-        document.getElementById('arcade-score-lbl').textContent = `Score: ${arcade.score}`;
-        if (!alive) {
-            endArcadeGame();
-            return;
-        }
-        arcade.raf = requestAnimationFrame(loop);
-    };
-    arcade.raf = requestAnimationFrame(loop);
-}
 function stopArcadeGame() {
-    arcade.running = false;
-    if (arcade.raf) cancelAnimationFrame(arcade.raf);
-    arcade.raf = null;
-    if (arcade.keyHandler) window.removeEventListener('keydown', arcade.keyHandler);
-    if (arcade.keyUpHandler) window.removeEventListener('keyup', arcade.keyUpHandler);
-    arcade.keyHandler = null;
-    arcade.keyUpHandler = null;
-    const canvas = document.getElementById('arcade-canvas');
-    if (canvas) {
-        canvas.onpointerdown = null;
-        canvas.onpointermove = null;
-        canvas.onpointerup = null;
-        canvas.onpointercancel = null;
-        canvas.onpointerleave = null;
-    }
-    const btn = document.getElementById('arcade-start-btn');
-    if (btn) btn.textContent = 'Play Game';
-}
-function endArcadeGame() {
-    const best = arcadeBest(arcade.game);
-    if (arcade.score > best) localStorage.setItem('zynkos_best_' + arcade.game, String(arcade.score));
-    const finalScore = arcade.score;
-    stopArcadeGame();
-    refreshArcadeLabels();
-    triggerNotification('ZynkArcade', `Game over: ${finalScore} points`, 'settings');
-    if (finalScore > 0) {
-        if (typeof qEvent === 'function') qEvent('arcade', 1);
-        if (typeof awardXp === 'function') awardXp(Math.min(60, 5 + Math.floor(finalScore / 2)), 'ZynkArcade');
-    }
-}
-function initArcadeState(game, W, H) {
-    if (game === 'neon') {
-        return { y: H / 2, vy: 0, obstacles: [], t: 0, spawn: 0, input: null, px: W / 2, hold: false };
-    }
-    if (game === 'orb') {
-        return { x: W / 2, bullets: [], enemies: [], t: 0, spawn: 0, shoot: 0, input: null, px: W / 2 };
-    }
-    return { blocks: [], cur: { x: W / 2 - 40, y: 0, w: 80, dir: 1 }, t: 0, input: null, px: W / 2, stackH: 0 };
-}
-function stepArcade(game, st, dt, W, H) {
-    st.t += dt;
-    if (game === 'neon') {
-        const holding = st.hold === true || st.input === 'up';
-        st.vy += (holding ? -700 : 600) * dt;
-        st.vy = Math.max(-260, Math.min(360, st.vy));
-        st.input = null;
-        st.y += st.vy * dt;
-        if (st.y < 12) { st.y = 12; st.vy = 0; }
-        if (st.y > H - 12) { st.y = H - 12; st.vy = 0; return false; }
-        st.spawn -= dt;
-        if (st.spawn <= 0) {
-            const gap = 120;
-            const gapY = 60 + Math.random() * (H - 120 - gap);
-            st.obstacles.push({ x: W, gapY, gap, passed: false });
-            st.spawn = 1.1;
-        }
-        const speed = 170 + st.t * 4;
-        for (const o of st.obstacles) {
-            o.x -= speed * dt;
-            if (!o.passed && o.x + 24 < 60) { o.passed = true; arcade.score++; }
-            const hitX = o.x < 80 && o.x + 30 > 60;
-            if (hitX && (st.y < o.gapY || st.y > o.gapY + o.gap)) return false;
-        }
-        st.obstacles = st.obstacles.filter(o => o.x > -40);
-        return true;
-    }
-    if (game === 'orb') {
-        st.x += ((st.px ?? W / 2) - st.x) * Math.min(1, dt * 12);
-        st.shoot -= dt;
-        if (st.shoot <= 0) { st.bullets.push({ x: st.x, y: H - 30 }); st.shoot = 0.22; }
-        st.input = null;
-        st.spawn -= dt;
-        if (st.spawn <= 0) {
-            st.enemies.push({ x: 20 + Math.random() * (W - 40), y: -20, r: 14 });
-            st.spawn = Math.max(0.35, 0.9 - st.t * 0.01);
-        }
-        st.bullets.forEach(b => b.y -= 520 * dt);
-        st.bullets = st.bullets.filter(b => b.y > -10);
-        st.enemies.forEach(e => e.y += (80 + st.t * 3) * dt);
-        for (const e of st.enemies) {
-            for (const b of st.bullets) {
-                if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 3) { e.dead = true; b.dead = true; arcade.score += 10; }
-            }
-            if (e.y > H - 24 && Math.abs(e.x - st.x) < 22) return false;
-        }
-        st.enemies = st.enemies.filter(e => !e.dead && e.y < H + 20);
-        st.bullets = st.bullets.filter(b => !b.dead);
-        return true;
-    }
-    st.cur.x += st.cur.dir * (160 + st.stackH * 2) * dt;
-    if (st.cur.x < 0) { st.cur.x = 0; st.cur.dir = 1; }
-    if (st.cur.x + st.cur.w > W) { st.cur.x = W - st.cur.w; st.cur.dir = -1; }
-    if (st.input === 'tap') {
-        st.input = null;
-        const below = st.blocks[st.blocks.length - 1];
-        const left = below ? below.x : 0;
-        const right = below ? below.x + below.w : W;
-        const nl = Math.max(st.cur.x, left);
-        const nr = Math.min(st.cur.x + st.cur.w, right);
-        if (nr - nl <= 2) return false;
-        st.blocks.push({ x: nl, w: nr - nl });
-        arcade.score++;
-        st.stackH++;
-        st.cur = { x: st.cur.x, w: nr - nl, dir: st.cur.dir > 0 ? -1 : 1, y: 0 };
-        if (st.cur.w < 8) return false;
-    }
-    st.input = null;
-    return true;
-}
-function drawArcadeIdle() {
-    const canvas = document.getElementById('arcade-canvas');
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 18px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    const names = { neon: 'Neon Runner', orb: 'Orb Blaster', stack: 'Cyber Stack' };
-    ctx.fillText(names[arcade.game] || 'ZynkArcade', canvas.width / 2, canvas.height / 2);
-}
-function drawArcade(game, st, W, H) {
-    const ctx = document.getElementById('arcade-canvas').getContext('2d');
-    ctx.clearRect(0, 0, W, H);
-    if (game === 'neon') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath(); ctx.arc(60, st.y, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#a855f7';
-        st.obstacles.forEach(o => {
-            ctx.fillRect(o.x, 0, 30, o.gapY);
-            ctx.fillRect(o.x, o.gapY + o.gap, 30, H - o.gapY - o.gap);
-        });
-    } else if (game === 'orb') {
-        ctx.fillStyle = '#34d399';
-        ctx.fillRect(st.x - 18, H - 18, 36, 10);
-        ctx.fillStyle = '#facc15';
-        st.bullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2); ctx.fill(); });
-        ctx.fillStyle = '#f43f5e';
-        st.enemies.forEach(e => { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); });
-    } else {
-        ctx.fillStyle = '#38bdf8';
-        st.blocks.forEach((b, i) => ctx.fillRect(b.x, H - 20 - (i + 1) * 18, b.w, 16));
-        ctx.fillStyle = '#f43f5e';
-        ctx.fillRect(st.cur.x, H - 20 - (st.blocks.length + 1) * 18, st.cur.w, 16);
-    }
+    if (window.ZA && typeof window.ZA.stop === 'function') window.ZA.stop();
 }
 
 const appMetaMap = {
     profile: { name: 'ZynkID', grad: 'id-grad', svg: '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>' },
     admin: { name: 'Admin Panel', grad: 'admin-grad', svg: '<path d="M12 2L4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3zm-1 14l-3.5-3.5 1.4-1.4L11 13.2l4.6-4.6 1.4 1.4L11 16z"/>' },
     reports: { name: 'Staff Desk', grad: 'report-grad', svg: '<path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/>' },
+    beta: { name: 'Beta Lab', grad: 'beta-grad', svg: '<path d="M9 2h6v2h-1v4.6l4.7 8.2A3 3 0 0 1 16.1 21H7.9a3 3 0 0 1-2.6-4.2L10 8.6V4H9V2zm2 8.2-3.1 5.4h8.2L13 10.2V4h-2v6.2z"/>' },
     messages: { name: 'zMessages', grad: 'msg-grad', svg: '<path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>' },
     mail: { name: 'ZynkMail', grad: 'mail-grad', svg: '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>' },
     phone: { name: 'Phone', grad: 'phone-grad', svg: '<path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>' },
@@ -915,6 +845,7 @@ function filterAppLibrary(query) {
         const meta = appMetaMap[id];
         if (id === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) return;
         if (id === 'reports' && !(typeof isStaffUser === 'function' && isStaffUser())) return;
+        if (id === 'beta' && !(typeof canUseBetaLab === 'function' && canUseBetaLab())) return;
         if (q && !meta.name.toLowerCase().includes(q)) return;
         const btn = document.createElement('button');
         btn.className = 'app-item';
@@ -925,22 +856,99 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
-const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch'];
+const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
+const STORE_SUBS = { messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice and video calls', browser: 'Search with zHorizon', arcade: '22 games, including animalcrossingwildworld', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes on this device', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos', beta: 'Beta Tester feedback lab' };
+let storeTab = 'today';
+let storeQuery = '';
+
+function storeAllowed(id) {
+    if (id === 'admin') return typeof canUseAdminPanel === 'function' && canUseAdminPanel();
+    if (id === 'reports') return typeof isStaffUser === 'function' && isStaffUser();
+    if (id === 'beta') return typeof canUseBetaLab === 'function' && canUseBetaLab();
+    return Boolean(appMetaMap[id]);
+}
+function setStoreTab(tab) {
+    storeTab = tab;
+    playUiTap();
+    renderAppStore();
+}
+function setStoreQuery(q) {
+    storeQuery = q || '';
+    const body = document.getElementById('as-body');
+    const active = document.activeElement && document.activeElement.id === 'as-search';
+    const pos = active ? document.activeElement.selectionStart : null;
+    if (body) renderStoreBody();
+    if (active) { const el = document.getElementById('as-search'); if (el) { el.focus(); if (pos != null) { try { el.setSelectionRange(pos, pos); } catch (_) {} } } }
+}
+function storeRowHtml(id) {
+    const meta = appMetaMap[id];
+    if (!meta) return '';
+    return `<button class="as-row" onclick="openApp('${id}')">
+        <span class="app-squircle ${meta.grad} as-icon"><svg viewBox="0 0 24 24" fill="white">${meta.svg}</svg></span>
+        <span class="as-row-text"><b>${escapeHtml(meta.name)}</b><small>${escapeHtml(STORE_SUBS[id] || 'ZynkOS app')}</small></span>
+        <span class="as-get">OPEN</span>
+    </button>`;
+}
 function renderAppStore() {
-    const list = document.getElementById('appstore-list');
-    if (!list) return;
-    list.innerHTML = '';
-    STORE_APP_IDS.forEach(id => {
-        const meta = appMetaMap[id];
-        if (!meta) return;
-        if (id === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) return;
-        if (id === 'reports' && !(typeof isStaffUser === 'function' && isStaffUser())) return;
-        const row = document.createElement('button');
-        row.className = 'list-row';
-        row.innerHTML = `<span class="row-left"><span class="app-squircle ${meta.grad}" style="width:34px;height:34px;border-radius:10px;"><svg viewBox="0 0 24 24" fill="white" style="width:20px;height:20px;">${meta.svg}</svg></span>${meta.name}</span><span style="color:#0a84ff;font-weight:600;">Open</span>`;
-        row.onclick = () => openApp(id);
-        list.appendChild(row);
-    });
+    const root = document.getElementById('appstore-root');
+    if (!root) return;
+    root.innerHTML = `
+        <div class="as-tabs">
+            <button class="as-tab ${storeTab === 'today' ? 'active' : ''}" onclick="setStoreTab('today')">Today</button>
+            <button class="as-tab ${storeTab === 'apps' ? 'active' : ''}" onclick="setStoreTab('apps')">Apps</button>
+            <button class="as-tab ${storeTab === 'arcade' ? 'active' : ''}" onclick="setStoreTab('arcade')">Arcade</button>
+        </div>
+        <div id="as-body"></div>`;
+    renderStoreBody();
+}
+function renderStoreBody() {
+    const body = document.getElementById('as-body');
+    if (!body) return;
+    if (storeTab === 'today') {
+        const hero = `<div class="as-hero" onclick="openApp('arcade'); if (window.ZA) ZA.play('animalcrossingwildworld')">
+            <div class="as-hero-kicker">FEATURED GAME</div>
+            <div class="as-hero-title">animalcrossingwildworld</div>
+            <div class="as-hero-sub">Animal Crossing - Wild World (USA) for Nintendo DS, now inside ZynkArcade.</div>
+            <span class="as-get light">PLAY</span>
+        </div>`;
+        const card2 = `<div class="as-card" onclick="openApp('arcade')">
+            <div class="as-card-emoji">🕹️</div>
+            <div class="as-card-text"><b>22 arcade games</b><small>Chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
+            <span class="as-get">OPEN</span>
+        </div>`;
+        const card3 = `<div class="as-card" onclick="openApp('music')">
+            <div class="as-card-emoji">🎵</div>
+            <div class="as-card-text"><b>Pixabay Ambient</b><small>Seven real ambient tracks from Pixabay, now inside ZynkOS Music.</small></div>
+            <span class="as-get">OPEN</span>
+        </div>`;
+        body.innerHTML = `<div class="as-section-title">Today</div>${hero}${card2}${card3}
+            <div class="as-section-title">Popular Apps</div>
+            <div class="as-list">${STORE_APP_IDS.slice(0, 9).filter(storeAllowed).map(storeRowHtml).join('')}</div>`;
+        return;
+    }
+    if (storeTab === 'apps') {
+        const q = storeQuery.trim().toLowerCase();
+        const ids = STORE_APP_IDS.filter(storeAllowed).filter(id => !q || (appMetaMap[id].name + ' ' + (STORE_SUBS[id] || '')).toLowerCase().includes(q));
+        body.innerHTML = `<input class="ios-input as-search" id="as-search" placeholder="Search apps" value="${escapeHtml(storeQuery)}" oninput="setStoreQuery(this.value)" autocomplete="off">
+            <div class="as-list">${ids.map(storeRowHtml).join('') || '<div class="mini-note" style="padding:12px;">No apps found.</div>'}</div>`;
+        return;
+    }
+    const games = (window.ZA && ZA.games) ? ZA.games : [];
+    const featured = games.find(g => g.external);
+    body.innerHTML = `
+        <div class="as-hero arcade" onclick="openApp('arcade'); if (window.ZA) ZA.play('${featured ? featured.id : 'volt-dove'}')">
+            <div class="as-hero-kicker">GET • FREE</div>
+            <div class="as-hero-title">${featured ? featured.emoji + ' ' + featured.name : 'ZynkArcade'}</div>
+            <div class="as-hero-sub">Animal Crossing - Wild World (USA). Runs inside the arcade.</div>
+            <span class="as-get light">GET</span>
+        </div>
+        <div class="as-section-title">Arcade Games (${games.length})</div>
+        <div class="as-list">${games.map(g => `<button class="as-row" onclick="openApp('arcade'); if (window.ZA) ZA.play('${g.id}')">
+            <span class="as-icon as-game-icon" style="background:${g.tint}">${g.emoji}</span>
+            <span class="as-row-text"><b>${escapeHtml(g.name)}</b><small>${escapeHtml(g.desc)}</small></span>
+            <span class="as-get">${g.external ? 'GET' : 'PLAY'}</span>
+        </button>`).join('')}</div>
+        <div class="mini-note" style="margin-top:10px;">Pick PLAY to open a game. GET opens animalcrossingwildworld. Most games have their own leaderboard inside ZynkArcade.</div>`;
 }
 renderAppStore();
 
@@ -1011,6 +1019,10 @@ function openApp(appId) {
         triggerNotification('Staff Desk', 'Only staff can open the Staff Desk.', 'reports');
         return;
     }
+    if (appId === 'beta' && !(typeof canUseBetaLab === 'function' && canUseBetaLab())) {
+        triggerNotification('Beta Lab', 'Only Beta Testers and staff can open the Beta Lab.', 'beta');
+        return;
+    }
 
     if (appId !== 'camera') stopCameraStream();
 
@@ -1055,6 +1067,9 @@ function openApp(appId) {
             loadReports();
         }
         if (appId === 'appstore') renderAppStore();
+        if (appId === 'arcade' && window.ZA && typeof window.ZA.onAppOpen === 'function') window.ZA.onAppOpen();
+        if (appId === 'beta' && typeof renderBetaApp === 'function') renderBetaApp();
+        if (appId === 'messages' && typeof autoGrowChatInput === 'function') requestAnimationFrame(autoGrowChatInput);
         if (appId === 'phone' && typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
         if (appId === 'camera' && !camStream) startCameraStream();
     }
@@ -1085,6 +1100,7 @@ function closeApp() {
     if (!activeWin) return;
     playUiTap();
     if (activeWin.id === 'app-camera') stopCameraStream();
+    if (activeWin.id === 'app-arcade') stopArcadeGame();
     const origin = appOpenOrigins[activeWin.id] || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     if (!animateAppClose(activeWin, origin)) {
         activeWin.classList.add('closing');
@@ -1593,7 +1609,6 @@ async function startCameraRecording() {
         recordStream = new MediaStream([videoTrack, ...(camAudioStream ? camAudioStream.getAudioTracks() : [])]);
     }
 
-  
     const made = createCameraRecorder(recordStream);
     if (!made) {
         camSetStatus('Could not start video recording');
@@ -1629,7 +1644,7 @@ function createCameraRecorder(stream) {
         try {
             if (!MediaRecorder.isTypeSupported(t)) continue;
             return { recorder: new MediaRecorder(stream, { mimeType: t, videoBitsPerSecond: 4000000 }), mime: t };
-        } catch (_) { /* try the next format */ }
+        } catch (_) {  }
     }
     try {
         const recorder = new MediaRecorder(stream);
@@ -2394,6 +2409,43 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function autoGrowChatInput() {
+    const input = document.getElementById('chat-input');
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = Math.min(132, Math.max(24, input.scrollHeight)) + 'px';
+}
+function handleChatKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (typeof sendChatMessage === 'function') sendChatMessage(e);
+    }
+}
+function chatFormat(before, after, mode) {
+    const input = document.getElementById('chat-input');
+    if (!input) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const v = input.value;
+    if (mode === 'line') {
+        const lineStart = v.lastIndexOf('\n', start - 1) + 1;
+        input.value = v.slice(0, lineStart) + before + v.slice(lineStart);
+        const pos = end + before.length;
+        input.focus();
+        input.setSelectionRange(pos, pos);
+    } else {
+        const sel = v.slice(start, end);
+        input.value = v.slice(0, start) + before + sel + after + v.slice(end);
+        input.focus();
+        input.setSelectionRange(start + before.length, end + before.length);
+    }
+    autoGrowChatInput();
+    if (typeof playUiTap === 'function') playUiTap();
+}
+function saveRememberPreference(checked) {
+    try { localStorage.setItem('zynkos_remember', checked ? '1' : '0'); } catch (_) {}
+}
+
 function toggleAuthMode() {
     playUiTap();
     isSignUpMode = !isSignUpMode;
@@ -2434,6 +2486,8 @@ async function handleAuthSubmit() {
         }
     }
     errBox.classList.add('hidden');
+    const remBox = document.getElementById('auth-remember');
+    saveRememberPreference(remBox ? remBox.checked : true);
 
     if (typeof window.supabaseAuthAction === 'function') {
         await window.supabaseAuthAction(isSignUpMode, identifier, password, username, { source: 'settings' });
@@ -2557,6 +2611,8 @@ async function handleGateAuthSubmit() {
         }
     }
     setGateMessage('');
+    const remBox = document.getElementById('gate-remember');
+    saveRememberPreference(remBox ? remBox.checked : true);
     if (typeof window.supabaseAuthAction === 'function') {
         await window.supabaseAuthAction(signup, identifier, password, username, { source: 'gate' });
     }
@@ -2710,7 +2766,6 @@ initUiState();
 camUpdateThumb();
 syncAccountAndSecurityUI();
 setGateAuthMode('signin');
-
 
 function isLikelyProxiedPage() {
     if (window.self !== window.top) return true;
