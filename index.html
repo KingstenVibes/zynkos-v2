@@ -59,6 +59,7 @@
                 <input type="text" class="ios-input hidden" id="gate-username" placeholder="Username (3-20 letters, numbers or _)" autocomplete="username" autocapitalize="none" spellcheck="false">
                 <input type="text" class="ios-input" id="gate-identifier" placeholder="Username, @zynkos.me, or Email" autocomplete="username" autocapitalize="none" spellcheck="false">
                 <input type="password" class="ios-input" id="gate-password" placeholder="Password (at least 6 characters)" autocomplete="current-password">
+                <label class="auth-remember" id="gate-remember-row"><input type="checkbox" id="gate-remember" checked> <span>Remember me on this device</span></label>
                 <label class="auth-consent hidden" id="gate-consent-row"><input type="checkbox" id="gate-consent"> <span>I am 13 or older and agree to the Privacy Policy and Terms.</span></label>
                 <div class="auth-message hidden" id="gate-message" role="alert"></div>
                 <button class="ios-btn full auth-gate-submit" id="gate-submit-btn" type="submit">Sign In</button>
@@ -281,8 +282,8 @@
                 <div class="widget-row">
                     <div class="glass-widget" onclick="openApp('arcade')">
                         <div class="w-tag" style="color:#a78bfa;">ZYNK ARCADE</div>
-                        <div class="w-track" id="w-arcade-score">0 PTS</div>
-                        <div class="w-sub" id="w-arcade-best">Top Game: Neon Flappy</div>
+                        <div class="w-track" id="w-arcade-score">0 ROUNDS WON</div>
+                        <div class="w-sub" id="w-arcade-best">22 games • Tap to play</div>
                     </div>
                     <div class="glass-widget" onclick="openApp('music')">
                         <div class="w-tag" style="color:#fb7185;">ZYNK RADIO</div>
@@ -335,6 +336,10 @@
                     <button class="app-item hidden" id="home-reports-btn" onclick="openApp('reports')">
                         <div class="app-squircle report-grad"><span class="badge hidden" id="reports-badge">0</span><svg viewBox="0 0 24 24" fill="white"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/></svg></div>
                         <span class="app-label">Staff Desk</span>
+                    </button>
+                    <button class="app-item hidden" id="home-beta-btn" onclick="openApp('beta')">
+                        <div class="app-squircle beta-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M9 2h6v2h-1v4.6l4.7 8.2A3 3 0 0 1 16.1 21H7.9a3 3 0 0 1-2.6-4.2L10 8.6V4H9V2zm2 8.2-3.1 5.4h8.2L13 10.2V4h-2v6.2z"/></svg></div>
+                        <span class="app-label">Beta Lab</span>
                     </button>
                 </div>
             </div>
@@ -406,10 +411,20 @@
             <button type="button" class="ios-link-btn" onclick="clearChatImage()">Remove</button>
         </div>
 
+        <div class="chat-format-bar" id="chat-format-bar" aria-label="Text formatting">
+            <button type="button" class="chat-fmt-btn" title="Bold" onclick="chatFormat('**','**')"><b>B</b></button>
+            <button type="button" class="chat-fmt-btn" title="Italic" onclick="chatFormat('*','*')"><i>I</i></button>
+            <button type="button" class="chat-fmt-btn" title="Underline" onclick="chatFormat('__','__')"><u>U</u></button>
+            <button type="button" class="chat-fmt-btn" title="Strikethrough" onclick="chatFormat('~~','~~')"><s>S</s></button>
+            <button type="button" class="chat-fmt-btn" title="Spoiler" onclick="chatFormat('||','||')">Spoiler</button>
+            <button type="button" class="chat-fmt-btn" title="Inline code" onclick="chatFormat('`','`')">&lt;/&gt;</button>
+            <button type="button" class="chat-fmt-btn" title="Big heading" onclick="chatFormat('# ','','line')">#</button>
+            <button type="button" class="chat-fmt-btn" title="Quote" onclick="chatFormat('> ','','line')">&gt;</button>
+        </div>
         <form class="chat-compose-bar" id="chat-compose-form" onsubmit="sendChatMessage(event)">
             <input type="file" accept="image/*" id="chat-file-input" class="hidden" onchange="handleChatImagePick(event)">
             <button type="button" class="chat-attach-btn" onclick="document.getElementById('chat-file-input').click()" aria-label="Attach Image">+</button>
-            <input type="text" class="chat-input" id="chat-input" placeholder="Message or paste link..." autocomplete="off">
+            <textarea class="chat-input" id="chat-input" rows="1" placeholder="Message • Shift+Enter = new line" autocomplete="off" oninput="autoGrowChatInput()" onkeydown="handleChatKey(event)"></textarea>
             <button type="submit" class="chat-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(-90 12 12)"/></svg></button>
         </form>
     </section>
@@ -526,36 +541,17 @@
             <button class="back-btn" onclick="openApp('arcade')">Arcade</button>
         </div>
         <div class="app-body">
-            <div class="glass-card" style="margin-bottom:16px;background:linear-gradient(135deg,rgba(10,132,255,0.35),rgba(139,92,246,0.35));">
-                <div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:1px;">FEATURED COLLECTION</div>
-                <h3 style="font-size:22px;margin:4px 0;">ZynkOS Pro Apps & Arcade</h3>
-                <p class="dim-text">All ZynkOS apps are installed. Open any app below.</p>
-            </div>
-            <div class="glass-list" id="appstore-list"></div>
+            <div id="appstore-root"></div>
         </div>
     </section>
 
     <section class="app-window hidden" id="app-arcade">
         <div class="app-header">
-            <button class="back-btn" onclick="closeApp(); stopArcadeGame();"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>ZynkArcade</h2>
-            <span class="zynk-mail-pill" id="arcade-best-pill">Best: 0</span>
+            <span class="zynk-mail-pill" id="arcade-wallet-pill">0 Z</span>
         </div>
-        <div class="chat-channels-bar">
-            <button class="ch-pill active" id="game-tab-neon" onclick="selectArcadeGame('neon')">Neon Runner</button>
-            <button class="ch-pill" id="game-tab-orb" onclick="selectArcadeGame('orb')">Orb Blaster</button>
-            <button class="ch-pill" id="game-tab-stack" onclick="selectArcadeGame('stack')">Cyber Stack</button>
-        </div>
-        <div class="app-body">
-            <div class="glass-card center-placeholder">
-                <div style="display:flex;justify-content:space-between;width:100%;max-width:340px;font-weight:700;">
-                    <span id="arcade-score-lbl">Score: 0</span>
-                    <span id="arcade-high-lbl" style="color:#38bdf8;">High Score: 0</span>
-                </div>
-                <canvas id="arcade-canvas" width="340" height="420" style="background:#050811;border-radius:20px;border:1px solid rgba(255,255,255,0.22);touch-action:none;max-width:100%;"></canvas>
-                <button class="ios-btn full" id="arcade-start-btn" onclick="startSelectedArcadeGame()">Play Game</button>
-            </div>
-        </div>
+        <div class="app-body za-body"><div id="za-root"></div></div>
     </section>
     <section class="app-window hidden" id="app-weather">
         <div class="app-header">
@@ -861,6 +857,22 @@
             <h2>Music</h2>
             <div style="width:65px;"></div>
         </div>
+        <div class="app-body" id="music-ambient-body" style="padding-bottom:0;">
+            <div class="glass-card" style="text-align:left;display:flex;flex-direction:column;gap:10px;">
+                <div class="settings-group-title" style="margin:0;">PIXABAY AMBIENT</div>
+                <p class="dim-text" style="text-align:left;">Real ambient tracks from the Pixabay ambient page. Tap a track to play it here. Each track is free under the Pixabay Content License.</p>
+                <div class="pix-track-list" id="pixabay-track-list"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a class="ios-btn secondary" style="text-decoration:none;" target="_blank" rel="noopener noreferrer" href="https://pixabay.com/music/search/ambient/">Open Pixabay Ambient</a>
+                    <button class="ios-btn secondary" onclick="stopAmbientAudio()">Stop</button>
+                </div>
+                <input type="text" class="ios-input" id="ambient-url-input" placeholder="Paste a direct audio link (https://...mp3)" autocomplete="off">
+                <div style="display:flex;gap:8px;">
+                    <button class="ios-btn full" onclick="playAmbientFromUrl()">Play Link</button>
+                </div>
+                <div class="mini-note" id="ambient-status">Pick a track above. Tracks stream from Pixabay.</div>
+            </div>
+        </div>
         <div class="app-body">
             <div class="glass-card player-card">
                 <div class="album-hero"><svg viewBox="0 0 24 24" fill="white" width="46" height="46"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg></div>
@@ -983,6 +995,7 @@
                     <input type="text" class="ios-input hidden" id="auth-username" placeholder="Choose username (creates @zynkos.me)" autocomplete="off">
                     <input type="text" class="ios-input" id="auth-email" placeholder="Username, @zynkos.me, or Email" autocomplete="username">
                     <input type="password" class="ios-input" id="auth-password" placeholder="Password" autocomplete="current-password">
+                    <label class="auth-remember" id="auth-remember-row"><input type="checkbox" id="auth-remember" checked> <span>Remember me on this device</span></label>
                     <label class="dim-text hidden" id="auth-consent-row" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="auth-consent" style="margin-top:3px;accent-color:#0a84ff;"> I am 13 or older and agree to the Privacy Policy and Terms (Settings &gt; Privacy &amp; Terms).</label>
                     <div class="auth-error hidden" id="auth-error" style="width:100%;"></div>
                     <button class="ios-btn full" id="auth-submit-btn" type="submit">Sign In</button>
@@ -1175,6 +1188,20 @@
         </div>
     </section>
 
+    <section class="app-window hidden" id="app-beta">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Beta Lab</h2>
+            <button class="back-btn" onclick="renderBetaApp()">Refresh</button>
+        </div>
+        <div class="tab-bar">
+            <button class="tab-btn active" id="beta-tab-report" onclick="switchBetaTab('report')">Send Feedback</button>
+            <button class="tab-btn" id="beta-tab-board" onclick="switchBetaTab('board')">Feedback Board</button>
+        </div>
+        <div class="app-body" id="beta-view-report"><div id="beta-report-root"></div></div>
+        <div class="app-body hidden" id="beta-view-board"><div id="beta-board-root"></div></div>
+    </section>
+
     <div class="profile-modal hidden" id="report-modal" onclick="if(event.target===this) closeReportModal()">
         <div class="profile-modal-card">
             <button class="profile-modal-close" onclick="closeReportModal()" aria-label="Close Report">×</button>
@@ -1227,6 +1254,7 @@
     <script>if (!window.supabase) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><\/script>');</script>
     <script src="app.js"></script>
     <script src="progression.js"></script>
+    <script src="arcade.js"></script>
     <script src="supabase.js"></script>
 </body>
 </html>
