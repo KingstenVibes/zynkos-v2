@@ -766,7 +766,7 @@ body.auth-locked #xp-toast-host { display: none !important; }
 .as-section-title { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; margin: 6px 0 10px; }
 .as-hero { position: relative; border-radius: 24px; padding: 20px; margin-bottom: 12px; min-height: 170px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; cursor: pointer; overflow: hidden; background: radial-gradient(120% 120% at 85% 0%, rgba(99, 102, 241, 0.85), transparent 55%), linear-gradient(135deg, #0f172a, #3b0764); border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 18px 36px rgba(0, 0, 0, 0.3); }
 .as-hero.arcade { background: radial-gradient(120% 120% at 85% 0%, rgba(56, 189, 248, 0.8), transparent 55%), linear-gradient(135deg, #1e1b4b, #0c4a6e); }
-.as-hero::after { content: '🎮'; position: absolute; right: 16px; top: 14px; font-size: 74px; opacity: 0.32; transform: rotate(-8deg); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.4)); }
+.as-hero::after { content: '\f6df'; font-family: 'uicons-regular-rounded'; position: absolute; right: 16px; top: 14px; font-size: 74px; opacity: 0.32; transform: rotate(-8deg); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.4)); }
 .as-hero-kicker { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: rgba(255, 255, 255, 0.8); }
 .as-hero-title { font-size: 28px; font-weight: 900; letter-spacing: -0.6px; }
 .as-hero-sub { font-size: 13px; color: rgba(255, 255, 255, 0.82); margin-bottom: 8px; }
