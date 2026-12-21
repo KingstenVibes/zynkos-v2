@@ -30,21 +30,21 @@ let audioTrackUrl = '';
 const tracks = [
     {
         title: 'Chill Lo-Fi Study',
-        artist: 'ZynkOS Radio • Synthesized in-browser',
+        artist: 'ZynkOS Radio • Synthesized by KingstenVibes',
         bass: 110,
         chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]],
         lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25]
     },
     {
         title: 'Midnight Rain Ambient',
-        artist: 'ZynkOS Radio • Synthesized in-browser',
+        artist: 'ZynkOS Radio • Synthesized by Alex',
         bass: 130.81,
         chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]],
         lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99]
     },
     {
         title: 'Soft Coffee Beats',
-        artist: 'ZynkOS Radio • Synthesized in-browser',
+        artist: 'ZynkOS Radio • Synthesized by Alex',
         bass: 146.83,
         chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]],
         lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880]
@@ -1198,6 +1198,15 @@ window.applyWallpaperClass = function(wallClass) {
     Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
     if (valid.test(wallClass)) document.body.classList.add(wallClass);
 };
+
+function setBetaWallpaper() {
+    if (typeof isBetaTester !== 'function' || !isBetaTester()) {
+        triggerNotification('Beta Tester Theme', 'This theme is a Beta Tester perk.', 'profile');
+        return;
+    }
+    setWallpaper('wall-beta');
+    triggerNotification('Beta Tester Theme', 'Exclusive theme applied.', 'profile');
+}
 
 function setWallpaper(wallClass) {
     playUiTap();
@@ -2776,5 +2785,114 @@ if ('serviceWorker' in navigator && !isLikelyProxiedPage()) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
+}
+
+let potatoMode = false;
+let potatoRaf = null;
+let potatoFrames = 0;
+let potatoLastTick = 0;
+
+function updatePotatoFpsLabel(text) {
+    const el = document.getElementById('potato-fps');
+    if (el) el.textContent = text;
+}
+
+function potatoTick(now) {
+    if (!potatoMode) return;
+    potatoFrames++;
+    if (!potatoLastTick) potatoLastTick = now;
+    if (now - potatoLastTick >= 1000) {
+        const fps = Math.round((potatoFrames * 1000) / (now - potatoLastTick));
+        updatePotatoFpsLabel(fps + ' FPS');
+        potatoFrames = 0;
+        potatoLastTick = now;
+    }
+    potatoRaf = requestAnimationFrame(potatoTick);
+}
+
+function applyPotatoMode(on) {
+    potatoMode = Boolean(on);
+    document.body.classList.toggle('potato-mode', potatoMode);
+    const lbl = document.getElementById('potato-status-lbl');
+    if (lbl) lbl.textContent = potatoMode ? 'On' : 'Off';
+    if (potatoRaf) { cancelAnimationFrame(potatoRaf); potatoRaf = null; }
+    potatoFrames = 0;
+    potatoLastTick = 0;
+    if (potatoMode) {
+        updatePotatoFpsLabel('-- FPS');
+        potatoRaf = requestAnimationFrame(potatoTick);
+    } else {
+        updatePotatoFpsLabel('Off');
+    }
+}
+
+function togglePotatoMode() {
+    playUiTap();
+    const next = !potatoMode;
+    try { localStorage.setItem('zynkos_potato', String(next)); } catch (_) {}
+    applyPotatoMode(next);
+    triggerNotification('Potato Mode', next ? 'On. Blur and animations are off for less lag.' : 'Off. Full visuals are back.', 'settings');
+}
+
+function initPotatoMode() {
+    const saved = localStorage.getItem('zynkos_potato') === 'true';
+    applyPotatoMode(saved);
+}
+initPotatoMode();
+
+function openChangelog() {
+    playUiTap();
+    const modal = document.getElementById('changelog-modal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeChangelog() {
+    playUiTap();
+    const modal = document.getElementById('changelog-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+let brokenReportBusy = false;
+
+async function submitBrokenReport(kind, label, excerpt) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Report', 'Sign in to report a broken game or link.', 'reports');
+        return;
+    }
+    if (brokenReportBusy) return;
+    if (typeof sbClient === 'undefined' || !sbClient) {
+        triggerNotification('Report', 'Reports need a connection. Try again.', 'reports');
+        return;
+    }
+    brokenReportBusy = true;
+    playUiTap();
+    const details = `Broken ${kind}: ${label} • Page: ${location.pathname}`.slice(0, 500);
+    const { error } = await sbClient.from('reports').insert({
+        reporter_id: currentUser.id,
+        target_user_id: null,
+        target_type: 'broken_link',
+        target_id: location.pathname,
+        target_excerpt: String(excerpt || label || '').slice(0, 200),
+        reason: 'Broken game/link',
+        details
+    });
+    brokenReportBusy = false;
+    if (error) {
+        triggerNotification('Report', error.message || 'Could not send the report. Try again.', 'reports');
+        return;
+    }
+    triggerNotification('Report', 'Broken link reported to staff. Thank you!', 'reports');
+    logActivity('report', `Reported a broken ${kind}: ${label}`);
+}
+
+function reportBrokenGame() {
+    const titleEl = document.querySelector('#za-root .za-play-title');
+    const title = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : '';
+    const inGame = Boolean(title) && !/leaderboard/i.test(title);
+    submitBrokenReport('game', inGame ? title : 'ZynkArcade', inGame ? title : 'ZynkArcade lobby or game list');
+}
+
+function reportBrokenLink(section, label) {
+    submitBrokenReport('link', label || section || 'Link', `${section || 'Link'} - ${label || ''}`);
 }
 
