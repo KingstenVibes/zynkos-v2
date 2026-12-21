@@ -13,6 +13,7 @@
     <link rel="apple-touch-icon" href="icon.svg">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="cosmetics.css">
+    <link rel="stylesheet" href="vendor/uicons/css/regular/rounded.css">
 </head>
 <body class="wall-plum auth-locked" style="background:#0f0a18;color:#ffffff;">
     <div class="wallpaper-layer">
@@ -549,7 +550,7 @@
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>ZynkArcade</h2>
-            <span class="zynk-mail-pill" id="arcade-wallet-pill">0 Z</span>
+            <div style="display:flex;align-items:center;gap:10px;"><button class="back-btn" onclick="reportBrokenGame()"><i class="fi fi-rr-flag"></i> Report Broken</button><span class="zynk-mail-pill" id="arcade-wallet-pill">0 Z</span></div>
         </div>
         <div class="app-body za-body"><div id="za-root"></div></div>
     </section>
@@ -865,6 +866,7 @@
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <a class="ios-btn secondary" style="text-decoration:none;" target="_blank" rel="noopener noreferrer" href="https://pixabay.com/music/search/ambient/">Open Pixabay Ambient</a>
                     <button class="ios-btn secondary" onclick="stopAmbientAudio()">Stop</button>
+                    <button class="ios-btn secondary" onclick="reportBrokenLink('Music', 'Pixabay music') "><i class="fi fi-rr-flag"></i> Report Broken Link</button>
                 </div>
                 <input type="text" class="ios-input" id="ambient-url-input" placeholder="Paste a direct audio link (https://...mp3)" autocomplete="off">
                 <div style="display:flex;gap:8px;">
@@ -1040,8 +1042,8 @@
         <div class="app-body">
             <div class="glass-card" style="display:flex;flex-direction:column;gap:12px;text-align:left;">
                 <h3>ZynkOS Privacy Policy</h3>
-                <p class="dim-text"><strong>Last updated:</strong> December 20, 2026. <strong>Controller:</strong> ZynkOS (zynkos.linkpc.net), [kingstenvibes@gmail.com]. This policy explains what this web app does with data.</p>
-                <p class="dim-text"><strong>1. What we collect.</strong> Account data you enter (username, display name, email for account recovery). Your password is handled by our authentication provider. ZynkOS also creates a @zynkos.me address and a ZynkOS phone number for your account (NOT A REAL NUMBER OR EMAIL). Content you create: chat messages, direct messages, group chats, ZynkMail, and images you attach.</p>
+                <p class="dim-text"><strong>Last updated:</strong> December 19, 2026. <strong>Controller:</strong> ZynkOS (zynkos.linkpc.net), [CONTACT EMAIL]. This policy explains what this web app does with data.</p>
+                <p class="dim-text"><strong>1. What we collect.</strong> Account data you enter (username, display name, email for account recovery). Your password is handled by our authentication provider. ZynkOS also creates a @zynkos.me address and a ZynkOS phone number for your account. Content you create: chat messages, direct messages, group chats, ZynkMail, and images you attach.</p>
                 <p class="dim-text"><strong>2. Location.</strong> Location is requested only when you press Enable Location in Weather. Coordinates are sent to Open-Meteo (weather) and OpenStreetMap Nominatim (place name). ZynkOS does not store them.</p>
                 <p class="dim-text"><strong>3. Camera, microphone and photos.</strong> These are used only when you open Camera, Voice Memos, a call, or attach an image. Photos and sketches are saved on your device. Images attached to chats and mail are stored in the ZynkOS database.</p>
                 <p class="dim-text"><strong>4. Who can see what.</strong> Public channels are visible to all signed-in members. Direct messages and group chats are visible only to their participants. Other members can see your username, display name and ZynkOS phone number. Your account email is not shown to other members.</p>
@@ -1050,6 +1052,7 @@
                 <p class="dim-text"><strong>7. Your rights.</strong> Depending on where you live, you may have rights to access, correct, export or delete your data. Contact [CONTACT EMAIL] to exercise them.</p>
                 <h3 style="margin-top:8px;">Terms of Service</h3>
                 <p class="dim-text">By using ZynkOS you agree to communicate respectfully, to avoid spam, harassment, illegal content and attempts to break the service, and to keep your credentials secure. ZynkOS is provided as-is for personal and educational use. Operator: ZynkOS (zynkos.linkpc.net). Domain: zynkos.linkpc.net.</p>
+                <p class="dim-text" style="font-size:11px;">Icons by <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">Flaticon</a>.</p>
             </div>
         </div>
     </section>
@@ -1092,7 +1095,17 @@
                 <button class="list-row" onclick="setWallpaper('wall-sunset')"><span>Solar Sunset Cutout</span><span class="swatch sunset"></span></button>
                 <button class="list-row" onclick="setWallpaper('wall-obsidian')"><span>Obsidian Matte Cutout</span><span class="swatch obsidian"></span></button>
                 <button class="list-row" onclick="setWallpaper('wall-indigo')"><span>Royal Indigo Cutout</span><span class="swatch indigo"></span></button>
+                <button class="list-row" onclick="setBetaWallpaper()"><span><i class="fi fi-rr-test-tube"></i> Beta Tester Theme <span class="beta-tag">Perk</span></span><span class="swatch beta"></span></button>
             </div>
+            <div class="settings-group-title">PERFORMANCE</div>
+            <div class="glass-list">
+                <button class="list-row" onclick="togglePotatoMode()">
+                    <span class="row-left"><span class="set-icon green"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>Potato Mode (low lag)</span>
+                    <span id="potato-status-lbl" style="font-weight:600;">Off</span>
+                </button>
+                <div class="list-row dim"><span>Frame Rate</span><span id="potato-fps">Off</span></div>
+            </div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;">Potato Mode turns off blur, shadows and animations. It helps slow phones and laptops run smoother. Turn it on to see your live frame rate.</p></div>
         </div>
     </section>
 
@@ -1245,6 +1258,33 @@
         </div>
     </div>
     <div id="xp-toast-host"></div>
+
+    <button class="beta-corner-tag" id="beta-corner-tag" onclick="openChangelog()" aria-label="Open beta changelog">BETA v0.1</button>
+
+    <div class="profile-modal hidden" id="changelog-modal" onclick="if(event.target===this) closeChangelog()">
+        <div class="profile-modal-card changelog-card">
+            <button class="profile-modal-close" onclick="closeChangelog()" aria-label="Close Changelog">×</button>
+            <div class="modal-body-pad changelog-body">
+                <span class="beta-tag">BETA v0.1</span>
+                <h3 style="font-size:21px;font-weight:800;margin-top:8px;">What changed today</h3>
+                <div class="mini-note">Updated December 21, 2026</div>
+                <ul class="changelog-list">
+                    <li><i class="fi fi-rr-flag"></i> <b>Report Broken Game/Link</b> button in ZynkArcade and Music. One tap sends the report to staff.</li>
+                    <li><i class="fi fi-rr-label"></i> <b>BETA v0.1</b> corner tag opens this changelog.</li>
+                    <li><i class="fi fi-rr-potato"></i> <b>Potato Mode</b> in Settings &gt; Display. Turns off blur, shadows and animations to cut lag, and shows your live frame rate.</li>
+                    <li><i class="fi fi-rr-test-tube"></i> <b>Beta Tester perks</b>: a Beta Tester badge on the profile and an exclusive Beta Tester wallpaper theme.</li>
+                </ul>
+                <h3 style="font-size:18px;font-weight:800;margin-top:14px;">Needs testing most</h3>
+                <ul class="changelog-list">
+                    <li><i class="fi fi-rr-rocket"></i> Tap <b>Report Broken</b> while a game is open. Check that the report shows in the Staff Desk.</li>
+                    <li><i class="fi fi-rr-potato"></i> Turn <b>Potato Mode</b> on and off. Check that the app feels smoother and the frame rate shows.</li>
+                    <li><i class="fi fi-rr-picture"></i> Try the <b>Beta Tester Theme</b> in Settings &gt; Display. It should work for Beta Testers only.</li>
+                    <li><i class="fi fi-rr-music"></i> Play Pixabay music and confirm it plays on the site, not in a new tab.</li>
+                    <li><i class="fi fi-rr-lock"></i> Sign in with a username, @zynkos.me address and email.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
 
     <div class="home-indicator-area" id="home-indicator-area">
         <div class="home-indicator"></div>
