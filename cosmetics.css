@@ -807,4 +807,5 @@ body.auth-locked #xp-toast-host { display: none !important; }
 .pix-track .pix-play { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); }
 .pix-track.active { border-color: rgba(125, 211, 252, 0.75); background: rgba(56, 189, 248, 0.18); }
 .pix-track.active .pix-play { background: rgba(125, 211, 252, 0.3); }
+
 /* Cosmetic Idea from VortexOS.net ; Made by KingstenVibes
