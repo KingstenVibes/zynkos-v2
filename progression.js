@@ -1,15 +1,13 @@
+
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
-    owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '👑', style: 'gold' },
-    admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '🛡️', style: 'gold' },
-    mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: 'Ω', style: '' },
-    jrmod: { label: 'Jr. Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '🔰', style: '' },
-    beta: { label: 'Beta Tester', cls: 'role-beta', cover: 'cover-beta', badge: 'Beta Tester', ico: '🔨', style: 'beta' },
-    member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '⇎', style: '' }
-
-    
-
+    owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '<i class="fi fi-rr-crown"></i>', style: 'gold' },
+    admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '<i class="fi fi-rr-shield"></i>', style: 'gold' },
+    mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '<i class="fi fi-rr-sword"></i>', style: '' },
+    jrmod: { label: 'Jr Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '<i class="fi fi-rr-shield-check"></i>', style: '' },
+    beta: { label: 'Beta Tester', cls: 'role-beta', cover: 'cover-beta', badge: 'Beta Tester', ico: '<i class="fi fi-rr-test-tube"></i>', style: 'beta' },
+    member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '', style: '' }
 };
 
 function xpToNextLevel(level) {
@@ -195,13 +193,13 @@ function levelChipHtml(xp) {
 }
 
 const LEVEL_BADGES = [
-    { lvl: 5, label: 'First Steps', ico: '🌱', style: '' },
-    { lvl: 10, label: 'Rising Star', ico: '⭐', style: 'gold' },
-    { lvl: 25, label: 'Champion', ico: '🏆', style: 'gold' },
-    { lvl: 50, label: 'Elite', ico: '💎', style: 'gold' },
-    { lvl: 100, label: 'Master', ico: '👑', style: 'gold' },
-    { lvl: 250, label: 'Grandmaster', ico: '🔥', style: 'rainbow' },
-    { lvl: 500, label: 'Legend', ico: '🌌', style: 'rainbow' }
+    { lvl: 5, label: 'First Steps', ico: '<i class="fi fi-rr-seedling"></i>', style: '' },
+    { lvl: 10, label: 'Rising Star', ico: '<i class="fi fi-rr-star"></i>', style: 'gold' },
+    { lvl: 25, label: 'Champion', ico: '<i class="fi fi-rr-trophy"></i>', style: 'gold' },
+    { lvl: 50, label: 'Elite', ico: '<i class="fi fi-rr-diamond"></i>', style: 'gold' },
+    { lvl: 100, label: 'Master', ico: '<i class="fi fi-rr-crown"></i>', style: 'gold' },
+    { lvl: 250, label: 'Grandmaster', ico: '<i class="fi fi-rr-flame"></i>', style: 'rainbow' },
+    { lvl: 500, label: 'Legend', ico: '<i class="fi fi-rr-galaxy"></i>', style: 'rainbow' }
 ];
 
 function computeBadges(profile, extra = {}) {
@@ -212,10 +210,10 @@ function computeBadges(profile, extra = {}) {
     }
     const lvl = levelInfo(profile.xp || 0).level;
     LEVEL_BADGES.forEach(b => { if (lvl >= b.lvl) out.push(b); });
-    if ((extra.questsClaimed || 0) >= 5) out.push({ label: 'Quest Master', ico: '📜', style: 'gold' });
-    if ((extra.followers || 0) >= 5) out.push({ label: 'Popular', ico: '🌟', style: '' });
-    if ((extra.friends || 0) >= 3) out.push({ label: 'Friendly', ico: '🤝', style: '' });
-    if (out.length === 0) out.push({ label: 'New Member', ico: '✨', style: '' });
+    if ((extra.questsClaimed || 0) >= 5) out.push({ label: 'Quest Master', ico: '<i class="fi fi-rr-scroll"></i>', style: 'gold' });
+    if ((extra.followers || 0) >= 5) out.push({ label: 'Popular', ico: '<i class="fi fi-rr-star"></i>', style: '' });
+    if ((extra.friends || 0) >= 3) out.push({ label: 'Friendly', ico: '<i class="fi fi-rr-handshake"></i>', style: '' });
+    if (out.length === 0) out.push({ label: 'New Member', ico: '<i class="fi fi-rr-sparkles"></i>', style: '' });
     return out;
 }
 function badgesHtml(badges) {
@@ -656,7 +654,7 @@ function renderMyProfile() {
             <div class="profile-hero-body" style="padding-top:0;">
                 <div class="profile-hero-avatar-row">
                     <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
-                    <div class="chip-row">${roleChipHtml(u.role)}${levelChipHtml(u.xp)}</div>
+                    <div class="chip-row">${roleChipHtml(u.role)}${isBetaTester() ? '<span class="beta-tester-badge"><i class="fi fi-rr-test-tube"></i> Beta Tester</span>' : ''}${levelChipHtml(u.xp)}</div>
                 </div>
                 <div class="profile-hero-name"><span class="${nameColorClass(u.name_color)}">${escapeHtml(name)}</span></div>
                 <div class="profile-handle">@${escapeHtml(u.username || 'user')} • ${escapeHtml(u.zynk_email || '')}</div>
@@ -667,6 +665,7 @@ function renderMyProfile() {
                     <span>${info.maxed ? 'MAX LEVEL' : `${info.into.toLocaleString()} / ${info.need.toLocaleString()} XP`}</span>
                 </div>
                 <div class="mini-note" style="margin-top:6px;">${escapeHtml(nextMilestoneLine(info.level))}</div>
+                ${isBetaTester() ? '<div class="mini-note" style="margin-top:4px;"><i class="fi fi-rr-test-tube"></i> Beta Tester perk: your exclusive Beta Tester wallpaper theme is unlocked in Settings &gt; Display.</div>' : ''}
                 <div class="profile-stats-row">
                     <div class="profile-stat"><b id="id-stat-followers">${ownCounts.followers ?? '–'}</b><span>Followers</span></div>
                     <div class="profile-stat"><b id="id-stat-following">${ownCounts.following ?? '–'}</b><span>Following</span></div>
@@ -1004,13 +1003,13 @@ function renderProfileModal() {
         actions = `<button class="ios-btn secondary" onclick="closeProfileModal(); openSettingsSub('account')">Sign in to follow or add friend</button>`;
     } else {
         const followBtn = d.isFollowing
-            ? `<button class="ios-btn success" onclick="toggleFollow('${p.id}')">Following ✓</button>`
+            ? `<button class="ios-btn success" onclick="toggleFollow('${p.id}')">Following <i class="fi fi-rr-check"></i></button>`
             : `<button class="ios-btn" onclick="toggleFollow('${p.id}')">+ Follow</button>`;
         let friendBtn = `<button class="ios-btn secondary" onclick="friendAction('${p.id}','request')">+ Add Friend</button>`;
         const fr = d.friendship;
         if (fr) {
             if (fr.status === 'accepted') {
-                friendBtn = `<button class="ios-btn warn" onclick="friendAction('${p.id}','remove')">Friends ✓ (Remove)</button>`;
+                friendBtn = `<button class="ios-btn warn" onclick="friendAction('${p.id}','remove')">Friends <i class="fi fi-rr-check"></i> (Remove)</button>`;
             } else if (fr.requester_id === currentUser.id) {
                 friendBtn = `<button class="ios-btn secondary" onclick="friendAction('${p.id}','cancel')">Request Sent (Cancel)</button>`;
             } else {
@@ -1040,7 +1039,7 @@ function renderProfileModal() {
         <div class="profile-hero-body" style="padding-top:0;">
             <div class="profile-hero-avatar-row">
                 <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
-                <div class="chip-row">${roleChipHtml(p.role)}${levelChipHtml(p.xp || 0)}</div>
+                <div class="chip-row">${roleChipHtml(p.role)}${p.role === 'beta' ? '<span class="beta-tester-badge"><i class="fi fi-rr-test-tube"></i> Beta Tester</span>' : ''}${levelChipHtml(p.xp || 0)}</div>
             </div>
             <div class="profile-hero-name"><span class="${nameColorClass(p.name_color)}">${escapeHtml(name)}</span></div>
             <div class="profile-handle">@${escapeHtml(p.username || 'user')}${joined ? ` • Joined ${escapeHtml(joined)}` : ''}</div>
@@ -1627,7 +1626,7 @@ async function loadReports(silent) {
 function reportCardHtml(r) {
     const statusLabel = r.status === 'open' ? 'Open' : r.status === 'resolved' ? 'Resolved' : 'Dismissed';
     const statusCls = r.status === 'open' ? 'rep-open' : r.status === 'resolved' ? 'rep-resolved' : 'rep-dismissed';
-    const targetName = r.target?.display_name || r.target?.username || 'Unknown user';
+    const targetName = r.target?.display_name || r.target?.username || (r.target_type === 'broken_link' ? 'Broken game or link' : 'Unknown user');
     const reporterName = r.reporter?.display_name || r.reporter?.username || 'Unknown';
     const handlerName = r.handler?.display_name || r.handler?.username || 'staff';
     const canDeleteMsg = r.target_type === 'message' && r.target_id;
@@ -1752,7 +1751,7 @@ function renderBetaReport() {
     const isBeta = isBetaTester();
     root.innerHTML = `
         <div class="glass-card beta-hero">
-            <div class="beta-hero-top"><span class="beta-flask">🧪</span><div><div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:.6px;">BETA LAB</div><h3 style="font-size:20px;margin:2px 0;">Welcome, ${escapeHtml(currentUser.display_name || currentUser.username)}</h3></div></div>
+            <div class="beta-hero-top"><span class="beta-flask"><i class="fi fi-rr-test-tube"></i></span><div><div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:.6px;">BETA LAB</div><h3 style="font-size:20px;margin:2px 0;">Welcome, ${escapeHtml(currentUser.display_name || currentUser.username)}</h3></div></div>
             <p class="dim-text" style="text-align:left;">${isBeta ? 'You are a Beta Tester. Test new features early and send bugs or ideas here. The team can mark each note fixed.' : 'You have staff access to the Beta Lab. You can read and close feedback from testers.'}</p>
             <div class="chip-row">${roleChipHtml(currentUser.role)}<span class="beta-tag">Early builds</span></div>
         </div>
