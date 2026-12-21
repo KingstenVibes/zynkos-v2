@@ -633,7 +633,7 @@ function appendMessageBubble(msg) {
                     ${roleChip}${lvChip}
                 </div>
                 <div class="msg-bubble">${textHtml}${imgHtml}</div>
-                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message">⚑ Report</button>' : ''}${(isMine && msg.id) ? ' <button class="msg-report-btn msg-del-btn" title="Delete message">Delete</button>' : ''}</div>
+                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message"><i class="fi fi-rr-flag"></i> Report</button>' : ''}${(isMine && msg.id) ? ' <button class="msg-report-btn msg-del-btn" title="Delete message">Delete</button>' : ''}</div>
             </div>
         </div>
     `;
@@ -1317,6 +1317,5 @@ if (!authEventsBound) {
     });
 }
 hydrateSupabaseSession();
-
 
 /* SQL Editor; Query Update 
