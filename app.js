@@ -29,22 +29,22 @@ let audioTrackUrl = '';
 
 const tracks = [
     {
-        title: 'Chill Lo-Fi Study',
-        artist: 'ZynkOS Radio • Synthesized by KingstenVibes',
+        title: 'Chill Lo-Fi ',
+        artist: 'ZynkOS Radio • by KingstenVibes',
         bass: 110,
         chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]],
         lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25]
     },
     {
         title: 'Midnight Rain Ambient',
-        artist: 'ZynkOS Radio • Synthesized by Alex',
+        artist: 'ZynkOS Radio • by Alex',
         bass: 130.81,
         chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]],
         lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99]
     },
     {
         title: 'Soft Coffee Beats',
-        artist: 'ZynkOS Radio • Synthesized by Alex',
+        artist: 'ZynkOS Radio • Synthesized in-browser',
         bass: 146.83,
         chords: [[293.66, 349.23, 440, 523.25], [220, 261.63, 329.63, 392], [246.94, 293.66, 369.99, 440], [196, 246.94, 293.66, 392]],
         lead: [880, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 880]
@@ -660,7 +660,7 @@ function updatePixabayActive() {
         const playing = isPlaying && Number(b.dataset.track) === currentTrackIndex;
         b.classList.toggle('active', playing);
         const badge = b.querySelector('.pix-play');
-        if (badge) badge.textContent = playing ? '❚❚ Playing' : '▶ Play';
+        if (badge) badge.innerHTML = playing ? '<i class="fi fi-rr-pause"></i> Playing' : '<i class="fi fi-rr-play"></i> Play';
     });
 }
 
@@ -671,7 +671,7 @@ function renderPixabayTrackList() {
     list.innerHTML = tracks.map((t, i) => {
         if (!t.url) return '';
         const mm = Math.floor(t.dur / 60), ss = String(t.dur % 60).padStart(2, '0');
-        return `<button type="button" class="pix-track" data-track="${i}" onclick="playPixabayTrack(${i})"><span class="pix-info"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.artist)} • ${mm}:${ss}</small></span><span class="pix-play">▶ Play</span></button>`;
+        return `<button type="button" class="pix-track" data-track="${i}" onclick="playPixabayTrack(${i})"><span class="pix-info"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.artist)} • ${mm}:${ss}</small></span><span class="pix-play"><i class="fi fi-rr-play"></i> Play</span></button>`;
     }).join('');
     updatePixabayActive();
 }
@@ -912,12 +912,12 @@ function renderStoreBody() {
             <span class="as-get light">PLAY</span>
         </div>`;
         const card2 = `<div class="as-card" onclick="openApp('arcade')">
-            <div class="as-card-emoji">🕹️</div>
+            <div class="as-card-emoji"><i class="fi fi-rr-gamepad"></i></div>
             <div class="as-card-text"><b>22 arcade games</b><small>Chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
             <span class="as-get">OPEN</span>
         </div>`;
         const card3 = `<div class="as-card" onclick="openApp('music')">
-            <div class="as-card-emoji">🎵</div>
+            <div class="as-card-emoji"><i class="fi fi-rr-music"></i></div>
             <div class="as-card-text"><b>Pixabay Ambient</b><small>Seven real ambient tracks from Pixabay, now inside ZynkOS Music.</small></div>
             <span class="as-get">OPEN</span>
         </div>`;
