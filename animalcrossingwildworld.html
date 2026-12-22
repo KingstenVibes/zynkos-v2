@@ -15,7 +15,26 @@
     #loading p { margin: 0; color: #94a3b8; font-size: 13px; max-width: 360px; line-height: 1.5; }
     .bar { width: 220px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
     .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #22d3ee); transition: width 0.3s ease; }
+    html, body, * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+    @media print { html, body { display: none !important; } }
 </style>
+<script>
+(function () {
+    document.addEventListener('copy', function (e) { e.preventDefault(); }, true);
+    document.addEventListener('cut', function (e) { e.preventDefault(); }, true);
+    document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
+    document.addEventListener('selectstart', function (e) { e.preventDefault(); }, true);
+    document.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
+    document.addEventListener('keydown', function (e) {
+        var k = String(e.key || '').toLowerCase();
+        if (k === 'f12' || e.keyCode === 123) { e.preventDefault(); e.stopPropagation(); return; }
+        var mod = e.ctrlKey || e.metaKey;
+        if (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || k === 'k')) { e.preventDefault(); e.stopPropagation(); return; }
+        if (mod && (k === 'u' || k === 's' || k === 'p')) { e.preventDefault(); e.stopPropagation(); return; }
+        if (e.metaKey && e.altKey && (k === 'i' || k === 'j' || k === 'c' || k === 'u')) { e.preventDefault(); e.stopPropagation(); return; }
+    }, true);
+})();
+</script>
 </head>
 <body>
 <div id="bar">
@@ -26,7 +45,7 @@
 <div id="wrap">
     <div id="loading">
         <h1>animalcrossingwildworld</h1>
-        <p id="load-note">Loading Animal Crossing - Wild World (USA). The game downloads from a CDN, so the first load can take a moment.</p>
+        <p id="load-note">Loading Animal Crossing - Wild World (USA). The game downloads its files, so the first load can take a moment.</p>
         <div class="bar"><div id="load-fill"></div></div>
     </div>
     <div id="game"></div>
@@ -34,7 +53,7 @@
 <script>
     window.gameconfig = {
         name: "Animal Crossing - Wild World (USA)",
-        url: "https://cdn.jsdelivr.net/gh/bubbls/ugss@4cee1f0ea2fbd85800ca8d90804abe42ce8dfb33/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201)/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201).nds",
+        url: "https://fastly.jsdelivr.net/gh/bubbls/ugss@4cee1f0ea2fbd85800ca8d90804abe42ce8dfb33/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201)/Animal%20Crossing%20-%20Wild%20World%20(USA)%20(Rev%201).nds",
         core: "desmume2015",
         min: 1,
         max: 2
@@ -96,14 +115,14 @@
             window.EJS_gameName = window.gameconfig.name;
             window.EJS_color = '#0064ff';
             window.EJS_startOnLoaded = true;
-            window.EJS_pathtodata = 'https://cdn.jsdelivr.net/gh/ap-math-class/emu@master/';
+            window.EJS_pathtodata = 'https://fastly.jsdelivr.net/gh/ap-math-class/emu@master/';
             window.EJS_gameUrl = gameUrl;
             window.EJS_onGameStart = function () { hideLoading(); };
             window.EJS_onExit = function (message) {
                 if (message) setLoadingText(String(message));
             };
             var script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/gh/ap-math-class/emu@master/loader.js';
+            script.src = 'https://fastly.jsdelivr.net/gh/ap-math-class/emu@master/loader.js';
             script.onerror = function () {
                 setLoadingText('The emulator script did not load. Check your connection, then press Reload.');
             };
