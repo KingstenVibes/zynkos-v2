@@ -157,6 +157,33 @@ const WALLPAPER_ITEMS = [
     { id: 'react-plasma', name: 'Cursor Plasma', price: 1600, kind: 'Reactive' }
 ];
 
+const LEVELUP_ITEMS = [
+    { id: 'gold', name: 'Classic Gold', price: 0 },
+    { id: 'neon', name: 'Neon Pulse', price: 400 },
+    { id: 'ocean', name: 'Ocean Wave', price: 450 },
+    { id: 'sunset', name: 'Sunset Glow', price: 500 },
+    { id: 'emerald', name: 'Emerald Flash', price: 550 },
+    { id: 'inferno', name: 'Inferno', price: 650 },
+    { id: 'frost', name: 'Frostbite', price: 600 },
+    { id: 'galaxy', name: 'Galaxy Storm', price: 700 },
+    { id: 'royal', name: 'Royal Violet', price: 800 },
+    { id: 'rainbow', name: 'Rainbow Nova', price: 1200 }
+];
+
+const LEVELUP_THEMES = {
+    gold: ['#ffd700', '#fff6c2', '#f472b6', '#a78bfa', '#38bdf8', '#ffffff'],
+    neon: ['#39ff14', '#00e5ff', '#ff00e5', '#ffffff', '#c8ff00', '#7c3aed'],
+    ocean: ['#38bdf8', '#0ea5e9', '#22d3ee', '#a5f3fc', '#2563eb', '#ffffff'],
+    sunset: ['#fb923c', '#f472b6', '#facc15', '#ef4444', '#c084fc', '#fff7ed'],
+    emerald: ['#34d399', '#10b981', '#a7f3d0', '#6ee7b7', '#059669', '#ffffff'],
+    inferno: ['#f97316', '#ef4444', '#facc15', '#fb7185', '#ffedd5', '#b91c1c'],
+    frost: ['#e0f2fe', '#7dd3fc', '#a5b4fc', '#ffffff', '#38bdf8', '#c7d2fe'],
+    galaxy: ['#a78bfa', '#f0abfc', '#60a5fa', '#f472b6', '#c4b5fd', '#ffffff'],
+    royal: ['#8b5cf6', '#c084fc', '#e879f9', '#6d28d9', '#f5d0fe', '#ffffff'],
+    rainbow: ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de']
+};
+const LEVELUP_STYLE_IDS = new Set(LEVELUP_ITEMS.map(i => i.id));
+
 const BADGE_CATALOG = [
     { key: 'verified', label: 'Verified', ico: '<i class="fi fi-rr-badge-check"></i>', style: 'gold' },
     { key: 'early', label: 'Early Supporter', ico: '<i class="fi fi-rr-rocket"></i>', style: 'beta' },
@@ -172,6 +199,7 @@ const SHOP_CATS = {
     frame: { title: 'Avatar Frames', items: FRAME_ITEMS, field: 'frame' },
     name: { title: 'Username Colors', items: NAME_COLOR_ITEMS, field: 'name_color' },
     text: { title: 'Chat Text Colors', items: TEXT_COLOR_ITEMS, field: 'text_color' },
+    levelup: { title: 'Level-Up Styles', items: LEVELUP_ITEMS, field: 'levelup_style' },
     wall: { title: 'Wallpapers & Backgrounds', items: WALLPAPER_ITEMS, field: 'wallpaper_pick' }
 };
 
@@ -193,12 +221,17 @@ function findItem(id) {
         const hit = WALLPAPER_ITEMS.find(i => i.id === id.slice(3));
         return hit ? { ...hit, name: hit.name + ' • Wallpaper' } : null;
     }
+    if (id.startsWith('lu-')) {
+        const hit = LEVELUP_ITEMS.find(i => i.id === id.slice(3));
+        return hit ? { ...hit, name: hit.name + ' • Level-Up Style' } : null;
+    }
     return null;
 }
 function ownedKey(cat, itemId) {
     if (cat === 'name') return 'nc-' + itemId;
     if (cat === 'text') return 'tc-' + itemId;
     if (cat === 'wall') return 'wp-' + itemId;
+    if (cat === 'levelup') return 'lu-' + itemId;
     return itemId;
 }
 const FRAME_IDS = new Set(FRAME_ITEMS.map(i => i.id));
@@ -297,6 +330,7 @@ function ensureProgressionFields(u) {
     u.frame = safeFrame(u.frame || u.avatar_preset);
     u.name_color = NAME_COLOR_IDS.has(u.name_color) ? u.name_color : 'default';
     u.text_color = TEXT_COLOR_IDS.has(u.text_color) ? u.text_color : 'default';
+    u.levelup_style = LEVELUP_STYLE_IDS.has(u.levelup_style) ? u.levelup_style : 'gold';
     u.role = ROLE_INFO[u.role] ? u.role : 'member';
     if (!Array.isArray(u.owned_items)) u.owned_items = [];
     u.custom_badges = Array.isArray(u.custom_badges) ? u.custom_badges.filter(k => BADGE_CATALOG.some(b => b.key === k)) : [];
@@ -336,6 +370,9 @@ async function persistProfile() {
     };
     try {
         await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
+    } catch (_) {  }
+    try {
+        await sbClient.from('profiles').update({ levelup_style: currentUser.levelup_style }).eq('id', currentUser.id);
     } catch (_) {  }
 }
 
@@ -464,10 +501,20 @@ function playLevelUpSound() {
 }
 
 let luTimer = null;
-function showLevelUpOverlay(level, title, lines, sub) {
+function previewLevelUpStyle(id) {
+    const item = LEVELUP_ITEMS.find(i => i.id === id);
+    if (!item) return;
+    playUiTap();
+    showLevelUpOverlay(12, item.name, ['Reached level 12!', 'Style preview: ' + item.name], 'Style preview', id);
+}
+
+function showLevelUpOverlay(level, title, lines, sub, styleOverride) {
     const ov = document.getElementById('levelup-overlay');
     if (!ov) return;
     const info = levelInfo(currentUser?.xp || 0);
+    const styleId = LEVELUP_STYLE_IDS.has(styleOverride) ? styleOverride : ((currentUser && currentUser.levelup_style) || 'gold');
+    Array.from(ov.classList).forEach(c => { if (c.startsWith('lu-theme-')) ov.classList.remove(c); });
+    ov.classList.add('lu-theme-' + styleId);
     document.getElementById('lu-level').textContent = String(level);
     document.getElementById('lu-sub').textContent = info.maxed ? 'MAX LEVEL 500' : (sub || `Level ${level} reached`);
     document.getElementById('lu-title').textContent = title ? `${title}!` : 'Keep going!';
@@ -488,7 +535,7 @@ function showLevelUpOverlay(level, title, lines, sub) {
 
     const host = document.getElementById('lu-particles');
     host.innerHTML = '';
-    const colors = ['#ffd700', '#f472b6', '#a78bfa', '#38bdf8', '#4ade80', '#fb923c', '#ffffff'];
+    const colors = LEVELUP_THEMES[styleId] || LEVELUP_THEMES.gold;
     for (let i = 0; i < 46; i++) {
         const p = document.createElement('span');
         p.className = 'lu-particle';
@@ -858,6 +905,7 @@ function shopItemHtml(cat, item) {
     let preview = '';
     if (cat === 'frame') preview = `<div class="av-preview ${item.id}">${escapeHtml(initial)}</div>`;
     else if (cat === 'name') preview = `<div class="shop-preview-name ${nameColorClass(item.id)}">Name</div>`;
+    else if (cat === 'levelup') preview = `<div class="lu-shop-preview lu-theme-${item.id}"><span class="lu-shop-kicker">LEVEL UP</span><span class="lu-shop-level">12</span></div>`;
     else preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
 
     let priceLine = item.price === 0 ? '<span class="owned-tag">FREE</span>' : `<span class="shop-price">${item.price} Z</span>`;
@@ -867,8 +915,9 @@ function shopItemHtml(cat, item) {
     else if (levelLocked) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Reach Lv ${item.minLevel}</span>`;
     else if (!canAfford) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Not enough Z-credits</span>`;
     else btn = `<button class="shop-btn" onclick="shopAction('${cat}','${item.id}')">Buy • ${item.price} Z</button>`;
+    const testBtn = cat === 'levelup' ? `<button class="shop-btn ghost" onclick="previewLevelUpStyle('${item.id}')">Test Look</button>` : '';
 
-    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${levelLocked && !owned ? 'locked' : ''}">${preview}<div class="shop-name">${escapeHtml(item.name)}</div>${priceLine}${btn}</div>`;
+    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${levelLocked && !owned ? 'locked' : ''}">${preview}<div class="shop-name">${escapeHtml(item.name)}</div>${priceLine}${btn}${testBtn}</div>`;
 }
 
 function wallpaperItemHtml(item) {
@@ -901,7 +950,7 @@ function renderShop() {
             return;
         }
         ensureProgressionFields(currentUser);
-        const cats = ['frame', 'name', 'text'];
+        const cats = ['frame', 'name', 'text', 'levelup'];
         root.innerHTML = `
             <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
                 <div>
@@ -910,13 +959,14 @@ function renderShop() {
                 </div>
                 <span class="shop-balance">${currentUser.z_credits} Z</span>
             </div>
+            ${cats.map(cat => `
+                <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
+                ${cat === 'levelup' ? '<div class="mini-note" style="margin:0 4px 10px;text-align:left;">Change the colors and effects of the level-up screen. Tap Test Look to see it full screen.</div>' : ''}
+                <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
+            `).join('')}
             <div class="quest-section-title">WALLPAPERS &amp; BACKGROUNDS</div>
             <div class="mini-note" style="margin:0 4px 10px;">Paid animated and cursor-reactive backgrounds. Each card shows a glass preview of the wallpaper.</div>
             <div class="wp-grid">${WALLPAPER_ITEMS.map(wallpaperItemHtml).join('')}</div>
-            ${cats.map(cat => `
-                <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
-                <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
-            `).join('')}
         `;
     });
 }
@@ -1382,10 +1432,10 @@ async function renderAdminOverview() {
             <div class="glass-list">
                 <button class="list-row" onclick="switchAdminTab('users')"><span class="row-left">Manage Users</span><span class="row-arrow">XP, Z-credits, items, roles ›</span></button>
                 <button class="list-row" onclick="switchAdminTab('updatelog')"><span class="row-left">Update Log &amp; Version</span><span class="row-arrow">Post changes, set version ›</span></button>
-                <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">${open.count || 0} open ›</span></button>
+                <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">Reports, mute, ban ›</span></button>
             </div>
             <div class="settings-group-title">FOUNDER POWERS</div>
-            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Increase or lower any user's zCloud storage.<br>• Add or remove profile badges for any user.<br>• Reset a user's quests.<br>• Add update log entries and change the version shown on the site.<br>• Handle reports in the Staff Desk.</p></div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user. They get it right away.<br>• Grant frames, username colors, chat text colors and level-up styles.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Increase or lower any user's zCloud storage.<br>• Add or remove profile badges for any user.<br>• Reset a user's quests.<br>• Add update log entries and change the version shown on the site.<br>• Handle reports, temp or perma mute, temp or perma ban and warnings in the Staff Desk.</p></div>
         `;
     } catch (_) {
         root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load the overview. Run the latest SQL script first.</p></div>';
@@ -1474,7 +1524,8 @@ function adminUserPanelHtml(u) {
     const itemOptions = [
         ...FRAME_ITEMS.map(i => ({ key: ownedKey('frame', i.id), label: `${i.name} (Frame)` })),
         ...NAME_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('name', i.id), label: `${i.name} (Name Color)` })),
-        ...TEXT_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('text', i.id), label: `${i.name} (Chat Text)` }))
+        ...TEXT_COLOR_ITEMS.filter(i => i.id !== 'default').map(i => ({ key: ownedKey('text', i.id), label: `${i.name} (Chat Text)` })),
+        ...LEVELUP_ITEMS.filter(i => i.id !== 'gold').map(i => ({ key: ownedKey('levelup', i.id), label: `${i.name} (Level-Up Style)` }))
     ];
     const roleOpts = ['admin', 'mod', 'jrmod', 'beta', 'member'];
     return `
@@ -1547,6 +1598,8 @@ async function adminSetStorage(targetId, gbOverride) {
         persistProfile();
         if (typeof renderStorageSettings === 'function') renderStorageSettings();
         if (typeof renderStorageSummary === 'function') renderStorageSummary();
+    } else {
+        sendProfileEvent(targetId, { kind: 'founder', storage_gb: gb });
     }
     triggerNotification('Admin Panel', `Storage set to ${gb} GB.`, 'admin');
     renderAdminUsers();
@@ -1584,6 +1637,8 @@ async function adminToggleBadge(targetId, key) {
         currentUser.custom_badges = next;
         if (typeof refreshOwnIdentityUI === 'function') refreshOwnIdentityUI();
         if (typeof renderProfileAppIfOpen === 'function') renderProfileAppIfOpen();
+    } else {
+        sendProfileEvent(targetId, { kind: 'founder', custom_badges: next });
     }
     triggerNotification('Admin Panel', `${def.label} ${has ? 'removed' : 'added'}.`, 'admin');
     renderAdminUsers();
@@ -1617,17 +1672,21 @@ async function adminGive(targetId) {
         return;
     }
     const u = adminUsersCache.find(x => x.id === targetId);
+    const nextXp = data && data.xp != null ? Number(data.xp) : Math.max(0, (Number(u?.xp) || 0) + xp);
+    const nextZ = data && data.z_credits != null ? Number(data.z_credits) : Math.max(0, (Number(u?.z_credits) || 0) + z);
     if (u) {
-        u.xp = data && data.xp != null ? Number(data.xp) : Math.max(0, (Number(u.xp) || 0) + xp);
-        u.z_credits = data && data.z_credits != null ? Number(data.z_credits) : Math.max(0, (Number(u.z_credits) || 0) + z);
+        u.xp = nextXp;
+        u.z_credits = nextZ;
     }
     if (targetId === currentUser.id) {
         const before = levelInfo(currentUser.xp).level;
-        currentUser.xp = u ? u.xp : Math.max(0, currentUser.xp + xp);
-        currentUser.z_credits = u ? u.z_credits : Math.max(0, currentUser.z_credits + z);
+        currentUser.xp = nextXp;
+        currentUser.z_credits = nextZ;
         const after = levelInfo(currentUser.xp).level;
         if (after > before) await handleLevelUp(before, after);
         else { refreshOwnIdentityUI(); persistProfile(); }
+    } else {
+        sendProfileEvent(targetId, { kind: 'founder', xp: nextXp, z_credits: nextZ });
     }
     triggerNotification('Admin Panel', `Gave ${xp} XP and ${z} Z-credits.`, 'admin');
     renderAdminUsers();
@@ -1649,6 +1708,8 @@ async function adminGrantItem(targetId) {
         currentUser.owned_items = data;
         refreshOwnIdentityUI();
         renderShopIfOpen();
+    } else if (Array.isArray(data)) {
+        sendProfileEvent(targetId, { kind: 'founder', owned_items: data });
     }
     const it = findItem(itemKey);
     triggerNotification('Admin Panel', `Granted ${it ? it.name : itemKey} to the user.`, 'admin');
@@ -1674,6 +1735,7 @@ async function adminSetRole(targetId) {
         const du = directoryUsers.find(x => x.id === targetId);
         if (du) du.role = role;
     }
+    if (targetId !== currentUser.id) sendProfileEvent(targetId, { kind: 'founder', role });
     triggerNotification('Admin Panel', `Role set to ${ROLE_INFO[role].label}.`, 'admin');
     renderAdminUsers();
 }
@@ -1728,7 +1790,7 @@ async function renderAdminUpdateLog() {
                     <select class="ios-input" id="admin-log-icon">${icons.map(ic => `<option value="${ic}">${ic.replace('fi-rr-', '')}</option>`).join('')}</select>
                 </div>
                 <button class="ios-btn full" onclick="adminAddLogEntry()">Add to Update Log</button>
-                <div class="mini-note">Entries save to the site for all users. If the latest SQL script is not run yet, they save on this device only.</div>
+                <div class="mini-note">Entries save to the site for all users. If the latest supabase-setup.sql is not run yet, they save on this device only and you get an error message.</div>
             </div>
         </div>
         <div class="settings-group-title">FOUNDER UPDATE LOG ENTRIES (${entries.length})</div>
@@ -1747,7 +1809,7 @@ async function adminSaveSiteVersion() {
         return;
     }
     if (typeof renderAboutDevice === 'function') renderAboutDevice();
-    triggerNotification('Admin Panel', r.shared ? 'Site version saved for all users.' : 'Version changed on this device. Run the latest SQL script to share it with all users.', 'admin');
+    triggerNotification('Admin Panel', 'Site version saved for all users.', 'admin');
     renderAdminUpdateLog();
 }
 
@@ -1765,7 +1827,7 @@ async function adminAddLogEntry() {
         triggerNotification('Admin Panel', r.message || 'Could not add the entry.', 'admin');
         return;
     }
-    triggerNotification('Admin Panel', r.shared ? 'Update log entry added for all users.' : 'Entry added on this device. Run the latest SQL script to share it with all users.', 'admin');
+    triggerNotification('Admin Panel', r.shared ? 'Update log entry added for all users.' : ('Entry saved on this device only. ' + (r.message || 'Run the latest supabase-setup.sql in Supabase.')), 'admin');
     renderAdminUpdateLog();
 }
 
@@ -1775,7 +1837,7 @@ async function adminRemoveLogEntry(id) {
     if (!U) return;
     playUiTap();
     const r = await U.removeEntry(id);
-    triggerNotification('Admin Panel', r.ok ? (r.shared ? 'Entry removed for all users.' : 'Entry removed on this device.') : 'Could not remove the entry.', 'admin');
+    triggerNotification('Admin Panel', r.shared ? 'Entry removed for all users.' : ('Entry removed on this device only. ' + (r.message || '')), 'admin');
     renderAdminUpdateLog();
 }
 
@@ -1840,6 +1902,482 @@ async function submitReport() {
     logActivity('report', 'Sent a report to staff');
 }
 
+function modUserActiveBan(u) {
+    if (!u) return false;
+    if (u.ban_permanent) return true;
+    const t = u.banned_until ? new Date(u.banned_until).getTime() : 0;
+    return isFinite(t) && t > Date.now();
+}
+function modUserActiveMute(u) {
+    if (!u) return false;
+    if (u.mute_permanent) return true;
+    const t = u.muted_until ? new Date(u.muted_until).getTime() : 0;
+    return isFinite(t) && t > Date.now();
+}
+function formatTimeLeft(iso) {
+    const t = new Date(iso).getTime();
+    if (!isFinite(t)) return '';
+    let s = Math.max(0, Math.floor((t - Date.now()) / 1000));
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60);
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    if (m > 0) return m + 'm';
+    return Math.max(1, s) + 's';
+}
+function formatModUntil(iso) {
+    const t = new Date(iso);
+    if (!isFinite(t.getTime())) return '';
+    return t.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function muteNoticeText() {
+    if (!currentUser) return 'You are muted.';
+    const left = currentUser.mute_permanent ? 'permanently' : 'for ' + formatTimeLeft(currentUser.muted_until);
+    return 'You are muted ' + left + '.' + (currentUser.mute_reason ? ' Reason: ' + currentUser.mute_reason : '');
+}
+function banNoticeText(info) {
+    const d = info || {};
+    if (d.permanent) return 'Your account is banned permanently.';
+    if (d.until) return 'Your account is banned until ' + formatModUntil(d.until) + '.';
+    return 'Your account is banned.';
+}
+
+function applyModerationEffects(prevState) {
+    if (!currentUser) return;
+    const st = prevState || {};
+    if (modUserActiveBan(currentUser)) {
+        if (typeof enforceBannedAccount === 'function') enforceBannedAccount({ permanent: Boolean(currentUser.ban_permanent), until: currentUser.banned_until || null, reason: currentUser.banned_reason || '' });
+        return;
+    }
+    const nowMuted = modUserActiveMute(currentUser);
+    if (nowMuted && !st.wasMuted) {
+        triggerNotification('You are muted', muteNoticeText(), 'messages');
+    } else if (!nowMuted && st.wasMuted) {
+        triggerNotification('Mute removed', 'You can send messages and mail again.', 'messages');
+    }
+    const warns = Array.isArray(currentUser.warnings) ? currentUser.warnings : [];
+    const oldCount = Number.isFinite(st.oldWarnCount) ? st.oldWarnCount : warns.length;
+    if (warns.length > oldCount) {
+        const last = warns[warns.length - 1] || {};
+        triggerNotification('Staff Warning', (last.reason || 'Warning') + (last.by ? ' • by ' + last.by : '') + ' (' + warns.length + ')', 'messages');
+    } else if (warns.length < oldCount && warns.length === 0) {
+        triggerNotification('Warnings cleared', 'Staff cleared your warnings.', 'messages');
+    }
+}
+
+async function enforceBannedAccount(info) {
+    const ban = info || (currentUser ? { permanent: Boolean(currentUser.ban_permanent), until: currentUser.banned_until || null, reason: currentUser.banned_reason || '' } : {});
+    try { if (typeof window.supabaseSignOutAction === 'function') await window.supabaseSignOutAction(); } catch (_) {}
+    if (typeof window.showBanScreen === 'function') window.showBanScreen(ban);
+}
+
+function applyProfileDelta(next, opts) {
+    if (!currentUser || !currentUser.id) return false;
+    const o = opts || {};
+    const n = next || {};
+    const from = o.from || null;
+    ensureProgressionFields(currentUser);
+
+    const clampInt = (v, min) => Math.max(min, Math.floor(Number(v) || 0));
+    const oldXp = clampInt(from && from.xp != null ? from.xp : currentUser.xp, 0);
+    const oldZ = clampInt(from && from.z_credits != null ? from.z_credits : currentUser.z_credits, 0);
+    const oldStorage = Math.max(20, Math.floor(Number(from && from.storage_gb != null ? from.storage_gb : currentUser.storage_gb) || 20));
+    const oldItems = Array.isArray(from && from.owned_items) ? from.owned_items.slice() : (Array.isArray(currentUser.owned_items) ? currentUser.owned_items.slice() : []);
+    const oldBadges = Array.isArray(from && from.custom_badges) ? from.custom_badges.slice() : (Array.isArray(currentUser.custom_badges) ? currentUser.custom_badges.slice() : []);
+    const oldRole = (from && from.role) || currentUser.role || 'member';
+    const oldModSource = from || currentUser;
+    const wasMuted = modUserActiveMute(oldModSource);
+    const oldWarnCount = Array.isArray(oldModSource.warnings) ? oldModSource.warnings.length : (Array.isArray(currentUser.warnings) ? currentUser.warnings.length : 0);
+
+    const notes = [];
+    let changed = false;
+
+    const nextXp = n.xp != null ? clampInt(n.xp, 0) : oldXp;
+    if (n.xp != null && nextXp !== oldXp) {
+        currentUser.xp = nextXp;
+        const diff = nextXp - oldXp;
+        notes.push((diff > 0 ? '+' : '') + diff.toLocaleString() + ' XP');
+        changed = true;
+    }
+    const nextZ = n.z_credits != null ? clampInt(n.z_credits, 0) : oldZ;
+    if (n.z_credits != null && nextZ !== oldZ) {
+        currentUser.z_credits = nextZ;
+        const diff = nextZ - oldZ;
+        notes.push((diff > 0 ? '+' : '') + diff.toLocaleString() + ' Z-credits');
+        changed = true;
+    }
+    const nextStorage = n.storage_gb != null ? Math.max(20, Math.floor(Number(n.storage_gb) || 20)) : oldStorage;
+    if (n.storage_gb != null && nextStorage !== oldStorage) {
+        currentUser.storage_gb = nextStorage;
+        notes.push('Storage is now ' + nextStorage.toLocaleString() + ' GB');
+        changed = true;
+    }
+    if (Array.isArray(n.owned_items)) {
+        const fresh = n.owned_items.filter(k => !oldItems.includes(k));
+        n.owned_items.forEach(k => { if (!currentUser.owned_items.includes(k)) currentUser.owned_items.push(k); });
+        if (fresh.length) {
+            const names = fresh.map(k => { const it = findItem(k); return it ? it.name : k; });
+            notes.push('New item' + (names.length > 1 ? 's' : '') + ': ' + names.join(', '));
+            changed = true;
+        }
+    }
+    if (Array.isArray(n.custom_badges)) {
+        const added = n.custom_badges.filter(k => !oldBadges.includes(k));
+        const removed = oldBadges.filter(k => !n.custom_badges.includes(k));
+        currentUser.custom_badges = n.custom_badges.slice();
+        if (added.length) {
+            const labels = added.map(k => { const b = BADGE_CATALOG.find(x => x.key === k); return b ? b.label : k; });
+            notes.push('New badge: ' + labels.join(', '));
+            changed = true;
+        }
+        if (removed.length) {
+            const labels = removed.map(k => { const b = BADGE_CATALOG.find(x => x.key === k); return b ? b.label : k; });
+            notes.push('Badge removed: ' + labels.join(', '));
+            changed = true;
+        }
+    }
+    if (n.role && ROLE_INFO[n.role] && n.role !== oldRole) {
+        currentUser.role = n.role;
+        currentUser.is_admin = STAFF_ROLES.includes(n.role);
+        notes.push('Your role is now ' + ROLE_INFO[n.role].label);
+        changed = true;
+    }
+    if (n.levelup_style && LEVELUP_STYLE_IDS.has(n.levelup_style) && currentUser.levelup_style !== n.levelup_style) {
+        currentUser.levelup_style = n.levelup_style;
+        changed = true;
+    }
+
+    let modFieldsChanged = false;
+    ['ban_permanent', 'banned_until', 'banned_reason', 'mute_permanent', 'muted_until', 'mute_reason', 'warnings'].forEach(k => {
+        if (k in n) {
+            const a = JSON.stringify(currentUser[k] == null ? null : currentUser[k]);
+            const b = JSON.stringify(n[k] == null ? null : n[k]);
+            if (a !== b) { currentUser[k] = n[k]; modFieldsChanged = true; }
+        }
+    });
+
+    if (!changed && !modFieldsChanged) return false;
+
+    try { localStorage.setItem('zynkos_user', JSON.stringify(currentUser)); } catch (_) {}
+
+    if (notes.length && !o.silent) {
+        triggerNotification(o.title || 'Founder Gift', notes.join(' • '), 'profile');
+    }
+
+    if (changed) {
+        refreshOwnIdentityUI();
+        if (typeof updateBalanceLabels === 'function') updateBalanceLabels();
+        renderProfileAppIfOpen();
+        renderShopIfOpen();
+        if (typeof renderStorageSettings === 'function') renderStorageSettings();
+        if (typeof renderStorageSummary === 'function') renderStorageSummary();
+        if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
+        if (oldRole !== (currentUser.role || 'member')) {
+            if (typeof loadDmDirectory === 'function') { try { loadDmDirectory(); } catch (_) {} }
+        }
+    }
+
+    if (modFieldsChanged) applyModerationEffects({ wasMuted: wasMuted, oldWarnCount: oldWarnCount });
+    if (!currentUser) return true;
+
+    const beforeLevel = levelInfo(oldXp).level;
+    const afterLevel = levelInfo(currentUser.xp || 0).level;
+    if (afterLevel > beforeLevel && !o.noLevelUp && !modUserActiveBan(currentUser)) {
+        handleLevelUp(beforeLevel, afterLevel);
+    }
+    return true;
+}
+
+function handleProfileBroadcast(p) {
+    if (!p || !currentUser || !currentUser.id) return;
+    if (p.from && p.from === currentUser.id) return;
+    if (p.targetId && p.targetId !== currentUser.id) return;
+    if (p.kind === 'moderation') {
+        applyProfileDelta({
+            ban_permanent: p.ban_permanent, banned_until: p.banned_until, banned_reason: p.banned_reason,
+            mute_permanent: p.mute_permanent, muted_until: p.muted_until, mute_reason: p.mute_reason,
+            warnings: p.warnings
+        }, { silent: true });
+        return;
+    }
+    const next = {};
+    ['xp', 'z_credits', 'storage_gb', 'owned_items', 'custom_badges', 'role', 'levelup_style'].forEach(k => { if (p[k] !== undefined) next[k] = p[k]; });
+    applyProfileDelta(next, { title: p.title || 'Founder Gift' });
+}
+
+function handleProfileRowUpdate(row) {
+    if (!row || !currentUser || row.id !== currentUser.id) return;
+    const next = {};
+    ['xp', 'z_credits', 'storage_gb', 'custom_badges', 'role', 'levelup_style', 'ban_permanent', 'banned_until', 'banned_reason', 'mute_permanent', 'muted_until', 'mute_reason', 'warnings'].forEach(k => { if (k in row) next[k] = row[k]; });
+    if (Array.isArray(row.owned_items)) next.owned_items = row.owned_items;
+    applyProfileDelta(next, { title: 'Account updated' });
+}
+
+function applyStoredProfileChanges(prevStored, nextUser) {
+    if (!currentUser || !prevStored || !nextUser || prevStored.id !== currentUser.id) return;
+    const keys = ['xp', 'z_credits', 'storage_gb', 'owned_items', 'custom_badges', 'role', 'levelup_style', 'ban_permanent', 'banned_until', 'banned_reason', 'mute_permanent', 'muted_until', 'mute_reason', 'warnings'];
+    const next = {};
+    const from = {};
+    keys.forEach(k => {
+        next[k] = nextUser[k];
+        from[k] = prevStored[k];
+    });
+    if (!Array.isArray(next.owned_items)) next.owned_items = [];
+    if (!Array.isArray(next.custom_badges)) next.custom_badges = [];
+    if (!Array.isArray(next.warnings)) next.warnings = [];
+    applyProfileDelta(next, { from: from, title: 'Founder Gift' });
+}
+
+let staffDeskTab = 'reports';
+let modUsersCache = [];
+let modSelectedUserId = null;
+let modSearchTerm = '';
+
+function switchStaffTab(tab) {
+    playUiTap();
+    staffDeskTab = tab === 'moderation' ? 'moderation' : 'reports';
+    ['reports', 'moderation'].forEach(t => {
+        const b = document.getElementById('staff-tab-' + t);
+        const v = document.getElementById('staff-view-' + t);
+        if (b) b.classList.toggle('active', t === staffDeskTab);
+        if (v) v.classList.toggle('hidden', t !== staffDeskTab);
+    });
+    if (staffDeskTab === 'moderation') {
+        if (!modUsersCache.length) loadModerationUsers();
+        else renderModeration();
+    } else {
+        renderReports();
+    }
+}
+
+function refreshStaffDesk() {
+    if (!isStaffUser()) return;
+    if (staffDeskTab === 'moderation') loadModerationUsers();
+    else loadReports();
+}
+
+function modCanModerate(u) {
+    if (!currentUser || !u) return false;
+    if (u.id === currentUser.id) return false;
+    if (u.role === 'owner') return false;
+    const me = currentUser.role || 'member';
+    if (me === 'owner') return true;
+    if (me === 'admin') return u.role !== 'admin';
+    return !['admin', 'mod', 'jrmod'].includes(u.role);
+}
+
+function searchModUsers(term) {
+    modSearchTerm = term || '';
+    const list = document.getElementById('staff-mod-list');
+    if (list) list.innerHTML = modUsersHtml();
+}
+
+function selectModUser(id) {
+    modSelectedUserId = id;
+    playUiTap();
+    renderModeration();
+}
+
+function modUsersHtml() {
+    const q = modSearchTerm.trim().toLowerCase();
+    const list = modUsersCache.filter(u => !q || (u.username || '').toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q));
+    if (!list.length) return '<div class="mini-note" style="padding:10px 12px;">No users found.</div>';
+    return list.map(u => {
+        const name = u.display_name || u.username || 'User';
+        const banned = modUserActiveBan(u);
+        const muted = modUserActiveMute(u);
+        const warns = Array.isArray(u.warnings) ? u.warnings.length : 0;
+        return `<button class="list-row admin-user-row ${u.id === modSelectedUserId ? 'selected' : ''}" onclick="selectModUser('${u.id}')">
+            <span class="row-left">
+                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name)[0].toUpperCase())}</span>
+                <span><b>${escapeHtml(name)}</b><br><span class="mini-note">@${escapeHtml(u.username || 'user')}${banned ? ' • Banned' : ''}${muted ? ' • Muted' : ''}${warns ? ' • ' + warns + ' warning' + (warns === 1 ? '' : 's') : ''}</span></span>
+            </span>
+            ${roleChipHtml(u.role || 'member')}
+        </button>`;
+    }).join('');
+}
+
+function moderationUserPanelHtml(u) {
+    const name = u.display_name || u.username || 'User';
+    const banned = modUserActiveBan(u);
+    const muted = modUserActiveMute(u);
+    const warns = Array.isArray(u.warnings) ? u.warnings : [];
+    if (!modCanModerate(u)) {
+        const why = u.id === currentUser.id ? 'You cannot moderate yourself.' : (u.role === 'owner' ? 'The Founder cannot be moderated.' : 'You can only moderate lower roles.');
+        return `<div class="glass-card"><div class="mini-note" style="text-align:left;">${escapeHtml(why)}</div></div>`;
+    }
+    const muteDur = `<select class="ios-input" id="mod-mute-duration"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60" selected>1 hour</option><option value="360">6 hours</option><option value="1440">1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="custom">Custom time...</option></select>`;
+    const banDur = `<select class="ios-input" id="mod-ban-duration"><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440" selected>1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="custom">Custom time...</option></select>`;
+    return `
+    <div class="glass-card mod-panel" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
+        <div class="row-left" style="gap:10px;">
+            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:48px;height:48px;font-size:19px;">${escapeHtml(String(name)[0].toUpperCase())}</div>
+            <div>
+                <div style="font-weight:800;font-size:16px;">${escapeHtml(name)}</div>
+                <div class="mini-note">@${escapeHtml(u.username || 'user')}</div>
+                <div class="chip-row" style="margin-top:4px;">${roleChipHtml(u.role || 'member')}${banned ? `<span class="mod-chip ban">${u.ban_permanent ? 'Banned permanently' : 'Banned • ' + escapeHtml(formatTimeLeft(u.banned_until)) + ' left'}</span>` : ''}${muted ? `<span class="mod-chip mute">${u.mute_permanent ? 'Muted permanently' : 'Muted • ' + escapeHtml(formatTimeLeft(u.muted_until)) + ' left'}</span>` : ''}</div>
+            </div>
+        </div>
+        ${banned ? `<div class="mod-status-note">Ban reason: ${escapeHtml(u.banned_reason || 'No reason given')}${u.ban_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.banned_until))}</div><button class="ios-btn success full" onclick="modRevert('${u.id}','unban')">Remove Ban (Revert)</button>` : ''}
+        ${muted ? `<div class="mod-status-note">Mute reason: ${escapeHtml(u.mute_reason || 'No reason given')}${u.mute_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.muted_until))}</div><button class="ios-btn success full" onclick="modRevert('${u.id}','unmute')">Remove Mute (Revert)</button>` : ''}
+        <div class="settings-group-title" style="margin:4px 0 0;">MUTE (BLOCKS CHAT AND MAIL)</div>
+        ${muteDur}
+        <input class="ios-input" id="mod-mute-reason" maxlength="200" placeholder="Mute reason (optional)" autocomplete="off">
+        <div class="mod-btn-row">
+            <button class="ios-btn warn" onclick="modApplyMute('${u.id}', false)">Mute for Time</button>
+            <button class="ios-btn danger" onclick="modApplyMute('${u.id}', true)">Perma Mute</button>
+        </div>
+        <div class="settings-group-title" style="margin:4px 0 0;">BAN (BLOCKS SIGN IN)</div>
+        ${banDur}
+        <input class="ios-input" id="mod-ban-reason" maxlength="200" placeholder="Ban reason (optional)" autocomplete="off">
+        <div class="mod-btn-row">
+            <button class="ios-btn warn" onclick="modApplyBan('${u.id}', false)">Temp Ban</button>
+            <button class="ios-btn danger" onclick="modApplyBan('${u.id}', true)">Perma Ban</button>
+        </div>
+        <div class="settings-group-title" style="margin:4px 0 0;">WARNINGS (${warns.length})</div>
+        ${warns.length ? `<div class="glass-list">${warns.map(w => `<div class="list-row dim"><span class="row-left" style="align-items:flex-start;"><span><b>${escapeHtml(w.reason || 'Warning')}</b><br><span class="mini-note">by ${escapeHtml(w.by || 'staff')}${w.at ? ' • ' + escapeHtml(timeAgo(w.at)) : ''}</span></span></span></div>`).join('')}</div>` : '<div class="mini-note">No warnings yet.</div>'}
+        <div class="mod-btn-row">
+            <button class="ios-btn secondary" onclick="modWarnUser('${u.id}')">Warn User</button>
+            ${warns.length ? `<button class="ios-btn secondary" onclick="modClearWarnings('${u.id}')">Clear Warnings</button>` : ''}
+        </div>
+        <div class="mini-note">Temp mutes and bans end by themselves when the time is over. Use Revert to remove one early.</div>
+    </div>`;
+}
+
+function renderModeration() {
+    const root = document.getElementById('staff-mod-root');
+    if (!root || !isStaffUser()) return;
+    const sel = modUsersCache.find(u => u.id === modSelectedUserId);
+    root.innerHTML = `
+        <div class="glass-card" style="padding:12px;margin-bottom:12px;">
+            <input class="ios-input" id="mod-user-search" placeholder="Search users..." value="${escapeHtml(modSearchTerm)}" oninput="searchModUsers(this.value)">
+        </div>
+        <div class="glass-list" id="staff-mod-list">${modUsersHtml()}</div>
+        ${sel ? moderationUserPanelHtml(sel) : '<div class="glass-card"><p class="dim-text">Pick a user above to mute, ban, warn or revert.</p></div>'}
+    `;
+}
+
+async function loadModerationUsers() {
+    if (!isStaffUser()) return;
+    const root = document.getElementById('staff-mod-root');
+    if (!root) return;
+    root.innerHTML = '<div class="mini-note">Loading users...</div>';
+    if (typeof sbClient === 'undefined' || !sbClient) { root.innerHTML = '<div class="glass-card"><p class="dim-text">Moderation needs a connection.</p></div>'; return; }
+    let res = await sbClient.from('profiles').select('id, username, display_name, role, frame, avatar_preset, banned_until, ban_permanent, banned_reason, muted_until, mute_permanent, mute_reason, warnings').order('username', { ascending: true }).limit(200);
+    if (res.error) {
+        root.innerHTML = '<div class="glass-card"><p class="dim-text">Moderation needs the latest supabase-setup.sql. Run it in Supabase, then open this tab again.</p></div>';
+        return;
+    }
+    modUsersCache = res.data || [];
+    if (modSelectedUserId && !modUsersCache.some(u => u.id === modSelectedUserId)) modSelectedUserId = null;
+    renderModeration();
+}
+
+async function modReadDuration(selectId) {
+    const v = document.getElementById(selectId)?.value || '60';
+    if (v !== 'custom') return parseInt(v, 10);
+    const ans = await uiPrompt({ title: 'Custom Time', message: 'How many minutes should it last?', placeholder: 'Minutes (for example 120)', okText: 'Use Time' });
+    if (ans === null) return null;
+    const mins = Math.floor(Number(String(ans).trim()));
+    if (!isFinite(mins) || mins < 1 || mins > 5256000) {
+        triggerNotification('Moderation', 'Enter a number of minutes between 1 and 5,256,000.', 'reports');
+        return null;
+    }
+    return mins;
+}
+
+function modPickFields(data) {
+    const out = {};
+    if (!data || typeof data !== 'object') return out;
+    ['ban_permanent', 'banned_until', 'banned_reason', 'mute_permanent', 'muted_until', 'mute_reason', 'warnings'].forEach(k => { if (k in data) out[k] = data[k]; });
+    return out;
+}
+
+async function moderateUser(targetId, action, opts) {
+    if (!isStaffUser() || !currentUser) return null;
+    if (typeof sbClient === 'undefined' || !sbClient) return null;
+    const o = opts || {};
+    const { data, error } = await sbClient.rpc('staff_moderate', {
+        p_target: targetId,
+        p_action: action,
+        p_reason: o.reason || '',
+        p_minutes: o.minutes || 0,
+        p_permanent: Boolean(o.permanent)
+    });
+    if (error) {
+        triggerNotification('Moderation', error.message || 'Could not update the user. Run the latest supabase-setup.sql in Supabase.', 'reports');
+        return null;
+    }
+    const u = modUsersCache.find(x => x.id === targetId);
+    const fields = modPickFields(data);
+    if (u) Object.assign(u, fields);
+    if (typeof logActivity === 'function') logActivity('mod', action + ' @' + (u ? u.username : targetId));
+    if (targetId !== currentUser.id) sendProfileEvent(targetId, Object.assign({ kind: 'moderation', action: action, at: Date.now() }, fields));
+    return data || fields;
+}
+
+async function modApplyMute(targetId, permanent) {
+    const reason = (document.getElementById('mod-mute-reason')?.value || '').trim().slice(0, 200);
+    let minutes = 0;
+    if (!permanent) {
+        minutes = await modReadDuration('mod-mute-duration');
+        if (minutes === null) return;
+    }
+    playUiTap();
+    const data = await moderateUser(targetId, 'mute', { reason: reason, minutes: minutes, permanent: permanent });
+    if (!data) return;
+    triggerNotification('Moderation', permanent ? 'User muted permanently.' : `User muted for ${minutes} minute${minutes === 1 ? '' : 's'}.`, 'reports');
+    renderModeration();
+}
+
+async function modApplyBan(targetId, permanent) {
+    const reason = (document.getElementById('mod-ban-reason')?.value || '').trim().slice(0, 200);
+    let minutes = 0;
+    if (!permanent) {
+        minutes = await modReadDuration('mod-ban-duration');
+        if (minutes === null) return;
+    }
+    const who = modUsersCache.find(x => x.id === targetId);
+    const label = who ? (who.display_name || who.username || 'this user') : 'this user';
+    if (!(await uiConfirm({ title: permanent ? 'Perma Ban' : 'Temp Ban', message: permanent ? `Ban ${label} permanently? They cannot sign in.` : `Ban ${label} for ${minutes} minute${minutes === 1 ? '' : 's'}? They cannot sign in until it ends.`, okText: 'Ban', danger: true }))) return;
+    playUiTap();
+    const data = await moderateUser(targetId, 'ban', { reason: reason, minutes: minutes, permanent: permanent });
+    if (!data) return;
+    triggerNotification('Moderation', permanent ? 'User banned permanently.' : `User banned for ${minutes} minute${minutes === 1 ? '' : 's'}.`, 'reports');
+    renderModeration();
+}
+
+async function modRevert(targetId, action) {
+    if (action !== 'unban' && action !== 'unmute') return;
+    playUiTap();
+    const data = await moderateUser(targetId, action, {});
+    if (!data) return;
+    triggerNotification('Moderation', action === 'unban' ? 'Ban removed.' : 'Mute removed.', 'reports');
+    renderModeration();
+}
+
+async function modWarnUser(targetId) {
+    const reason = await uiPrompt({ title: 'Warn User', message: 'What did the user do? The warning shows on their account.', placeholder: 'Warning reason', okText: 'Warn' });
+    if (reason === null) return;
+    const clean = String(reason).trim().slice(0, 200);
+    if (!clean) { triggerNotification('Moderation', 'Add a reason for the warning.', 'reports'); return; }
+    playUiTap();
+    const data = await moderateUser(targetId, 'warn', { reason: clean });
+    if (!data) return;
+    triggerNotification('Moderation', 'Warning added.', 'reports');
+    renderModeration();
+}
+
+async function modClearWarnings(targetId) {
+    if (!(await uiConfirm({ title: 'Clear Warnings', message: 'Remove all warnings for this user?', okText: 'Clear', danger: true }))) return;
+    playUiTap();
+    const data = await moderateUser(targetId, 'clear_warnings', {});
+    if (!data) return;
+    triggerNotification('Moderation', 'Warnings cleared.', 'reports');
+    renderModeration();
+}
+
 function subscribeReports() {
     if (typeof sbClient === 'undefined' || !sbClient) return;
     if (!isStaffUser()) {
@@ -1857,7 +2395,7 @@ function subscribeReports() {
             if (payload.eventType === 'INSERT') {
                 const r = payload.new || {};
                 if (currentUser && r.reporter_id !== currentUser.id) {
-                    triggerNotification('Staff Desk', `New report: ${r.reason || 'Report'}`, 'reports');
+                    triggerNotification('Staff Desk', r.target_type === 'ban_appeal' ? 'New ban appeal' : `New report: ${r.reason || 'Report'}`, 'reports');
                 }
             }
             refreshReportsBadge();
@@ -1921,10 +2459,13 @@ async function loadReports(silent) {
 function reportCardHtml(r) {
     const statusLabel = r.status === 'open' ? 'Open' : r.status === 'resolved' ? 'Resolved' : 'Dismissed';
     const statusCls = r.status === 'open' ? 'rep-open' : r.status === 'resolved' ? 'rep-resolved' : 'rep-dismissed';
-    const targetName = r.target?.display_name || r.target?.username || (r.target_type === 'broken_link' ? 'Broken game or link' : 'Unknown user');
+    const isAppeal = r.target_type === 'ban_appeal';
+    const targetName = r.target?.display_name || r.target?.username || (isAppeal ? 'Banned member' : (r.target_type === 'broken_link' ? 'Broken game or link' : 'Unknown user'));
     const reporterName = r.reporter?.display_name || r.reporter?.username || 'Unknown';
     const handlerName = r.handler?.display_name || r.handler?.username || 'staff';
     const canDeleteMsg = r.target_type === 'message' && r.target_id;
+    const canUnban = isAppeal && r.target_user_id && r.status === 'open';
+    const typeLabel = isAppeal ? 'ban appeal' : r.target_type;
     return `
     <div class="report-card">
         <div class="report-top">
@@ -1932,14 +2473,14 @@ function reportCardHtml(r) {
             <span class="report-status ${statusCls}">${statusLabel}</span>
             <span class="activity-time">${escapeHtml(timeAgo(r.created_at))}</span>
         </div>
-        <div class="report-line"><b>Target:</b> ${escapeHtml(targetName)}${r.target_type ? ` <span class="mini-note">(${escapeHtml(r.target_type)})</span>` : ''}${r.target_user_id ? ` <button class="ios-link-btn" onclick="closeApp(); openUserProfile('${escapeHtml(r.target_user_id)}')">View Profile</button>` : ''}</div>
-        <div class="report-line mini-note">Reported by ${escapeHtml(reporterName)}</div>
+        <div class="report-line"><b>${isAppeal ? 'User:' : 'Target:'}</b> ${escapeHtml(targetName)}${r.target_type ? ` <span class="mini-note">(${escapeHtml(typeLabel)})</span>` : ''}${r.target_user_id ? ` <button class="ios-link-btn" onclick="closeApp(); openUserProfile('${escapeHtml(r.target_user_id)}')">View Profile</button>` : ''}</div>
+        <div class="report-line mini-note">${isAppeal ? 'Appeal from' : 'Reported by'} ${escapeHtml(reporterName)}</div>
         ${r.target_excerpt ? `<div class="report-excerpt">"${escapeHtml(r.target_excerpt)}"</div>` : ''}
         ${r.details ? `<div class="report-line"><b>Details:</b> ${escapeHtml(r.details)}</div>` : ''}
         ${r.handled_at ? `<div class="report-line mini-note">${statusLabel} by ${escapeHtml(handlerName)}${r.resolution ? ` • ${escapeHtml(r.resolution)}` : ''} • ${escapeHtml(timeAgo(r.handled_at))}</div>` : ''}
         ${r.status === 'open' ? `
         <div class="report-actions">
-            <button class="ios-btn success" onclick="resolveReport('${r.id}')">Resolve</button>
+            ${canUnban ? `<button class="ios-btn success" onclick="unbanFromAppeal('${r.id}')">Remove Ban</button>` : `<button class="ios-btn success" onclick="resolveReport('${r.id}')">Resolve</button>`}
             <button class="ios-btn secondary" onclick="dismissReport('${r.id}')">Dismiss</button>
             ${canDeleteMsg ? `<button class="ios-btn danger" onclick="deleteReportedMessage('${r.id}')">Delete Message</button>` : ''}
         </div>` : ''}
@@ -1997,6 +2538,22 @@ async function dismissReport(id) {
     playUiTap();
     if (await setReportStatus(id, 'dismissed', (note || 'Dismissed').slice(0, 200))) {
         triggerNotification('Staff Desk', 'Report dismissed.', 'reports');
+    }
+}
+
+async function unbanFromAppeal(id) {
+    if (!isStaffUser() || !currentUser) return;
+    const r = reportsCache.find(x => x.id === id);
+    if (!r || !r.target_user_id) return;
+    const who = r.target?.display_name || r.target?.username || 'this user';
+    if (!(await uiConfirm({ title: 'Remove Ban', message: `Remove the ban for ${who} and close this appeal?`, okText: 'Remove Ban' }))) return;
+    playUiTap();
+    const data = await moderateUser(r.target_user_id, 'unban', {});
+    if (!data) return;
+    if (await setReportStatus(id, 'resolved', 'Ban removed by staff')) {
+        await refreshReportsBadge();
+        logActivity('mod', `Removed the ban for @${r.target?.username || 'user'} (appeal)`);
+        triggerNotification('Staff Desk', 'Ban removed and appeal resolved.', 'reports');
     }
 }
 
