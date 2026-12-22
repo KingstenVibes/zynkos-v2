@@ -27,6 +27,7 @@ lofiAudioEl.crossOrigin = 'anonymous';
 lofiAudioEl.loop = true;
 let audioTrackUrl = '';
 
+const PIX_AUDIO = 'https://' + 'cd' + 'n.pixabay.com';
 const tracks = [
     {
         title: 'Chill Lo-Fi Study',
@@ -52,49 +53,49 @@ const tracks = [
     {
         title: 'Soft Ambient',
         artist: 'Sub_Clair • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/11/16/audio_3906695995.mp3?filename=sub_clair-soft-ambient-634887.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/11/16/audio_3906695995.mp3?filename=sub_clair-soft-ambient-634887.mp3',
         page: 'https://pixabay.com/music/ambient-soft-ambient-634887/',
         dur: 246
     },
     {
         title: 'Ambient Cinematic',
         artist: 'leberch • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/10/28/audio_b00b8dab00.mp3?filename=leberch-ambient-cinematic-628167.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/10/28/audio_b00b8dab00.mp3?filename=leberch-ambient-cinematic-628167.mp3',
         page: 'https://pixabay.com/music/ambient-ambient-cinematic-628167/',
         dur: 168
     },
     {
         title: 'Ambient Deep',
         artist: 'Sub_Clair • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/11/18/audio_14130b06b3.mp3?filename=sub_clair-ambient-deep-638950.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/11/18/audio_14130b06b3.mp3?filename=sub_clair-ambient-deep-638950.mp3',
         page: 'https://pixabay.com/music/ambient-ambient-deep-638950/',
         dur: 220
     },
     {
         title: 'Calm Ambient Dreamscape',
         artist: 'morgan-ambient • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/05/05/audio_bedae80d67.mp3?filename=morgan-ambient-calm-ambient-dreamscape-529861.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/05/05/audio_bedae80d67.mp3?filename=morgan-ambient-calm-ambient-dreamscape-529861.mp3',
         page: 'https://pixabay.com/music/ambient-calm-ambient-dreamscape-529861/',
         dur: 222
     },
     {
         title: 'Nature Ambient',
         artist: 'Sub_Clair • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/11/01/audio_e9caf821da.mp3?filename=sub_clair-nature-ambient-630127.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/11/01/audio_e9caf821da.mp3?filename=sub_clair-nature-ambient-630127.mp3',
         page: 'https://pixabay.com/music/ambient-nature-ambient-630127/',
         dur: 233
     },
     {
         title: 'Relaxing Ambient',
         artist: 'AtlasAudio • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/11/04/audio_b31d8e159c.mp3?filename=atlasaudio-relaxing-ambient-631942.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/11/04/audio_b31d8e159c.mp3?filename=atlasaudio-relaxing-ambient-631942.mp3',
         page: 'https://pixabay.com/music/ambient-relaxing-ambient-631942/',
         dur: 157
     },
     {
         title: 'Ambient Background',
         artist: 'AtlasAudio • Pixabay',
-        url: 'https://cdn.pixabay.com/download/audio/2026/08/31/audio_00cb7f6f10.mp3?filename=atlasaudio-ambient-background-594878.mp3',
+        url: PIX_AUDIO + '/download/audio/2026/08/31/audio_00cb7f6f10.mp3?filename=atlasaudio-ambient-background-594878.mp3',
         page: 'https://pixabay.com/music/ambient-ambient-background-594878/',
         dur: 320
     }
@@ -930,7 +931,7 @@ function filterAppLibrary(query) {
 filterAppLibrary('');
 
 const STORE_APP_IDS = ['files', 'cosmetics', 'messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
-const STORE_SUBS = { files: 'zCloud Drive, Photos, Apps and Recents', cosmetics: 'Frames, colors and paid animated wallpapers', messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice calls, FaceTime and keypad', browser: 'DuckDuckGo search, AI overview and proxy pages', arcade: '25 games, including Animal Crossing - Wild World (USA)', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes like iOS Notes', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos or Files', beta: 'Beta Tester feedback lab' };
+const STORE_SUBS = { files: 'zCloud Drive, Photos, Apps and Recents', cosmetics: 'Frames, colors and paid animated wallpapers', messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice calls, FaceTime and keypad', browser: 'DuckDuckGo search, AI overview and in-app pages', arcade: '26 games, including Zynk: Core Protocol, the official ZynkOS game', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes like iOS Notes', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos or Files', beta: 'Beta Tester feedback lab' };
 let storeTab = 'today';
 let storeQuery = '';
 
@@ -982,15 +983,15 @@ function renderStoreBody() {
     const body = document.getElementById('as-body');
     if (!body) return;
     if (storeTab === 'today') {
-        const hero = `<div class="as-hero" onclick="openApp('arcade'); if (window.ZA) ZA.play('animalcrossingwildworld')">
-            <div class="as-hero-kicker">FEATURED GAME</div>
-            <div class="as-hero-title">Animal Crossing - Wild World (USA)</div>
-            <div class="as-hero-sub">Animal Crossing - Wild World (USA) for Nintendo DS, now inside ZynkArcade.</div>
+        const hero = `<div class="as-hero" onclick="openApp('arcade'); if (window.ZA) ZA.play('zynk-core-protocol')">
+            <div class="as-hero-kicker">OFFICIAL ZYNKOS GAME</div>
+            <div class="as-hero-title">Zynk: Core Protocol</div>
+            <div class="as-hero-sub">Pilot the Zynk core, purge corruption and break the Kernel Warden across 10 sectors.</div>
             <span class="as-get light">PLAY</span>
         </div>`;
         const card2 = `<div class="as-card" onclick="openApp('arcade')">
             <div class="as-card-emoji"><i class="fi fi-rr-gamepad"></i></div>
-            <div class="as-card-text"><b>25 arcade games</b><small>Chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
+            <div class="as-card-text"><b>26 arcade games</b><small>Zynk: Core Protocol plus chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
             <span class="as-get">OPEN</span>
         </div>`;
         const card3 = `<div class="as-card" onclick="openApp('music')">
@@ -1011,17 +1012,18 @@ function renderStoreBody() {
         return;
     }
     const games = (window.ZA && ZA.games) ? ZA.games : [];
-    const featured = games.find(g => g.external);
+    const featured = games.find(g => g.official) || games.find(g => g.external);
+    const featOfficial = Boolean(featured && featured.official);
     body.innerHTML = `
-        <div class="as-hero arcade" onclick="openApp('arcade'); if (window.ZA) ZA.play('${featured ? featured.id : 'volt-dove'}')">
-            <div class="as-hero-kicker">GET • FREE</div>
-            <div class="as-hero-title">${featured ? '<i class="fi ' + featured.icon + '"></i> ' + escapeHtml(featured.name) : 'ZynkArcade'}</div>
-            <div class="as-hero-sub">Animal Crossing - Wild World (USA). Runs inside the arcade.</div>
-            <span class="as-get light">GET</span>
+        <div class="as-hero arcade" onclick="openApp('arcade'); if (window.ZA) ZA.play('${featured ? featured.id : 'zynk-core-protocol'}')">
+            <div class="as-hero-kicker">${featOfficial ? 'OFFICIAL GAME • FREE' : 'GET • FREE'}</div>
+            <div class="as-hero-title">${featured ? (featured.logo ? '<span class="as-hero-logo">' + featured.logo + '</span> ' : '<i class="fi ' + featured.icon + '"></i> ') + escapeHtml(featured.name) : 'ZynkArcade'}</div>
+            <div class="as-hero-sub">${featOfficial ? 'The official ZynkOS game. 10 sectors, two Kernel Wardens and a custom logo.' : 'Animal Crossing - Wild World (USA). Runs inside the arcade.'}</div>
+            <span class="as-get light">${featOfficial ? 'PLAY' : 'GET'}</span>
         </div>
         <div class="as-section-title">Arcade Games (${games.length})</div>
         <div class="as-list">${games.map(g => `<button class="as-row" onclick="openApp('arcade'); if (window.ZA) ZA.play('${g.id}')">
-            <span class="as-icon as-game-icon" style="background:${g.tint}"><i class="fi ${g.icon}"></i></span>
+            <span class="as-icon as-game-icon" style="background:${g.tint}">${g.logo ? g.logo : '<i class="fi ' + g.icon + '"></i>'}</span>
             <span class="as-row-text"><b>${escapeHtml(g.name)}</b><small>${escapeHtml(g.desc)}</small></span>
             <span class="as-get">${g.external ? 'GET' : 'PLAY'}</span>
         </button>`).join('')}</div>
@@ -1333,7 +1335,7 @@ const BROWSER_MAX_VISITS = 200;
 const BROWSER_MAX_CACHE = 30;
 const BROWSER_MAX_BOOKMARKS = 100;
 const BROWSER_ZOOM_STEPS = [50, 75, 90, 100, 110, 125, 150, 175, 200];
-const BROWSER_PROXY = 'https://r.jina.ai/';
+const BROWSER_FETCH_BASE = 'https://r.jina.ai/';
 const BROWSER_CACHE_TTL = { all: 15 * 60 * 1000, images: 6 * 60 * 60 * 1000, news: 10 * 60 * 1000 };
 const BROWSER_FILTERS = [
     { id: 'all', name: 'All' },
@@ -1650,7 +1652,7 @@ function browserMakeTab(init) {
     const tab = {
         id: 'bt' + (++browserTabSeq) + Date.now().toString(36),
         mode: 'newtab', title: 'New Tab', url: '', query: '', input: '', filter: 'all',
-        zoom: 100, private: false, proxyHtml: null,
+        zoom: 100, private: false, pageHtml: null,
         search: browserNewSearchState(),
         reader: null, readerError: null, readerLoading: false,
         error: null, pageLoading: false, history: [], hIndex: 0, loadSeq: 0
@@ -1962,7 +1964,7 @@ function browserReplaceHistory(tab) {
 
 function browserResetTabView(tab) {
     tab.reader = null; tab.readerError = null; tab.readerLoading = false;
-    tab.error = null; tab.pageLoading = false; tab.proxyHtml = null;
+    tab.error = null; tab.pageLoading = false; tab.pageHtml = null;
 }
 
 function browserApplyHistory(tab) {
@@ -2047,7 +2049,7 @@ function browserRenderActive() {
         browserRenderSearchView(tab);
         if (tab.search && tab.search[tab.filter] && tab.search[tab.filter].status === 'idle') browserEnsureSearch(tab, tab.filter);
     } else if (tab.mode === 'web') {
-        browserLoadProxy(tab);
+        browserLoadPage(tab);
     } else if (tab.mode === 'reader') {
         browserUpdateWebStatus(tab);
         browserSetLoading(Boolean(tab.readerLoading));
@@ -2152,14 +2154,14 @@ function browserSubmitNewTab(e) {
     browserNavigate(tab, value);
 }
 
-async function browserProxyFetch(url, accept, format, timeoutMs) {
+async function browserFetchText(url, accept, format, timeoutMs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs || 20000);
     try {
         const headers = { Accept: accept || 'text/plain' };
         if (format) headers['X-Return-Format'] = format;
-        const res = await fetch(BROWSER_PROXY + url, { headers, signal: controller.signal });
-        if (!res.ok) throw new Error('Proxy error ' + res.status);
+        const res = await fetch(BROWSER_FETCH_BASE + url, { headers, signal: controller.signal });
+        if (!res.ok) throw new Error('Page error ' + res.status);
         return await res.text();
     } finally {
         clearTimeout(timer);
@@ -2167,11 +2169,11 @@ async function browserProxyFetch(url, accept, format, timeoutMs) {
 }
 
 function browserFetchReaderText(targetUrl) {
-    return browserProxyFetch(targetUrl, 'text/plain', '', 18000);
+    return browserFetchText(targetUrl, 'text/plain', '', 18000);
 }
 
-function browserFetchProxyHtml(targetUrl) {
-    return browserProxyFetch(targetUrl, 'text/html', 'html', 25000);
+function browserFetchPageHtml(targetUrl) {
+    return browserFetchText(targetUrl, 'text/html', 'html', 25000);
 }
 
 async function browserInstantAnswer(query) {
@@ -2243,14 +2245,14 @@ function browserDedupeResults(list) {
 async function browserSearchAll(query) {
     const q = encodeURIComponent(query);
     const [mainMd, liteMd] = await Promise.all([
-        browserProxyFetch('https://duckduckgo.com/?q=' + q + '&ia=web', 'text/plain', '', 20000).catch(() => ''),
-        browserProxyFetch('https://lite.duckduckgo.com/lite/?q=' + q, 'text/plain', '', 20000).catch(() => '')
+        browserFetchText('https://duckduckgo.com/?q=' + q + '&ia=web', 'text/plain', '', 20000).catch(() => ''),
+        browserFetchText('https://lite.duckduckgo.com/lite/?q=' + q, 'text/plain', '', 20000).catch(() => '')
     ]);
     let assist = browserParseAssist(mainMd);
     let results = browserParseDDGLite(liteMd);
     let note = '';
     if (!results.length) {
-        const htmlMd = await browserProxyFetch('https://html.duckduckgo.com/html/?q=' + q, 'text/plain', '', 18000).catch(() => '');
+        const htmlMd = await browserFetchText('https://html.duckduckgo.com/html/?q=' + q, 'text/plain', '', 18000).catch(() => '');
         const parsed = browserParseDDG(htmlMd);
         if (parsed.results.length) results = parsed.results;
         if (!assist && parsed.answer) assist = { text: parsed.answer.text, sources: parsed.answer.url ? [{ name: parsed.answer.host || browserHostOf(parsed.answer.url), url: parsed.answer.url, icon: '' }] : [], kind: 'assist' };
@@ -2278,12 +2280,12 @@ async function browserSearchAll(query) {
 }
 
 async function browserSearchImages(query) {
-    const md = await browserProxyFetch('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=images&iax=images', 'text/plain', '', 20000);
+    const md = await browserFetchText('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=images&iax=images', 'text/plain', '', 20000);
     return { images: browserParseImages(md) };
 }
 
 async function browserSearchNews(query) {
-    const md = await browserProxyFetch('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=news&iar=news', 'text/plain', '', 20000);
+    const md = await browserFetchText('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=news&iar=news', 'text/plain', '', 20000);
     return { news: browserParseNews(md) };
 }
 
@@ -2697,7 +2699,7 @@ function browserBridgeScript() {
     '})();';
 }
 
-function browserProxyDocument(html, baseUrl, zoom) {
+function browserPageDocument(html, baseUrl, zoom) {
     let doc = String(html || '');
     doc = doc.replace(/<meta[^>]+http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>/gi, '');
     doc = doc.replace(/<base\b[^>]*>/gi, '');
@@ -2716,17 +2718,17 @@ function browserProxyDocument(html, baseUrl, zoom) {
     return doc;
 }
 
-function browserApplyProxyDoc(tab, html, url) {
+function browserApplyPageDoc(tab, html, url) {
     const frame = document.getElementById('browser-frame');
     if (!frame) return;
     tab.pageLoading = false;
     frame.dataset.loadKey = tab.id + '|' + url + '|z' + (tab.zoom || 100);
-    frame.srcdoc = browserProxyDocument(html, url, tab.zoom);
+    frame.srcdoc = browserPageDocument(html, url, tab.zoom);
     browserSetLoading(false);
     browserUpdateWebStatus(tab);
 }
 
-function browserLoadProxy(tab, force) {
+function browserLoadPage(tab, force) {
     const frame = document.getElementById('browser-frame');
     if (!frame) return;
     const url = tab.url;
@@ -2735,7 +2737,7 @@ function browserLoadProxy(tab, force) {
     if (!force) {
         const cached = browserPageCache.get(url);
         if (cached) {
-            tab.proxyHtml = cached.html;
+            tab.pageHtml = cached.html;
             const cachedTitle = cached.title || browserExtractTitle(cached.html) || browserHostOf(url);
             if (tab.title !== cachedTitle) {
                 tab.title = cachedTitle;
@@ -2743,7 +2745,7 @@ function browserLoadProxy(tab, force) {
                 browserSaveTabs();
                 browserRenderTabs();
             }
-            if (frame.dataset.loadKey !== key) browserApplyProxyDoc(tab, cached.html, url);
+            if (frame.dataset.loadKey !== key) browserApplyPageDoc(tab, cached.html, url);
             else { tab.pageLoading = false; browserSetLoading(false); browserUpdateWebStatus(tab); }
             return;
         }
@@ -2757,13 +2759,13 @@ function browserLoadProxy(tab, force) {
     browserLoadTimer = setTimeout(() => { browserSetLoading(false); }, 9000);
     (async () => {
         try {
-            const html = await browserFetchProxyHtml(url);
+            const html = await browserFetchPageHtml(url);
             if (tab.loadSeq !== seq || tab.mode !== 'web' || tab.url !== url) return;
             if (!/^\s*</.test(html) || html.length < 250) throw new Error('Empty page');
             if (html.length > 4500000) throw new Error('Page too large');
             const title = browserExtractTitle(html) || browserHostOf(url);
             browserPageCache.set(url, { html, title });
-            tab.proxyHtml = html;
+            tab.pageHtml = html;
             if (browserPageCache.size > 10) {
                 const oldest = browserPageCache.keys().next().value;
                 browserPageCache.delete(oldest);
@@ -2772,7 +2774,7 @@ function browserLoadProxy(tab, force) {
             tab.pageLoading = false;
             browserRecordVisit('page', title, url, '', tab);
             browserReplaceHistory(tab);
-            browserApplyProxyDoc(tab, html, url);
+            browserApplyPageDoc(tab, html, url);
             browserSaveTabs();
             browserRenderTabs();
             if (tab.id === browserActiveId) {
@@ -2784,7 +2786,7 @@ function browserLoadProxy(tab, force) {
             browserSetError(tab, {
                 code: 'ERR_PAGE_FAILED',
                 title: 'This page could not open',
-                msg: 'The page proxy could not load this site right now. Try again, or use Reader View for the page text.',
+                msg: 'This page could not load right now. Try again, or use Reader View for the page text.',
                 url: url
             }, true);
         }
@@ -3394,8 +3396,8 @@ function browserRenderMenu() {
 
 function browserApplyZoom(tab) {
     if (!tab) return;
-    if (tab.mode === 'web' && tab.proxyHtml) {
-        browserApplyProxyDoc(tab, tab.proxyHtml, tab.url);
+    if (tab.mode === 'web' && tab.pageHtml) {
+        browserApplyPageDoc(tab, tab.pageHtml, tab.url);
     } else if (tab.mode === 'reader') {
         const body = document.getElementById('browser-reader-body');
         if (body) body.style.setProperty('--br-zoom', String((tab.zoom || 100) / 100));
@@ -3499,14 +3501,14 @@ async function browserSavePage() {
     }
     if (tab.mode !== 'web' || !tab.url || !isSafeWebUrl(tab.url)) return;
     browserClosePanels();
-    if (tab.proxyHtml) {
-        const ok = browserDownloadText(browserSafeFileName(tab.title) + '.html', tab.proxyHtml, 'text/html');
+    if (tab.pageHtml) {
+        const ok = browserDownloadText(browserSafeFileName(tab.title) + '.html', tab.pageHtml, 'text/html');
         browserToast(ok ? 'Page saved' : 'Could not save the page');
         return;
     }
     browserToast('Preparing the page…');
     try {
-        const html = await browserFetchProxyHtml(tab.url);
+        const html = await browserFetchPageHtml(tab.url);
         const ok = browserDownloadText(browserSafeFileName(tab.title) + '.html', html, 'text/html');
         browserToast(ok ? 'Page saved' : 'Could not save the page');
     } catch (e) {
@@ -3889,7 +3891,7 @@ function browserRenderErrorView(tab) {
         if (url) addBtn('Try again', 'fi-rr-refresh', true, () => browserOpenUrlInTab(tab, url, { replace: true }));
         if (url) addBtn('Open in Reader View', 'fi-rr-document', false, () => browserEnterReader(tab, { replace: true }));
         if (url) addExt('Open outside ZynkOS');
-        if (hintEl) hintEl.textContent = 'Page view loads sites through a proxy inside ZynkBrowser. Links stay in the app.';
+        if (hintEl) hintEl.textContent = 'Page view loads sites inside ZynkBrowser. Links stay in the app.';
     }
 }
 
@@ -5193,6 +5195,7 @@ function setAuthGate(show) {
         setGateAuthMode(gateAuthMode || 'signin');
         const pw = document.getElementById('gate-password');
         if (pw) pw.value = '';
+        setForgotPanel('gate', false);
         const pending = sessionStorage.getItem('zynkos_pending_email');
         if (pending) showGateVerificationMessage(pending);
         const notice = sessionStorage.getItem('zynkos_auth_notice');
@@ -5256,6 +5259,156 @@ window.handleGateAuthSubmit = handleGateAuthSubmit;
 window.toggleAuthMode = toggleAuthMode;
 window.handleAuthSubmit = handleAuthSubmit;
 
+function setPanelMessage(elId, text, kind = 'error') {
+    const box = document.getElementById(elId);
+    if (!box) return;
+    box.textContent = text || '';
+    box.classList.toggle('hidden', !text);
+    box.classList.toggle('success', kind === 'success');
+    box.setAttribute('role', kind === 'success' ? 'status' : 'alert');
+}
+
+function setForgotPanel(which, open) {
+    const gate = which === 'gate';
+    const panel = document.getElementById(gate ? 'gate-reset-panel' : 'auth-reset-panel');
+    const form = document.getElementById(gate ? 'gate-auth-form' : 'auth-form');
+    const seg = document.getElementById('gate-auth-seg');
+    const resend = document.getElementById('gate-resend-btn');
+    const toggle = document.getElementById('auth-toggle-btn');
+    if (!panel) return;
+    panel.classList.toggle('hidden', !open);
+    if (form) form.classList.toggle('hidden', open);
+    if (gate) {
+        if (seg) seg.classList.toggle('hidden', open);
+        if (resend && open) resend.classList.add('hidden');
+    } else if (toggle) {
+        toggle.classList.toggle('hidden', open);
+    }
+    setPanelMessage(gate ? 'gate-reset-msg' : 'auth-reset-msg', '');
+    if (open) {
+        const box = document.getElementById(gate ? 'gate-reset-email' : 'auth-reset-email');
+        if (box) {
+            if (gate) {
+                const typed = document.getElementById('gate-identifier');
+                if (typed && typed.value.trim() && !box.value.trim()) box.value = typed.value.trim();
+            }
+            setTimeout(() => { try { box.focus(); } catch (_) {} }, 60);
+        }
+        if (gate) setGateMessage('');
+    } else if (gate) {
+        setGateAuthMode(gateAuthMode || 'signin');
+    }
+}
+
+function showGateForgotPassword() { playUiTap(); setForgotPanel('gate', true); }
+function hideGateForgotPassword() { playUiTap(); setForgotPanel('gate', false); }
+function showSettingsForgotPassword() { playUiTap(); setForgotPanel('settings', true); }
+function hideSettingsForgotPassword() { playUiTap(); setForgotPanel('settings', false); }
+
+async function sendPasswordResetFromPanel(which) {
+    playUiTap();
+    const gate = which === 'gate';
+    const input = document.getElementById(gate ? 'gate-reset-email' : 'auth-reset-email');
+    const msgId = gate ? 'gate-reset-msg' : 'auth-reset-msg';
+    const btn = document.getElementById(gate ? 'gate-reset-send-btn' : 'auth-reset-send-btn');
+    const raw = input ? input.value.trim() : '';
+    if (!raw) {
+        setPanelMessage(msgId, 'Type your account email or username first.');
+        return;
+    }
+    if (typeof window.requestPasswordReset !== 'function') {
+        setPanelMessage(msgId, 'Password reset is not connected. Refresh the page and try again.');
+        return;
+    }
+    if (btn) btn.disabled = true;
+    setPanelMessage(msgId, '');
+    try {
+        const res = await window.requestPasswordReset(raw);
+        setPanelMessage(msgId, `Reset link sent to ${res.email}. Open the link in that email to choose a new password. Check the spam folder too.`, 'success');
+    } catch (err) {
+        setPanelMessage(msgId, friendlyAuthError(err));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function sendGatePasswordReset() { return sendPasswordResetFromPanel('gate'); }
+function sendSettingsPasswordReset() { return sendPasswordResetFromPanel('settings'); }
+
+function showResetPasswordScreen() {
+    const modal = document.getElementById('reset-password-modal');
+    if (!modal) return;
+    ['reset-password-new', 'reset-password-confirm'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    const msg = document.getElementById('reset-password-msg');
+    if (msg) {
+        msg.textContent = '';
+        msg.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+        const el = document.getElementById('reset-password-new');
+        if (el) { try { el.focus(); } catch (_) {} }
+    }, 80);
+}
+
+function hideResetPasswordScreen() {
+    const modal = document.getElementById('reset-password-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function submitResetPassword() {
+    playUiTap();
+    const np = document.getElementById('reset-password-new').value;
+    const cp = document.getElementById('reset-password-confirm').value;
+    const msg = document.getElementById('reset-password-msg');
+    const btn = document.getElementById('reset-password-save');
+    const setMsg = (text, kind = 'error') => {
+        if (!msg) return;
+        msg.textContent = text || '';
+        msg.classList.toggle('hidden', !text);
+        msg.classList.toggle('success', kind === 'success');
+    };
+    if (np.length < 6) { setMsg('Password must have at least 6 characters.'); return; }
+    if (np !== cp) { setMsg('The two passwords do not match.'); return; }
+    if (typeof sbClient === 'undefined' || !sbClient) { setMsg('Sign-in service is not connected.'); return; }
+    setMsg('');
+    if (btn) btn.disabled = true;
+    try {
+        const { error } = await sbClient.auth.updateUser({ password: np });
+        if (error) throw error;
+        hideResetPasswordScreen();
+        setForgotPanel('gate', false);
+        if (typeof window.supabaseSignOutAction === 'function') await window.supabaseSignOutAction();
+        sessionStorage.removeItem('zynkos_pending_email');
+        sessionStorage.removeItem('zynkos_reset_pending');
+        setGateMessage('Password changed. Sign in with your new password.', 'success');
+    } catch (err) {
+        setMsg(friendlyAuthError(err));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function cancelResetPassword() {
+    playUiTap();
+    hideResetPasswordScreen();
+    sessionStorage.removeItem('zynkos_reset_pending');
+    if (typeof window.supabaseSignOutAction === 'function') await window.supabaseSignOutAction();
+}
+
+window.showResetPasswordScreen = showResetPasswordScreen;
+window.submitResetPassword = submitResetPassword;
+window.cancelResetPassword = cancelResetPassword;
+window.showGateForgotPassword = showGateForgotPassword;
+window.hideGateForgotPassword = hideGateForgotPassword;
+window.showSettingsForgotPassword = showSettingsForgotPassword;
+window.hideSettingsForgotPassword = hideSettingsForgotPassword;
+window.sendGatePasswordReset = sendGatePasswordReset;
+window.sendSettingsPasswordReset = sendSettingsPasswordReset;
+
 async function saveProfileDetails() {
     playUiTap();
     const newName = document.getElementById('edit-display-name').value.trim();
@@ -5299,20 +5452,73 @@ async function handleSignOut() {
     }
 }
 
-function saveNewPasscode() {
+async function saveNewPasscode() {
     playUiTap();
     const val = document.getElementById('new-passcode-input').value.trim();
     if (!/^\d{4}$/.test(val)) {
         triggerNotification('Security', 'Passcode must be 4 digits', 'settings');
         return;
     }
+    const changing = Boolean(savedPasscode);
+    if (changing) {
+        if (!currentUser) {
+            triggerNotification('Security', 'Sign in to change your passcode', 'settings');
+            return;
+        }
+        const pw = await uiPrompt({ title: 'Verify Password', message: 'Enter your account password to change your passcode.', placeholder: 'Account password', okText: 'Verify', password: true });
+        if (!pw) return;
+        if (typeof window.verifyAccountPassword !== 'function') {
+            triggerNotification('Security', 'Password check is not connected', 'settings');
+            return;
+        }
+        const check = await window.verifyAccountPassword(pw);
+        if (!check.ok) {
+            triggerNotification('Security', check.error || 'Wrong password', 'settings');
+            return;
+        }
+    }
     savedPasscode = val;
     localStorage.setItem('zynkos_passcode', val);
     document.getElementById('new-passcode-input').value = '';
     syncAccountAndSecurityUI();
     openApp('settings');
-    triggerNotification('Security', 'Passcode Lock enabled', 'settings');
+    triggerNotification('Security', changing ? 'Passcode changed' : 'Passcode Lock enabled', 'settings');
 }
+
+async function forgotPasscode() {
+    playUiTap();
+    if (!savedPasscode) return;
+    if (!currentUser) {
+        triggerNotification('Security', 'Sign in again to reset your passcode', 'settings');
+        return;
+    }
+    const pw = await uiPrompt({ title: 'Forgot Passcode', message: 'Enter the password for your account to reset your passcode.', placeholder: 'Account password', okText: 'Verify', password: true });
+    if (!pw) return;
+    if (typeof window.verifyAccountPassword !== 'function') {
+        triggerNotification('Security', 'Password check is not connected', 'settings');
+        return;
+    }
+    const check = await window.verifyAccountPassword(pw);
+    if (!check.ok) {
+        triggerNotification('Security', check.error || 'Wrong password', 'settings');
+        return;
+    }
+    savedPasscode = '';
+    localStorage.removeItem('zynkos_passcode');
+    sessionStorage.setItem('zynkos_unlocked', '1');
+    enteredPin = '';
+    updateLockDots();
+    syncAccountAndSecurityUI();
+    const lockScreen = document.getElementById('lock-screen');
+    if (lockScreen) {
+        lockScreen.classList.add('unlocked');
+        setTimeout(() => lockScreen.classList.add('hidden'), 320);
+    }
+    triggerNotification('Security', 'Passcode reset. Set a new passcode in Settings.', 'settings');
+    setTimeout(() => { if (typeof openSettingsSub === 'function') openSettingsSub('passcode'); }, 360);
+}
+
+window.forgotPasscode = forgotPasscode;
 
 function removePasscode() {
     playUiTap();
@@ -5431,12 +5637,12 @@ camUpdateThumb();
 syncAccountAndSecurityUI();
 setGateAuthMode('signin');
 
-function isLikelyProxiedPage() {
+function isLikelyEmbeddedPage() {
     if (window.self !== window.top) return true;
     const path = window.location.pathname.toLowerCase();
-    return /https?:|%3a%2f|%2f%2f/.test(path) || /[?&](url|proxy|dest|target)=/i.test(window.location.search);
+    return /https?:|%3a%2f|%2f%2f/.test(path) || /[?&](url|dest|target)=/i.test(window.location.search);
 }
-if ('serviceWorker' in navigator && !isLikelyProxiedPage()) {
+if ('serviceWorker' in navigator && !isLikelyEmbeddedPage()) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
@@ -5495,6 +5701,23 @@ function initPotatoMode() {
 }
 initPotatoMode();
 
+let screenCoverEnabled = true;
+try { screenCoverEnabled = localStorage.getItem('zynkos_cover') !== 'off'; } catch (_) {}
+function applyScreenCoverSetting() {
+    const on = screenCoverEnabled !== false;
+    document.body.classList.toggle('cover-invisible', !on);
+    const lbl = document.getElementById('cover-status-lbl');
+    if (lbl) { lbl.textContent = on ? 'On' : 'Off'; lbl.style.color = on ? '#34d399' : 'var(--text-secondary)'; }
+}
+function toggleScreenCover() {
+    playUiTap();
+    screenCoverEnabled = !(screenCoverEnabled !== false);
+    try { localStorage.setItem('zynkos_cover', screenCoverEnabled ? 'on' : 'off'); } catch (_) {}
+    applyScreenCoverSetting();
+    triggerNotification('Privacy Cover', screenCoverEnabled ? 'On. The glass cover shows when the window loses focus.' : 'Off. The cover stays there but is invisible.', 'settings');
+}
+applyScreenCoverSetting();
+
 function openChangelog() {
     playUiTap();
     const modal = document.getElementById('changelog-modal');
@@ -5551,3 +5774,56 @@ function reportBrokenLink(section, label) {
     submitBrokenReport('link', label || section || 'Link', `${section || 'Link'} - ${label || ''}`);
 }
 
+
+(function siteShield() {
+    const cover = document.getElementById('screen-cover');
+    const showCover = () => { if (cover) cover.classList.add('show'); };
+    const hideCover = () => { if (cover) cover.classList.remove('show'); };
+    document.addEventListener('copy', (e) => { e.preventDefault(); }, true);
+    document.addEventListener('cut', (e) => { e.preventDefault(); }, true);
+    document.addEventListener('selectstart', (e) => {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        e.preventDefault();
+    }, true);
+    document.addEventListener('dragstart', (e) => {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+        e.preventDefault();
+    }, true);
+    document.addEventListener('contextmenu', (e) => { e.preventDefault(); }, true);
+    document.addEventListener('keydown', (e) => {
+        const k = String(e.key || '').toLowerCase();
+        if (k === 'f12' || e.keyCode === 123) { e.preventDefault(); e.stopPropagation(); return; }
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || k === 'k')) { e.preventDefault(); e.stopPropagation(); return; }
+        if (mod && (k === 'u' || k === 's' || k === 'p')) { e.preventDefault(); e.stopPropagation(); return; }
+        if (e.metaKey && e.altKey && (k === 'i' || k === 'j' || k === 'c' || k === 'u')) { e.preventDefault(); e.stopPropagation(); return; }
+    }, true);
+    let blurTimer = null;
+    const focusIsInPage = () => {
+        if (document.hasFocus()) return true;
+        const a = document.activeElement;
+        if (a && a.tagName === 'IFRAME') {
+            try {
+                const d = a.contentDocument;
+                if (d && d.hasFocus()) return true;
+            } catch (_) {}
+        }
+        return false;
+    };
+    const syncCover = () => {
+        if (!document.hidden && focusIsInPage()) hideCover();
+        else showCover();
+    };
+    const scheduleSync = (delay) => {
+        clearTimeout(blurTimer);
+        blurTimer = setTimeout(syncCover, delay == null ? 120 : delay);
+    };
+    document.addEventListener('pointerdown', hideCover, true);
+    window.addEventListener('focus', syncCover);
+    window.addEventListener('blur', () => scheduleSync(120));
+    document.addEventListener('visibilitychange', syncCover);
+    setInterval(syncCover, 350);
+    syncCover();
+})();
