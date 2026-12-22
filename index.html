@@ -89,7 +89,7 @@
                 <input type="text" class="ios-input hidden" id="gate-username" placeholder="Username (3-20 letters, numbers or _)" autocomplete="username" autocapitalize="none" spellcheck="false">
                 <input type="text" class="ios-input" id="gate-identifier" placeholder="Username, @zynkos.me, or Email" autocomplete="username" autocapitalize="none" spellcheck="false">
                 <input type="password" class="ios-input" id="gate-password" placeholder="Password (at least 6 characters)" autocomplete="current-password">
-                <div class="auth-forgot-row"><button type="button" class="ios-link-btn auth-forgot-link" id="gate-forgot-btn" onclick="showGateForgotPassword()">Forgot password?</button></div>
+                <div class="auth-forgot-row"><button type="button" class="ios-link-btn auth-forgot-link" id="gate-forgot-btn" onclick="showGateForgotPassword()">Forgot password?</button><button type="button" class="ios-link-btn auth-forgot-link" id="gate-appeal-btn" onclick="showGateBanAppeal()">Appeal a ban</button></div>
                 <label class="auth-remember" id="gate-remember-row"><input type="checkbox" id="gate-remember" checked> <span>Remember me on this device</span></label>
                 <label class="auth-consent hidden" id="gate-consent-row"><input type="checkbox" id="gate-consent"> <span>I am 13 or older and agree to the Privacy Policy and Terms.</span></label>
                 <div class="auth-message hidden" id="gate-message" role="alert"></div>
@@ -102,6 +102,16 @@
                 <div class="auth-message hidden" id="gate-reset-msg" role="alert"></div>
                 <button type="button" class="ios-btn full" id="gate-reset-send-btn" onclick="sendGatePasswordReset()">Send Reset Email</button>
                 <button type="button" class="ios-link-btn auth-reset-back" onclick="hideGateForgotPassword()">Back to Sign In</button>
+            </div>
+            <div class="auth-reset-panel hidden" id="gate-appeal-panel">
+                <h3 class="auth-reset-title">Appeal a Ban</h3>
+                <p class="dim-text auth-reset-note">Banned or suspended? Tell the staff what happened. Your appeal goes to the Staff Desk, even when you cannot sign in.</p>
+                <input type="text" class="ios-input" id="gate-appeal-identifier" placeholder="Your username, @zynkos.me or account email" autocomplete="username" autocapitalize="none" spellcheck="false">
+                <textarea class="ios-input ios-textarea" id="gate-appeal-message" maxlength="500" placeholder="Why should the staff remove the ban? Add details here." style="min-height:100px;"></textarea>
+                <input type="email" class="ios-input" id="gate-appeal-contact" placeholder="Contact email (optional)" autocomplete="email" autocapitalize="none" spellcheck="false">
+                <div class="auth-message hidden" id="gate-appeal-msg" role="alert"></div>
+                <button type="button" class="ios-btn full" id="gate-appeal-send-btn" onclick="sendGateBanAppeal()">Send Appeal to Staff</button>
+                <button type="button" class="ios-link-btn auth-reset-back" onclick="hideGateBanAppeal()">Back to Sign In</button>
             </div>
             <button type="button" class="ios-link-btn hidden" id="gate-resend-btn" onclick="resendVerificationEmail()">Resend verification email</button>
             <button type="button" class="ios-link-btn auth-legal-link" onclick="document.getElementById('gate-legal').classList.toggle('hidden')">Privacy Policy &amp; Terms</button>
@@ -1572,15 +1582,26 @@
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
             <h2>Staff Desk</h2>
-            <button class="back-btn" onclick="loadReports()">Refresh</button>
+            <button class="back-btn" onclick="refreshStaffDesk()">Refresh</button>
         </div>
-        <div class="chat-channels-bar">
-            <button class="ch-pill active" id="rep-filter-open" onclick="setReportFilter('open')">Open</button>
-            <button class="ch-pill" id="rep-filter-closed" onclick="setReportFilter('closed')">Closed</button>
-            <button class="ch-pill" id="rep-filter-all" onclick="setReportFilter('all')">All</button>
+        <div class="tab-bar">
+            <button class="tab-btn active" id="staff-tab-reports" onclick="switchStaffTab('reports')">Reports</button>
+            <button class="tab-btn" id="staff-tab-moderation" onclick="switchStaffTab('moderation')">Moderation</button>
         </div>
-        <div class="app-body">
-            <div id="reports-root"></div>
+        <div id="staff-view-reports">
+            <div class="chat-channels-bar">
+                <button class="ch-pill active" id="rep-filter-open" onclick="setReportFilter('open')">Open</button>
+                <button class="ch-pill" id="rep-filter-closed" onclick="setReportFilter('closed')">Closed</button>
+                <button class="ch-pill" id="rep-filter-all" onclick="setReportFilter('all')">All</button>
+            </div>
+            <div class="app-body">
+                <div id="reports-root"></div>
+            </div>
+        </div>
+        <div id="staff-view-moderation" class="hidden">
+            <div class="app-body">
+                <div id="staff-mod-root"></div>
+            </div>
         </div>
     </section>
 
