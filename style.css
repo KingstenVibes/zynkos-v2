@@ -35,6 +35,7 @@ body.wall-emerald { --wave-base: #061a14; --wave-1: #0b2b21; --wave-2: #135440; 
 body.wall-sunset { --wave-base: #1f0c14; --wave-1: #2e121e; --wave-2: #7c2d3e; --wave-3: #fb7185; --logo-cutout: #fda4af; }
 body.wall-obsidian { --wave-base: #0b0d12; --wave-1: #141821; --wave-2: #272e3f; --wave-3: #64748b; --logo-cutout: #94a3b8; }
 body.wall-indigo { --wave-base: #0c0a24; --wave-1: #17133d; --wave-2: #312e81; --wave-3: #818cf8; --logo-cutout: #a5b4fc; }
+body.wall-beta { --wave-base: #04191c; --wave-1: #08343a; --wave-2: #0e7490; --wave-3: #5eead4; --logo-cutout: #99f6e4; }
 
 .brightness-overlay { position: fixed; inset: 0; z-index: 9999; background: #000000; opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
 
@@ -257,6 +258,7 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .swatch.sunset { background: linear-gradient(135deg, #2e121e, #fb7185); }
 .swatch.obsidian { background: linear-gradient(135deg, #141821, #64748b); }
 .swatch.indigo { background: linear-gradient(135deg, #17133d, #818cf8); }
+.swatch.beta { background: linear-gradient(135deg, #08343a, #5eead4); }
 
 .calc-layout { display: flex; flex-direction: column; justify-content: flex-end; max-width: 400px; }
 .calc-display { font-size: 56px; font-weight: 300; text-align: right; padding: 12px 10px; overflow: hidden; text-overflow: ellipsis; }
@@ -304,3 +306,38 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .home-indicator-area { position: fixed; bottom: 0; left: 0; right: 0; height: 32px; display: flex; justify-content: center; align-items: center; z-index: 950; cursor: grab; touch-action: none; }
 .home-indicator { width: 142px; height: 5px; background: #ffffff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); transition: transform 0.18s ease, width 0.18s ease; }
 .home-indicator-area:hover .home-indicator, .home-indicator-area:active .home-indicator { width: 158px; transform: translateY(-2px); }
+
+.beta-corner-tag { position: fixed; right: 14px; bottom: 38px; z-index: 120; padding: 5px 11px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.6px; background: linear-gradient(120deg, #5eead4, #0ea5e9); color: #04212b; border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4); cursor: pointer; }
+body.auth-locked .beta-corner-tag { display: none; }
+body.app-open .beta-corner-tag { display: none; }
+body.potato-mode .beta-corner-tag { box-shadow: none; }
+.changelog-body h3 { letter-spacing: -0.3px; }
+.changelog-list { list-style: none; display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+.changelog-list li { font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 10px 12px; }
+.changelog-list li b { color: #ffffff; }
+.beta-tester-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.3px; background: linear-gradient(120deg, #5eead4, #0ea5e9); color: #04212b; box-shadow: 0 0 10px rgba(45, 212, 191, 0.55); }
+
+body.potato-mode *, body.potato-mode *::before, body.potato-mode *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; }
+body.potato-mode .paper-wave { display: none; }
+body.potato-mode .wallpaper-layer { background: var(--wave-base); }
+body.potato-mode .app-window { background: #0b0e1a; }
+body.potato-mode .app-window.closing { opacity: 0; }
+body.potato-mode .glass-card, body.potato-mode .glass-list, body.potato-mode .glass-dock, body.potato-mode .glass-widget, body.potato-mode .cc-tile { background: rgba(255, 255, 255, 0.08); }
+body.potato-mode .profile-modal { background: rgba(4, 6, 12, 0.9); }
+body.potato-mode .cc-backdrop { background: rgba(0, 0, 0, 0.6); }
+
+html body, html body * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+html body input, html body textarea, html body [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
+img, svg { -webkit-user-drag: none; }
+.screen-cover { position: fixed; inset: 0; z-index: 2147483647; display: none; align-items: center; justify-content: center; color: #ffffff; background: radial-gradient(circle at 22% 18%, rgba(124, 92, 255, 0.42), transparent 46%), radial-gradient(circle at 82% 84%, rgba(34, 211, 238, 0.32), transparent 48%), linear-gradient(145deg, rgba(22, 26, 48, 0.62), rgba(8, 10, 22, 0.74)); backdrop-filter: blur(36px) saturate(160%); -webkit-backdrop-filter: blur(36px) saturate(160%); }
+.screen-cover::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), transparent 36%); }
+.screen-cover.show { display: flex; }
+.screen-cover-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: 0.4px; padding: 30px 42px 24px; border-radius: 30px; background: linear-gradient(155deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)); border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 30px 70px rgba(0, 0, 0, 0.45); backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); animation: coverCardIn 0.35s var(--spring); }
+.screen-cover-inner svg { filter: drop-shadow(0 8px 22px rgba(99, 102, 241, 0.55)); }
+.screen-cover-sub { font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); }
+@keyframes coverCardIn { 0% { opacity: 0; transform: scale(0.94) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+body.cover-invisible .screen-cover { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; opacity: 0; }
+body.cover-invisible .screen-cover::before { display: none; }
+body.cover-invisible .screen-cover-inner { display: none; animation: none; }
+body.potato-mode .screen-cover { background: #0b0d17; }
+@media print { html, body { display: none !important; } }
