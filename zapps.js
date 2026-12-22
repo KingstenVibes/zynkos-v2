@@ -156,39 +156,73 @@ window.ZynkUpdates = {
     get version() { return zynkosCurrentVersion; },
     get entries() { return zynkosCustomLog.slice(); },
     icons: zynkosDefaultIcons,
-    async refresh() {
+    async fetchServerEntries() {
+        if (typeof sbClient === 'undefined' || !sbClient) return { ok: false, rows: [], error: 'Sign-in service is not connected.' };
         try {
-            if (typeof sbClient === 'undefined' || !sbClient || typeof sbClient.rpc !== 'function') return false;
-            const { data, error } = await sbClient.rpc('site_config_get');
-            if (error || !data || typeof data !== 'object') return false;
-            if (data.site_version) {
-                applySiteVersion(String(data.site_version));
-                try { localStorage.setItem('zynkos_site_version', zynkosCurrentVersion); } catch (_) {}
-            }
-            if (data.update_log) {
-                try { zynkosCustomLog = normalizeUpdateLog(JSON.parse(String(data.update_log))); } catch (_) {}
+            const { data, error } = await sbClient.from('site_updates').select('id, title, body, version, date_text, icon, created_at').order('created_at', { ascending: false }).limit(40);
+            if (error) return { ok: false, rows: [], error: error.message || 'Could not load the update log.' };
+            return { ok: true, rows: Array.isArray(data) ? data : [], error: '' };
+        } catch (e) {
+            return { ok: false, rows: [], error: (e && e.message) || 'Could not load the update log.' };
+        }
+    },
+    async refresh() {
+        let any = false;
+        let entriesFromTable = false;
+        try {
+            const got = await this.fetchServerEntries();
+            if (got.ok) {
+                any = true;
+                if (got.rows.length) {
+                    zynkosCustomLog = normalizeUpdateLog(got.rows.map(r => ({ id: r.id, title: r.title, text: r.body, version: r.version, date: r.date_text, icon: r.icon })));
+                    try { localStorage.setItem('zynkos_update_log', JSON.stringify(zynkosCustomLog)); } catch (_) {}
+                    entriesFromTable = true;
+                }
                 renderCustomUpdateLog();
-                try { localStorage.setItem('zynkos_update_log', JSON.stringify(zynkosCustomLog)); } catch (_) {}
             }
-            return true;
-        } catch (_) { return false; }
+        } catch (_) {}
+        try {
+            if (typeof sbClient !== 'undefined' && sbClient && typeof sbClient.rpc === 'function') {
+                const { data, error } = await sbClient.rpc('site_config_get');
+                if (!error && data && typeof data === 'object') {
+                    any = true;
+                    if (data.site_version) {
+                        applySiteVersion(String(data.site_version));
+                        try { localStorage.setItem('zynkos_site_version', zynkosCurrentVersion); } catch (_) {}
+                    }
+                    if (!entriesFromTable && data.update_log) {
+                        try {
+                            const legacy = normalizeUpdateLog(JSON.parse(String(data.update_log)));
+                            if (legacy.length) {
+                                zynkosCustomLog = legacy;
+                                renderCustomUpdateLog();
+                                try { localStorage.setItem('zynkos_update_log', JSON.stringify(zynkosCustomLog)); } catch (_) {}
+                            }
+                        } catch (_) {}
+                    }
+                }
+            }
+        } catch (_) {}
+        return any;
     },
     async saveConfig(key, value) {
         try {
             if (typeof sbClient !== 'undefined' && sbClient && typeof sbClient.rpc === 'function') {
                 const { error } = await sbClient.rpc('owner_set_site_config', { p_key: key, p_value: value });
-                if (!error) return { ok: true };
+                if (!error) return { ok: true, error: '' };
+                return { ok: false, error: (error && error.message) || 'Could not save.' };
             }
-        } catch (_) {}
-        return { ok: false };
+        } catch (e) { return { ok: false, error: (e && e.message) || 'Could not save.' }; }
+        return { ok: false, error: 'Sign-in service is not connected.' };
     },
     async setVersion(v) {
         const clean = String(v || '').trim().replace(/^v/i, '');
         if (!/^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$/.test(clean)) return { ok: false, message: 'Use a version like 2.8.1 or 3.0.0.' };
+        const r = await this.saveConfig('site_version', clean);
+        if (!r.ok) return { ok: false, shared: false, message: (r.error || 'Could not save the version.') + ' Run the latest supabase-setup.sql in Supabase and try again.' };
         applySiteVersion(clean);
         try { localStorage.setItem('zynkos_site_version', clean); } catch (_) {}
-        const r = await this.saveConfig('site_version', clean);
-        return { ok: true, shared: r.ok, version: clean };
+        return { ok: true, shared: true, version: clean };
     },
     async addEntry(entry) {
         const clean = {
@@ -203,15 +237,46 @@ window.ZynkUpdates = {
         zynkosCustomLog = normalizeUpdateLog([clean, ...zynkosCustomLog]);
         renderCustomUpdateLog();
         try { localStorage.setItem('zynkos_update_log', JSON.stringify(zynkosCustomLog)); } catch (_) {}
-        const r = await this.saveConfig('update_log', JSON.stringify(zynkosCustomLog));
-        return { ok: true, shared: r.ok, entry: clean };
+        let shared = false;
+        let errMsg = '';
+        try {
+            if (typeof sbClient !== 'undefined' && sbClient) {
+                const { error } = await sbClient.from('site_updates').insert({
+                    id: clean.id,
+                    title: clean.title,
+                    body: clean.text,
+                    version: clean.version,
+                    date_text: clean.date,
+                    icon: clean.icon
+                });
+                if (!error) shared = true;
+                else errMsg = error.message || '';
+            }
+        } catch (e) { errMsg = (e && e.message) || errMsg; }
+        if (!shared) {
+            const r = await this.saveConfig('update_log', JSON.stringify(zynkosCustomLog));
+            if (r.ok) shared = true;
+            else errMsg = r.error || errMsg;
+        }
+        return { ok: true, shared: shared, message: shared ? '' : (errMsg || 'Run the latest supabase-setup.sql in Supabase.'), entry: clean };
     },
     async removeEntry(id) {
         zynkosCustomLog = zynkosCustomLog.filter(e => String(e.id) !== String(id));
         renderCustomUpdateLog();
         try { localStorage.setItem('zynkos_update_log', JSON.stringify(zynkosCustomLog)); } catch (_) {}
+        let shared = false;
+        let errMsg = '';
+        try {
+            if (typeof sbClient !== 'undefined' && sbClient) {
+                const del = await sbClient.from('site_updates').delete().eq('id', String(id));
+                if (!del.error) shared = true;
+                else errMsg = del.error.message || '';
+            }
+        } catch (e) { errMsg = (e && e.message) || errMsg; }
         const r = await this.saveConfig('update_log', JSON.stringify(zynkosCustomLog));
-        return { ok: true, shared: r.ok };
+        if (r.ok) shared = true;
+        else if (!shared) errMsg = r.error || errMsg;
+        return { ok: true, shared: shared, message: shared ? '' : (errMsg || 'Could not remove the entry.') };
     }
 };
 
