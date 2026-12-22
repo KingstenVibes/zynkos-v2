@@ -12,9 +12,9 @@ let currentTrackIndex = 0;
 let notifTimeout = null;
 let lastNotifApp = 'messages';
 let soundEnabled = localStorage.getItem('zynkos_sound') !== 'false';
-let lowPowerMode = false;
-let currentBrightness = 100;
-let masterVolume = 0.8;
+let lowPowerMode = localStorage.getItem('zynkos_lpm') === 'true';
+let currentBrightness = Math.max(25, Math.min(100, Number(localStorage.getItem('zynkos_brightness')) || 100));
+let masterVolume = Math.max(0, Math.min(1, localStorage.getItem('zynkos_volume') == null ? 0.8 : Number(localStorage.getItem('zynkos_volume')) / 100));
 let zynkCloudConnected = true;
 let audioCtx = null;
 let musicInterval = null;
@@ -29,15 +29,15 @@ let audioTrackUrl = '';
 
 const tracks = [
     {
-        title: 'Chill Lo-Fi ',
-        artist: 'ZynkOS Radio • by KingstenVibes',
+        title: 'Chill Lo-Fi Study',
+        artist: 'ZynkOS Radio • Synthesized in-browser',
         bass: 110,
         chords: [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 349.23], [196, 246.94, 293.66, 392], [164.81, 196, 246.94, 329.63]],
         lead: [659.25, 587.33, 523.25, 493.88, 523.25, 659.25, 783.99, 659.25]
     },
     {
         title: 'Midnight Rain Ambient',
-        artist: 'ZynkOS Radio • by Alex',
+        artist: 'ZynkOS Radio • Synthesized in-browser',
         bass: 130.81,
         chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23], [196, 246.94, 392, 493.88]],
         lead: [783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 880, 783.99]
@@ -113,11 +113,15 @@ function setSystemVolume(val) {
     const num = Number(val);
     masterVolume = Math.max(0, Math.min(1, num / 100));
     lofiAudioEl.volume = masterVolume;
+    try { localStorage.setItem('zynkos_volume', String(Math.round(masterVolume * 100))); } catch (_) {}
     const fill = document.getElementById('cc-vol-fill');
     if (fill) fill.style.height = num + '%';
+    const lbl = document.getElementById('cc-vol-pct');
+    if (lbl) lbl.textContent = Math.round(num) + '%';
 }
 
 function playUiTap() {
+    if (typeof hapticTap === 'function') hapticTap();
     if (!soundEnabled || masterVolume <= 0) return;
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -169,7 +173,10 @@ function toggleSoundEffects() {
 function toggleLowPowerMode() {
     playUiTap();
     lowPowerMode = !lowPowerMode;
+    try { localStorage.setItem('zynkos_lpm', String(lowPowerMode)); } catch (_) {}
     document.getElementById('lpm-status-lbl').textContent = lowPowerMode ? 'On' : 'Off';
+    const ccLpm = document.getElementById('cc-lpm');
+    if (ccLpm) ccLpm.classList.toggle('active', lowPowerMode);
     document.getElementById('battery-fill').classList.toggle('lpm', lowPowerMode);
     if (lowPowerMode) {
         if (typeof openAppsStack !== 'undefined') {
@@ -236,23 +243,24 @@ function toggleZynkCloudNetwork() {
 }
 function playChargingDing() {
     if (!soundEnabled || masterVolume <= 0) return;
+    if (typeof getPref === 'function' && !getPref('chargingSound')) return;
     const ctx = getAudioContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const notes = [1318.5, 1046.5, 1567.98, 1318.5, 2093, 1567.98];
     notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-        const start = now + idx * 0.055;
+        const start = now + idx * 0.085;
         osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.08 * masterVolume, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.65);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.1 * masterVolume, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0004, start + 0.9);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + 0.68);
+        osc.stop(start + 0.95);
     });
 }
 
@@ -328,7 +336,8 @@ function setSystemTimezone(tz) {
 
 function updateSystemClock() {
     const now = new Date();
-    const opts = { hour: 'numeric', minute: '2-digit' };
+    const use24 = typeof getPref === 'function' && getPref('clock24');
+    const opts = use24 ? { hour: '2-digit', minute: '2-digit', hour12: false } : { hour: 'numeric', minute: '2-digit' };
     if (systemTimezone !== 'auto') opts.timeZone = systemTimezone;
     const timeStr = now.toLocaleTimeString([], opts);
     document.getElementById('sb-time').textContent = timeStr;
@@ -361,11 +370,14 @@ function setScreenBrightness(val) {
     const num = Number(val);
     currentBrightness = num;
     const darkness = ((100 - num) / 100) * 0.72;
+    try { localStorage.setItem('zynkos_brightness', String(Math.round(num))); } catch (_) {}
     document.getElementById('brightness-overlay').style.opacity = darkness.toFixed(2);
     const range = document.getElementById('set-brightness-range');
     if (range) range.value = num;
     const fill = document.getElementById('cc-bright-fill');
     if (fill) fill.style.height = num + '%';
+    const lbl = document.getElementById('cc-bright-pct');
+    if (lbl) lbl.textContent = Math.round(num) + '%';
 }
 
 async function openAboutBlankCloak() {
@@ -423,6 +435,18 @@ function clearNotifHistory() {
 
 function updateIdlePillState() {
     const hasTimer = timerRunning;
+    const callLive = typeof callState !== 'undefined' && (callState === 'connected' || callState === 'outgoing' || callState === 'connecting');
+    const callPill = document.getElementById('di-call-pill');
+    if (callLive) {
+        island.classList.add('live-pill');
+        diLens.classList.add('hidden');
+        diMiniArt.classList.add('hidden');
+        diMiniEq.classList.add('hidden');
+        diTimerPill.classList.add('hidden');
+        if (callPill) callPill.classList.remove('hidden');
+        return;
+    }
+    if (callPill) callPill.classList.add('hidden');
     if (isPlaying || hasTimer) {
         island.classList.add('live-pill');
         diLens.classList.add('hidden');
@@ -438,8 +462,47 @@ function updateIdlePillState() {
     }
 }
 
+let islandConfirmResolve = null;
+let islandConfirmTimer = null;
+
+function islandConfirm(title, body, okLabel, denyLabel, opts) {
+    opts = opts || {};
+    return new Promise((resolve) => {
+        if (islandConfirmResolve) { const prev = islandConfirmResolve; islandConfirmResolve = null; prev(false); }
+        clearTimeout(notifTimeout);
+        clearTimeout(islandConfirmTimer);
+        islandConfirmResolve = resolve;
+        const kicker = document.getElementById('di-confirm-kicker');
+        const titleEl = document.getElementById('di-confirm-title');
+        const bodyEl = document.getElementById('di-confirm-body');
+        const ok = document.getElementById('di-confirm-ok');
+        const deny = document.getElementById('di-confirm-deny');
+        if (kicker) kicker.textContent = opts.kicker || 'ZYNKOS • CONFIRM';
+        if (titleEl) titleEl.textContent = title || 'Are you sure?';
+        if (bodyEl) bodyEl.textContent = body || '';
+        if (ok) ok.textContent = okLabel || 'Confirm';
+        if (deny) deny.textContent = denyLabel || 'Deny';
+        island.classList.remove('notif-open', 'music-open', 'call-open', 'live-pill');
+        island.classList.add('confirm-open');
+        islandConfirmTimer = setTimeout(() => islandConfirmAnswer(false), 12000);
+    });
+}
+
+function islandConfirmAnswer(answer) {
+    if (!island.classList.contains('confirm-open')) return;
+    clearTimeout(islandConfirmTimer);
+    islandConfirmTimer = null;
+    island.classList.remove('confirm-open');
+    const resolve = islandConfirmResolve;
+    islandConfirmResolve = null;
+    resetIsland();
+    if (answer) playUiTap();
+    if (resolve) resolve(Boolean(answer));
+}
+
 function resetIsland() {
-    island.classList.remove('notif-open', 'music-open');
+    island.classList.remove('notif-open', 'music-open', 'call-open', 'confirm-open');
+    if (typeof restoreCallIsland === 'function') { restoreCallIsland(); return; }
     updateIdlePillState();
 }
 
@@ -448,11 +511,13 @@ function triggerNotification(title, body, targetApp = 'messages') {
     lastNotifApp = targetApp;
     playChime();
 
-    notifHistory.unshift({ title, body, time: Date.now() });
+    notifHistory.unshift({ title, body, time: Date.now(), app: targetApp });
     notifHistory = notifHistory.slice(0, 25);
-    localStorage.setItem('zynkos_notifs', JSON.stringify(notifHistory));
+    try { localStorage.setItem('zynkos_notifs', JSON.stringify(notifHistory)); } catch (_) {}
     renderNotifHistory();
+    if (typeof renderLockNotifs === 'function') renderLockNotifs();
 
+    if (typeof isNotifAllowed === 'function' && !isNotifAllowed(targetApp)) return;
     if (doNotDisturb) return;
     document.getElementById('di-notif-title').textContent = title;
     document.getElementById('di-notif-body').textContent = body;
@@ -480,6 +545,12 @@ function minimizeMusicToIsland() {
 }
 
 island.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.di-confirm-view')) return;
+    if (island.classList.contains('confirm-open')) return;
+    if (typeof callState !== 'undefined' && callState !== 'idle' && callState !== 'incoming') {
+        if (!e.target.closest('button') && typeof expandCallFromIsland === 'function') expandCallFromIsland();
+        return;
+    }
     if (island.classList.contains('music-open')) {
         if (!e.target.closest('button')) resetIsland();
     } else if (island.classList.contains('notif-open')) {
@@ -798,7 +869,9 @@ const appMetaMap = {
     mail: { name: 'ZynkMail', grad: 'mail-grad', svg: '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>' },
     phone: { name: 'Phone', grad: 'phone-grad', svg: '<path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>' },
     browser: { name: 'ZynkBrowser', grad: 'safari-grad', svg: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/>' },
-    appstore: { name: 'ZynkStore', grad: 'store-grad', svg: '<path d="M12 3L4 19h3l1.5-3h7l1.5 3h3L12 3zm-2.2 10L12 8.4 14.2 13H9.8z"/>' },
+    appstore: { name: 'App Store', grad: 'store-grad', svg: '<path d="M12 3L4 19h3l1.5-3h7l1.5 3h3L12 3zm-2.2 10L12 8.4 14.2 13H9.8z"/>' },
+    files: { name: 'Files', grad: 'files-grad', svg: '<path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>' },
+    cosmetics: { name: 'Cosmetics', grad: 'cosmetics-grad', svg: '<path d="M12 2l2.4 5.4L20 8l-4 3.8.9 5.7L12 14.8 7.1 17.5 8 11.8 4 8l5.6-.6L12 2z"/>' },
     arcade: { name: 'ZynkArcade', grad: 'arcade-grad', svg: '<path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>' },
     weather: { name: 'Weather', grad: 'weather-grad', svg: '<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z"/>' },
     notes: { name: 'Notes', grad: 'notes-grad', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"/>' },
@@ -856,8 +929,8 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
-const STORE_APP_IDS = ['messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
-const STORE_SUBS = { messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice and video calls', browser: 'Search with zHorizon', arcade: '22 games, including animalcrossingwildworld', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes on this device', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos', beta: 'Beta Tester feedback lab' };
+const STORE_APP_IDS = ['files', 'cosmetics', 'messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
+const STORE_SUBS = { files: 'zCloud Drive, Photos, Apps and Recents', cosmetics: 'Frames, colors and paid animated wallpapers', messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice calls, FaceTime and keypad', browser: 'DuckDuckGo search, AI overview and proxy pages', arcade: '25 games, including Animal Crossing - Wild World (USA)', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes like iOS Notes', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos or Files', beta: 'Beta Tester feedback lab' };
 let storeTab = 'today';
 let storeQuery = '';
 
@@ -883,11 +956,15 @@ function setStoreQuery(q) {
 function storeRowHtml(id) {
     const meta = appMetaMap[id];
     if (!meta) return '';
-    return `<button class="as-row" onclick="openApp('${id}')">
-        <span class="app-squircle ${meta.grad} as-icon"><svg viewBox="0 0 24 24" fill="white">${meta.svg}</svg></span>
-        <span class="as-row-text"><b>${escapeHtml(meta.name)}</b><small>${escapeHtml(STORE_SUBS[id] || 'ZynkOS app')}</small></span>
-        <span class="as-get">OPEN</span>
-    </button>`;
+    const installed = typeof isAppInstalled === 'function' ? isAppInstalled(id) : true;
+    return `<div class="as-row-wrap">
+        <button class="as-row" onclick="storeOpenApp('${id}')">
+            <span class="app-squircle ${meta.grad} as-icon"><svg viewBox="0 0 24 24" fill="white">${meta.svg}</svg></span>
+            <span class="as-row-text"><b>${escapeHtml(meta.name)}</b><small>${escapeHtml(STORE_SUBS[id] || 'ZynkOS app')}</small></span>
+            <span class="as-get">${installed ? 'OPEN' : 'GET'}</span>
+        </button>
+        <button class="as-save-btn" title="Save app to Files" aria-label="Save app to Files" onclick="saveAppToFiles('${id}')"><i class="fi fi-rr-folder-download"></i></button>
+    </div>`;
 }
 function renderAppStore() {
     const root = document.getElementById('appstore-root');
@@ -907,13 +984,13 @@ function renderStoreBody() {
     if (storeTab === 'today') {
         const hero = `<div class="as-hero" onclick="openApp('arcade'); if (window.ZA) ZA.play('animalcrossingwildworld')">
             <div class="as-hero-kicker">FEATURED GAME</div>
-            <div class="as-hero-title">animalcrossingwildworld</div>
+            <div class="as-hero-title">Animal Crossing - Wild World (USA)</div>
             <div class="as-hero-sub">Animal Crossing - Wild World (USA) for Nintendo DS, now inside ZynkArcade.</div>
             <span class="as-get light">PLAY</span>
         </div>`;
         const card2 = `<div class="as-card" onclick="openApp('arcade')">
             <div class="as-card-emoji"><i class="fi fi-rr-gamepad"></i></div>
-            <div class="as-card-text"><b>22 arcade games</b><small>Chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
+            <div class="as-card-text"><b>25 arcade games</b><small>Chess, checkers, UNO-style cards, Connect Four, 2048, hangman, minesweeper and more. Most games have their own leaderboard.</small></div>
             <span class="as-get">OPEN</span>
         </div>`;
         const card3 = `<div class="as-card" onclick="openApp('music')">
@@ -923,7 +1000,7 @@ function renderStoreBody() {
         </div>`;
         body.innerHTML = `<div class="as-section-title">Today</div>${hero}${card2}${card3}
             <div class="as-section-title">Popular Apps</div>
-            <div class="as-list">${STORE_APP_IDS.slice(0, 9).filter(storeAllowed).map(storeRowHtml).join('')}</div>`;
+            <div class="as-list">${STORE_APP_IDS.slice(0, 12).filter(storeAllowed).map(storeRowHtml).join('')}</div>`;
         return;
     }
     if (storeTab === 'apps') {
@@ -938,17 +1015,17 @@ function renderStoreBody() {
     body.innerHTML = `
         <div class="as-hero arcade" onclick="openApp('arcade'); if (window.ZA) ZA.play('${featured ? featured.id : 'volt-dove'}')">
             <div class="as-hero-kicker">GET • FREE</div>
-            <div class="as-hero-title">${featured ? featured.emoji + ' ' + featured.name : 'ZynkArcade'}</div>
+            <div class="as-hero-title">${featured ? '<i class="fi ' + featured.icon + '"></i> ' + escapeHtml(featured.name) : 'ZynkArcade'}</div>
             <div class="as-hero-sub">Animal Crossing - Wild World (USA). Runs inside the arcade.</div>
             <span class="as-get light">GET</span>
         </div>
         <div class="as-section-title">Arcade Games (${games.length})</div>
         <div class="as-list">${games.map(g => `<button class="as-row" onclick="openApp('arcade'); if (window.ZA) ZA.play('${g.id}')">
-            <span class="as-icon as-game-icon" style="background:${g.tint}">${g.emoji}</span>
+            <span class="as-icon as-game-icon" style="background:${g.tint}"><i class="fi ${g.icon}"></i></span>
             <span class="as-row-text"><b>${escapeHtml(g.name)}</b><small>${escapeHtml(g.desc)}</small></span>
             <span class="as-get">${g.external ? 'GET' : 'PLAY'}</span>
         </button>`).join('')}</div>
-        <div class="mini-note" style="margin-top:10px;">Pick PLAY to open a game. GET opens animalcrossingwildworld. Most games have their own leaderboard inside ZynkArcade.</div>`;
+        <div class="mini-note" style="margin-top:10px;">Pick PLAY to open a game. Every arcade game has levels and its own leaderboard inside ZynkArcade. GET opens external web games.</div>`;
 }
 renderAppStore();
 
@@ -1010,6 +1087,7 @@ function animateAppClose(el, origin) {
 function openApp(appId) {
     playUiTap();
     closeAppSwitcher();
+    if (document.body.classList.contains('home-editing')) return;
 
     if (appId === 'admin' && !(typeof canUseAdminPanel === 'function' && canUseAdminPanel())) {
         triggerNotification('Admin Panel', 'Only the Founder can open the Admin Panel.', 'admin');
@@ -1023,6 +1101,7 @@ function openApp(appId) {
         triggerNotification('Beta Lab', 'Only Beta Testers and staff can open the Beta Lab.', 'beta');
         return;
     }
+    if (typeof canSeeAppId === 'function' && !canSeeAppId(appId)) return;
 
     if (appId !== 'camera') stopCameraStream();
 
@@ -1047,6 +1126,8 @@ function openApp(appId) {
         if (appId === 'messages') {
             document.getElementById('msg-badge').classList.add('hidden');
             if (typeof unreadCount !== 'undefined') unreadCount = 0;
+            target.classList.remove('chat-open');
+            if (typeof refreshMessagesApp === 'function') refreshMessagesApp();
         }
         if (appId === 'mail') {
             document.getElementById('mail-badge').classList.add('hidden');
@@ -1070,8 +1151,15 @@ function openApp(appId) {
         if (appId === 'arcade' && window.ZA && typeof window.ZA.onAppOpen === 'function') window.ZA.onAppOpen();
         if (appId === 'beta' && typeof renderBetaApp === 'function') renderBetaApp();
         if (appId === 'messages' && typeof autoGrowChatInput === 'function') requestAnimationFrame(autoGrowChatInput);
-        if (appId === 'phone' && typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
+        if (appId === 'phone') {
+            if (typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
+            if (typeof syncPhoneAppView === 'function') syncPhoneAppView();
+        }
+        if (appId === 'files' && typeof renderFilesApp === 'function') renderFilesApp();
+        if (appId === 'cosmetics' && typeof renderCosmeticsApp === 'function') renderCosmeticsApp();
+        if (appId === 'notes' && typeof openNotesApp === 'function') openNotesApp();
         if (appId === 'camera' && !camStream) startCameraStream();
+        if (appId === 'browser' && typeof browserAppOpen === 'function') browserAppOpen();
     }
 }
 
@@ -1091,6 +1179,9 @@ function openSettingsSub(subId) {
         document.body.classList.add('app-open');
         appOpenOrigins[target.id] = origin;
         animateAppOpen(target, origin);
+        if (subId === 'notifications' && typeof renderNotifSettings === 'function') renderNotifSettings();
+        if (subId === 'storage' && typeof renderStorageSettings === 'function') renderStorageSettings();
+        if (subId === 'about' && typeof renderAboutDevice === 'function') renderAboutDevice();
     }
 }
 
@@ -1177,26 +1268,35 @@ function terminateAppFromSwitcher(e, appId) {
 function closeAllRunningApps() { playUiTap(); stopCameraStream(); openAppsStack = []; closeAppSwitcher(); }
 
 const homeBar = document.getElementById('home-indicator-area');
-let barStartY = 0, barActive = false;
-function handleHomeBarStart(y) { barStartY = y; barActive = true; }
-function handleHomeBarEnd(y) {
+let barStartY = 0, barStartX = 0, barActive = false;
+function handleHomeBarStart(y, x) { barStartY = y; barStartX = x || 0; barActive = true; }
+function handleHomeBarEnd(y, x) {
     if (!barActive) return;
     barActive = false;
     const dy = y - barStartY;
+    const dx = Math.abs((x || 0) - barStartX);
     const switcherOpen = !document.getElementById('app-switcher').classList.contains('hidden');
-    if (switcherOpen) { closeAppSwitcher(); return; }
-    if (dy < -24) openAppSwitcher();
-    else closeApp();
+    if (switcherOpen) { if (dy > 24) closeAppSwitcher(); return; }
+    if (document.body.classList.contains('home-editing')) return;
+    const appOpen = Boolean(document.querySelector('.app-window:not(.hidden)'));
+    if (!appOpen) {
+        if (dy < -70 && dx < 60 && openAppsStack.length) openAppSwitcher();
+        return;
+    }
+    if (dy < -34 && dx < 80) openAppSwitcher();
+    else if (Math.abs(dy) < 16) closeApp();
 }
-homeBar.addEventListener('touchstart', (e) => handleHomeBarStart(e.touches[0].clientY), { passive: true });
-homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0].clientY));
-homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY));
-window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY); });
+homeBar.addEventListener('touchstart', (e) => handleHomeBarStart(e.touches[0].clientY, e.touches[0].clientX), { passive: true });
+homeBar.addEventListener('touchend', (e) => handleHomeBarEnd(e.changedTouches[0].clientY, e.changedTouches[0].clientX));
+homeBar.addEventListener('mousedown', (e) => handleHomeBarStart(e.clientY, e.clientX));
+window.addEventListener('mouseup', (e) => { if (barActive) handleHomeBarEnd(e.clientY, e.clientX); });
 
 window.applyWallpaperClass = function(wallClass) {
-    const valid = /^wall-[a-z]+$/;
+    const valid = /^wall-[a-z-]+$/;
     Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
     if (valid.test(wallClass)) document.body.classList.add(wallClass);
+    const fx = /^wall-(rainbow|aurora|nebula|synthwave|matrix|stars|lava|oceanwaves|galaxy|react-aurora|react-rainbow|react-plasma)$/.test(wallClass);
+    document.body.classList.toggle('wall-fx', Boolean(fx) && valid.test(wallClass));
 };
 
 function setBetaWallpaper() {
@@ -1210,6 +1310,10 @@ function setBetaWallpaper() {
 
 function setWallpaper(wallClass) {
     playUiTap();
+    if (typeof canUseWallpaper === 'function' && !canUseWallpaper(wallClass)) {
+        triggerNotification('Cosmetics', 'Buy this wallpaper in the Cosmetics app first', 'profile');
+        return;
+    }
     window.applyWallpaperClass(wallClass);
     localStorage.setItem('zynkos_wall', wallClass);
     if (typeof window.syncProfileSettingsToCloud === 'function') {
@@ -1219,19 +1323,45 @@ function setWallpaper(wallClass) {
 const savedWall = localStorage.getItem('zynkos_wall');
 if (savedWall) window.applyWallpaperClass(savedWall);
 
-function openZHorizonStart() {
-    playUiTap();
-    document.getElementById('browser-url-input').value = '';
-    document.getElementById('zhorizon-start-view').classList.remove('hidden');
-    document.getElementById('safari-results-view').classList.add('hidden');
-    document.getElementById('safari-results-list').innerHTML = '';
-    document.getElementById('safari-query-label').textContent = '';
-}
-
-function quickSafariSearch(term) {
-    document.getElementById('browser-url-input').value = term;
-    searchZynkSafari();
-}
+const BROWSER_TABS_KEY = 'zynkos_browser_tabs_v2';
+const BROWSER_TABS_OLD_KEY = 'zynkos_browser_tabs_v1';
+const BROWSER_HISTORY_KEY = 'zynkos_browser_history_v1';
+const BROWSER_CACHE_KEY = 'zynkos_browser_search_cache_v1';
+const BROWSER_BOOKMARKS_KEY = 'zynkos_browser_bookmarks_v1';
+const BROWSER_MAX_TABS = 8;
+const BROWSER_MAX_VISITS = 200;
+const BROWSER_MAX_CACHE = 30;
+const BROWSER_MAX_BOOKMARKS = 100;
+const BROWSER_ZOOM_STEPS = [50, 75, 90, 100, 110, 125, 150, 175, 200];
+const BROWSER_PROXY = 'https://r.jina.ai/';
+const BROWSER_CACHE_TTL = { all: 15 * 60 * 1000, images: 6 * 60 * 60 * 1000, news: 10 * 60 * 1000 };
+const BROWSER_FILTERS = [
+    { id: 'all', name: 'All' },
+    { id: 'images', name: 'Images' },
+    { id: 'news', name: 'News' }
+];
+const BROWSER_SHORTCUTS = [
+    { name: 'Wikipedia', url: 'https://en.wikipedia.org/', grad: 'linear-gradient(145deg,#94a3b8,#334155)' },
+    { name: 'YouTube', url: 'https://www.youtube.com/', grad: 'linear-gradient(145deg,#f87171,#b91c1c)' },
+    { name: 'Reddit', url: 'https://www.reddit.com/', grad: 'linear-gradient(145deg,#fb923c,#dc2626)' },
+    { name: 'GitHub', url: 'https://github.com/', grad: 'linear-gradient(145deg,#64748b,#0f172a)' },
+    { name: 'BBC News', url: 'https://www.bbc.com/news', grad: 'linear-gradient(145deg,#e879f9,#7e22ce)' },
+    { name: 'Weather', url: 'https://weather.com/', grad: 'linear-gradient(145deg,#38bdf8,#1d4ed8)' },
+    { name: 'Free Books', url: 'https://www.gutenberg.org/', grad: 'linear-gradient(145deg,#34d399,#047857)' },
+    { name: 'Simple Wiki', url: 'https://simple.wikipedia.org/', grad: 'linear-gradient(145deg,#a5b4fc,#4338ca)' }
+];
+let browserTabs = [];
+let browserActiveId = null;
+let browserTabSeq = 0;
+let browserInited = false;
+let browserLoadTimer = null;
+let browserSearchCache = {};
+let browserVisitLog = [];
+let browserPageCache = new Map();
+let browserBookmarks = [];
+let browserSuggestItems = [];
+let browserSuggestIndex = -1;
+let browserFindState = { query: '', hits: [], index: -1 };
 
 function isSafeWebUrl(value) {
     try {
@@ -1242,96 +1372,2592 @@ function isSafeWebUrl(value) {
     }
 }
 
-function renderSafariMessage(list, text) {
-    list.innerHTML = '';
-    const row = document.createElement('div');
-    row.className = 'list-row dim';
-    row.textContent = text;
-    list.appendChild(row);
+function browserHostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./i, ''); } catch (e) { return ''; }
 }
 
-async function searchZynkSafari(e) {
-    if (e) e.preventDefault();
-    const q = document.getElementById('browser-url-input').value.trim();
-    if (!q) { openZHorizonStart(); return; }
-    playUiTap();
+function browserSafeUrl(raw, base) {
+    try {
+        const u = new URL(raw, base || 'https://duckduckgo.com/');
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+        return u.href;
+    } catch (e) {
+        return '';
+    }
+}
 
-    const looksLikeUrl = /^https?:\/\//i.test(q) || (!q.includes(' ') && q.includes('.'));
-    if (looksLikeUrl) {
-        const dest = /^https?:\/\//i.test(q) ? q : 'https://' + q;
-        if (isSafeWebUrl(dest)) window.open(dest, '_blank', 'noopener,noreferrer');
+function browserReadJson(key, fallback) {
+    try {
+        const v = JSON.parse(localStorage.getItem(key) || 'null');
+        return v == null ? fallback : v;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+function browserDecodeHtml(value) {
+    const s = String(value || '');
+    if (s.indexOf('&') < 0) return s;
+    const ta = document.createElement('textarea');
+    ta.innerHTML = s;
+    return ta.value;
+}
+
+function browserFavEl(host, fallbackIcon) {
+    const box = document.createElement('span');
+    box.className = 'browser-fav';
+    if (host) {
+        box.textContent = host.charAt(0).toUpperCase();
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.src = 'https://icons.duckduckgo.com/ip3/' + encodeURIComponent(host) + '.ico';
+        img.addEventListener('load', () => { box.textContent = ''; box.appendChild(img); });
+        img.addEventListener('error', () => img.remove());
+    } else {
+        const i = document.createElement('i');
+        i.className = 'fi ' + (fallbackIcon || 'fi-rr-globe');
+        box.appendChild(i);
+    }
+    return box;
+}
+
+function browserFavHost(tab) {
+    if (tab.mode === 'search') return 'duckduckgo.com';
+    if (tab.mode === 'newtab') return '';
+    return browserHostOf(tab.url);
+}
+
+function browserSpinnerEl(text) {
+    const box = document.createElement('div');
+    box.className = 'bsq-loading';
+    const spin = document.createElement('span');
+    spin.className = 'browser-spinner';
+    const label = document.createElement('span');
+    label.textContent = text || 'Loading…';
+    box.append(spin, label);
+    return box;
+}
+
+function browserCleanMdText(value) {
+    return String(value || '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*\*/g, '')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function browserDecodeDDGUrl(href) {
+    try {
+        const u = new URL(href, 'https://duckduckgo.com/');
+        if (/(^|\.)duckduckgo\.com$/i.test(u.hostname)) {
+            if (/^\/l\//.test(u.pathname)) {
+                const uddg = u.searchParams.get('uddg');
+                if (!uddg) return '';
+                const real = decodeURIComponent(uddg);
+                return isSafeWebUrl(real) ? real : '';
+            }
+            return '';
+        }
+        return isSafeWebUrl(u.href) ? u.href : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function browserParseDDG(markdown) {
+    const lines = String(markdown || '').split(/\r?\n/).map(l => l.trim());
+    const answer = { title: '', text: '', url: '' };
+    const results = [];
+    let cur = null;
+    let inAnswer = false;
+    const finishCur = () => {
+        if (cur && cur.url) results.push({ title: cur.title || cur.url, url: cur.url, snippet: cur.snippet || '', host: browserHostOf(cur.url) });
+        cur = null;
+    };
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line) continue;
+        const ansMatch = !cur && !answer.title ? line.match(/^#\s+\[(.+?)\]\(([^)]+)\)\s*$/) : null;
+        if (ansMatch) {
+            answer.title = browserCleanMdText(ansMatch[1]);
+            answer.url = browserDecodeDDGUrl(ansMatch[2]);
+            inAnswer = true;
+            continue;
+        }
+        const resMatch = line.match(/^##\s+\[(.+?)\]\(([^)]+)\)\s*$/);
+        if (resMatch) {
+            finishCur();
+            inAnswer = false;
+            cur = { title: browserCleanMdText(resMatch[1]), url: browserDecodeDDGUrl(resMatch[2]), snippet: '' };
+            continue;
+        }
+        if (inAnswer) {
+            if (line.startsWith('[![') || line.startsWith('![')) continue;
+            if (!answer.text) {
+                const t = browserCleanMdText(line);
+                if (t && t.length > 12) answer.text = t;
+            }
+            continue;
+        }
+        if (cur && !cur.snippet) {
+            if (line.startsWith('[![') || line.startsWith('![')) continue;
+            const single = line.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+            if (single && !/\s/.test(single[1]) && /^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(single[1])) continue;
+            const t = browserCleanMdText(line);
+            if (t && t !== cur.title) cur.snippet = t;
+        }
+    }
+    finishCur();
+    if (answer.title || answer.text) answer.host = answer.url ? browserHostOf(answer.url) : '';
+    return { answer: (answer.title || answer.text) ? answer : null, results };
+}
+
+function browserParseDDGLite(markdown) {
+    const lines = String(markdown || '').split(/\r?\n/).map(l => l.trim());
+    const results = [];
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line) continue;
+        const m = line.match(/^\d+\.\s*\[(.+?)\]\(([^)]+)\)\s*$/);
+        if (!m) continue;
+        const url = browserDecodeDDGUrl(m[2]);
+        if (!url) continue;
+        let snippet = '';
+        let j = i + 1;
+        while (j < lines.length && lines[j] && !/^\d+\.\s*\[/.test(lines[j])) {
+            if (!snippet) {
+                const t = browserCleanMdText(browserDecodeHtml(lines[j]));
+                if (t) snippet = t;
+            }
+            j++;
+        }
+        results.push({ title: browserCleanMdText(browserDecodeHtml(m[1])) || url, url, snippet, host: browserHostOf(url) });
+        i = j - 1;
+    }
+    return results;
+}
+
+function browserParseAssist(markdown) {
+    const text = String(markdown || '');
+    const re = /^\d+\.\s+(.*?)\s+Show\s*$/gm;
+    let row;
+    while ((row = re.exec(text))) {
+        const seg = row[1];
+        if (!/external-content\.duckduckgo\.com\/ip3\/|\/assets\/icons\/favicons\//.test(seg)) continue;
+        const sources = [];
+        const srcRe = /\[!\[Image \d+\]\(([^)]+)\)([^\]]*)\]\((https?:\/\/[^)]+)\)/g;
+        let s;
+        while ((s = srcRe.exec(seg))) {
+            const url = browserSafeUrl(s[3]);
+            if (!url) continue;
+            sources.push({ name: browserCleanMdText(browserDecodeHtml(s[2])) || browserHostOf(url), url, icon: browserSafeUrl(s[1]) });
+        }
+        const body = browserCleanMdText(seg.replace(srcRe, ' '));
+        if (body.length < 25) continue;
+        return { text: body, sources: sources.slice(0, 4), kind: 'assist' };
+    }
+    return null;
+}
+
+function browserParseImages(markdown) {
+    const out = [];
+    const seen = {};
+    const re = /!\[Image \d+\]\((https:\/\/(?:external-content\.)?duckduckgo\.com\/(?:iu|th)\/?\?[^)\s]+)\)([^!\n]*)/g;
+    let m;
+    while ((m = re.exec(String(markdown || '')))) {
+        const src = browserSafeUrl(m[1].replace(/&amp;/g, '&'));
+        if (!src || seen[src]) continue;
+        seen[src] = true;
+        const title = browserCleanMdText(browserDecodeHtml(m[2] || '')).slice(0, 90);
+        out.push({ src, title });
+        if (out.length >= 36) break;
+    }
+    return out;
+}
+
+function browserParseNews(markdown) {
+    const out = [];
+    const text = String(markdown || '');
+    const re = /^\d+\.\s+\[!\[Image \d+\]\(([^)]+)\)([\s\S]*?)\]\((https?:\/\/[^)\s]+)\)\s*$/gm;
+    let m;
+    while ((m = re.exec(text))) {
+        const icon = browserSafeUrl(m[1]);
+        let inner = m[2];
+        const srcParts = inner.split(' ## ');
+        const source = srcParts.length > 1 ? browserCleanMdText(browserDecodeHtml(srcParts.shift())) : '';
+        inner = srcParts.join(' ## ');
+        let thumb = '';
+        const thumbMatch = inner.match(/\s*!\[Image \d+\]\(([^)]+)\)\s*$/);
+        if (thumbMatch) {
+            thumb = browserSafeUrl(thumbMatch[1].replace(/&amp;/g, '&'));
+            inner = inner.slice(0, thumbMatch.index);
+        }
+        const timeMatch = inner.match(/\s(\d+\s+(?:sec|min|minute|hour|day|week|month|year)s?\s+ago|Just now|Yesterday|Today|\d{1,2}:\d{2}\s*(?:AM|PM))\s*/i);
+        let time = '';
+        let title = inner;
+        let snippet = '';
+        if (timeMatch) {
+            time = timeMatch[1];
+            title = inner.slice(0, timeMatch.index);
+            snippet = inner.slice(timeMatch.index + timeMatch[0].length);
+        }
+        title = browserCleanMdText(browserDecodeHtml(title));
+        snippet = browserCleanMdText(browserDecodeHtml(snippet));
+        const url = browserSafeUrl(m[3]);
+        if (!url || !title) continue;
+        out.push({ title, url, source, snippet, time, thumb, icon, host: browserHostOf(url) });
+        if (out.length >= 14) break;
+    }
+    return out;
+}
+
+function browserParseReader(text, fallbackUrl) {
+    let title = '';
+    let source = fallbackUrl;
+    let body = String(text || '');
+    const titleMatch = body.match(/^Title:\s*(.*)$/m);
+    if (titleMatch) title = titleMatch[1].trim();
+    const urlMatch = body.match(/^URL Source:\s*(.*)$/m);
+    if (urlMatch) source = urlMatch[1].trim();
+    const idx = body.indexOf('Markdown Content:');
+    if (idx >= 0) body = body.slice(idx + 'Markdown Content:'.length).trim();
+    if (!title) title = browserHostOf(fallbackUrl) || 'Reader View';
+    return { title, source, markdown: body };
+}
+
+function browserNormalizeInputUrl(input) {
+    const s = String(input || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return isSafeWebUrl(s) ? s : '';
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[^:\s]+:\d+/.test(s)) return '';
+    if (/\s/.test(s)) return '';
+    const hostish = /^((\d{1,3}\.){3}\d{1,3}|[a-z0-9\u00a1-\uffff-]+(\.[a-z0-9\u00a1-\uffff-]+)+)(:\d+)?([/?#][^\s]*)?$/i;
+    if (hostish.test(s)) return 'https://' + s;
+    return '';
+}
+
+function browserNewSearchState() {
+    return { all: { status: 'idle' }, images: { status: 'idle' }, news: { status: 'idle' } };
+}
+
+function browserMakeTab(init) {
+    const tab = {
+        id: 'bt' + (++browserTabSeq) + Date.now().toString(36),
+        mode: 'newtab', title: 'New Tab', url: '', query: '', input: '', filter: 'all',
+        zoom: 100, private: false, proxyHtml: null,
+        search: browserNewSearchState(),
+        reader: null, readerError: null, readerLoading: false,
+        error: null, pageLoading: false, history: [], hIndex: 0, loadSeq: 0
+    };
+    if (init) Object.assign(tab, init);
+    if (!tab.filter || !BROWSER_FILTERS.some(f => f.id === tab.filter)) tab.filter = 'all';
+    tab.private = Boolean(tab.private);
+    if (!BROWSER_ZOOM_STEPS.includes(tab.zoom)) tab.zoom = 100;
+    if (tab.mode === 'newtab') tab.title = tab.private ? 'Private Tab' : 'New Tab';
+    tab.history = [browserHistoryEntry(tab)];
+    tab.hIndex = 0;
+    return tab;
+}
+
+function browserActiveTab() {
+    let tab = browserTabs.find(t => t.id === browserActiveId);
+    if (!tab) {
+        tab = browserTabs[0];
+        if (tab) browserActiveId = tab.id;
+    }
+    return tab || null;
+}
+
+function browserSaveTabs() {
+    try {
+        const data = browserTabs.filter(t => !t.private).map(t => ({
+            mode: t.mode === 'search' ? 'search' : (t.mode === 'newtab' ? 'newtab' : 'web'),
+            url: t.url || '', query: t.query || '', filter: t.filter || 'all', title: t.title || 'New Tab',
+            zoom: t.zoom || 100,
+            history: (t.history || []).map(h => ({
+                mode: h.mode, url: h.url || '', query: h.query || '', filter: h.filter || 'all',
+                input: h.input || '', title: h.title || 'New Tab', error: h.mode === 'error' ? (h.error || null) : null
+            })),
+            hIndex: t.hIndex || 0
+        }));
+        localStorage.setItem(BROWSER_TABS_KEY, JSON.stringify(data));
+    } catch (e) {}
+}
+
+function browserRestoreTab(item) {
+    if (!item || typeof item !== 'object') return null;
+    const mode = item.mode === 'search' ? 'search' : (item.mode === 'web' ? 'web' : 'newtab');
+    const url = isSafeWebUrl(item.url) ? item.url : '';
+    const query = typeof item.query === 'string' ? item.query : '';
+    const filter = BROWSER_FILTERS.some(f => f.id === item.filter) ? item.filter : 'all';
+    if (mode === 'search' && !query) return null;
+    if (mode === 'web' && !url) return null;
+    const title = typeof item.title === 'string' && item.title ? item.title : (mode === 'web' ? browserHostOf(url) : (mode === 'search' ? query + ' — DuckDuckGo' : 'New Tab'));
+    const zoom = (typeof item.zoom === 'number' && isFinite(item.zoom) && item.zoom >= 50 && item.zoom <= 200) ? Math.round(item.zoom) : 100;
+    const tab = browserMakeTab({ mode, url, query, filter, title, zoom });
+    if (Array.isArray(item.history) && item.history.length) {
+        const entries = [];
+        item.history.forEach(h => {
+            if (!h || typeof h !== 'object') return;
+            const hMode = (h.mode === 'search' || h.mode === 'web' || h.mode === 'reader' || h.mode === 'error' || h.mode === 'newtab') ? h.mode : 'newtab';
+            const hUrl = isSafeWebUrl(h.url) ? h.url : '';
+            const hQuery = typeof h.query === 'string' ? h.query : '';
+            if (hMode === 'search' && !hQuery) return;
+            if ((hMode === 'web' || hMode === 'reader' || hMode === 'error') && !hUrl) return;
+            entries.push({
+                mode: hMode, url: hUrl, query: hQuery,
+                filter: BROWSER_FILTERS.some(f => f.id === h.filter) ? h.filter : 'all',
+                input: typeof h.input === 'string' ? h.input : '',
+                title: typeof h.title === 'string' && h.title ? h.title : 'New Tab',
+                error: (hMode === 'error' && h.error && typeof h.error === 'object') ? h.error : null
+            });
+        });
+        if (entries.length) {
+            const trim = entries.length > 40 ? entries.length - 40 : 0;
+            tab.history = entries.slice(trim);
+            const rawIdx = (typeof item.hIndex === 'number' && isFinite(item.hIndex)) ? item.hIndex : entries.length - 1;
+            tab.hIndex = Math.max(0, Math.min(tab.history.length - 1, Math.floor(rawIdx) - trim));
+        }
+    }
+    return tab;
+}
+
+function browserInit() {
+    if (browserInited) return;
+    browserInited = true;
+    const visits = browserReadJson(BROWSER_HISTORY_KEY, []);
+    if (Array.isArray(visits)) {
+        browserVisitLog = visits.filter(v => v && (v.kind === 'search' || v.kind === 'page') && typeof v.time === 'number').slice(0, BROWSER_MAX_VISITS);
+    }
+    const cache = browserReadJson(BROWSER_CACHE_KEY, {});
+    if (cache && typeof cache === 'object' && !Array.isArray(cache)) browserSearchCache = cache;
+    const marks = browserReadJson(BROWSER_BOOKMARKS_KEY, []);
+    if (Array.isArray(marks)) {
+        browserBookmarks = marks.filter(m => m && isSafeWebUrl(m.url)).map(m => ({
+            url: m.url, title: String(m.title || browserHostOf(m.url) || m.url).slice(0, 110), time: typeof m.time === 'number' ? m.time : 0
+        })).slice(0, BROWSER_MAX_BOOKMARKS);
+    }
+    let saved = browserReadJson(BROWSER_TABS_KEY, null);
+    if (!Array.isArray(saved)) saved = browserReadJson(BROWSER_TABS_OLD_KEY, []);
+    if (Array.isArray(saved)) {
+        saved.slice(0, BROWSER_MAX_TABS).forEach(item => {
+            const tab = browserRestoreTab(item);
+            if (tab) browserTabs.push(tab);
+        });
+    }
+    if (!browserTabs.length) browserTabs.push(browserMakeTab());
+    browserActiveId = browserTabs[0].id;
+    const readerBody = document.getElementById('browser-reader-body');
+    if (readerBody) {
+        readerBody.addEventListener('click', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[data-browser-url]') : null;
+            if (!a) return;
+            e.preventDefault();
+            const tab = browserActiveTab();
+            if (tab) browserOpenUrlInTab(tab, a.getAttribute('data-browser-url'));
+        });
+    }
+    const urlInput = document.getElementById('browser-url-input');
+    if (urlInput) {
+        urlInput.addEventListener('input', browserSuggestUpdate);
+        urlInput.addEventListener('focus', browserSuggestUpdate);
+        urlInput.addEventListener('keydown', browserUrlKeydown);
+        urlInput.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== urlInput) browserSuggestClose(); }, 140); });
+    }
+    const findInput = document.getElementById('browser-find-input');
+    if (findInput) {
+        findInput.addEventListener('input', () => browserFindRun(0));
+        findInput.addEventListener('keydown', browserFindKeydown);
+    }
+    const frame = document.getElementById('browser-frame');
+    if (frame) frame.addEventListener('load', () => { browserSetLoading(false); });
+    window.addEventListener('message', browserOnFrameMessage);
+    document.addEventListener('keydown', browserKeydown);
+}
+
+function browserAppOpen() {
+    browserInit();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserSetLoading(on) {
+    const bar = document.getElementById('browser-progress');
+    if (bar) bar.classList.toggle('hidden', !on);
+    if (!on) clearTimeout(browserLoadTimer);
+}
+
+function browserSyncChrome(tab) {
+    const input = document.getElementById('browser-url-input');
+    const wanted = tab.mode === 'search' ? (tab.query || '') : (tab.mode === 'newtab' ? '' : (tab.url || tab.input || ''));
+    if (input && document.activeElement !== input && input.value !== wanted) input.value = wanted;
+    const back = document.getElementById('browser-back');
+    if (back) back.disabled = tab.hIndex <= 0;
+    const fwd = document.getElementById('browser-forward');
+    if (fwd) fwd.disabled = tab.hIndex >= tab.history.length - 1;
+    const readerBtn = document.getElementById('browser-reader');
+    if (readerBtn) {
+        readerBtn.disabled = !(tab.url && isSafeWebUrl(tab.url));
+        readerBtn.classList.toggle('active', tab.mode === 'reader');
+    }
+    const icon = document.getElementById('browser-address-icon');
+    if (icon) {
+        let iconCls = 'fi-rr-search';
+        if (tab.private) iconCls = 'fi-rr-eye-crossed';
+        else if (tab.mode === 'web' || tab.mode === 'reader' || tab.mode === 'error') iconCls = 'fi-rr-lock';
+        icon.className = 'fi ' + iconCls + ' browser-address-icon';
+    }
+    browserSyncStar(tab);
+}
+
+function browserRenderTabs() {
+    const strip = document.getElementById('browser-tabstrip');
+    if (!strip) return;
+    strip.innerHTML = '';
+    browserTabs.forEach(tab => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'browser-tab' + (tab.id === browserActiveId ? ' active' : '') + (tab.private ? ' private' : '');
+        pill.setAttribute('role', 'tab');
+        pill.setAttribute('aria-selected', tab.id === browserActiveId ? 'true' : 'false');
+        pill.appendChild(browserFavEl(tab.private ? '' : browserFavHost(tab), tab.private ? 'fi-rr-eye-crossed' : (tab.mode === 'search' ? 'fi-rr-search' : 'fi-rr-globe')));
+        const title = document.createElement('span');
+        title.className = 'browser-tab-title';
+        title.textContent = tab.title || (tab.private ? 'Private Tab' : 'New Tab');
+        pill.appendChild(title);
+        const close = document.createElement('span');
+        close.className = 'browser-tab-close';
+        close.setAttribute('role', 'button');
+        close.setAttribute('aria-label', 'Close tab');
+        close.textContent = '×';
+        close.addEventListener('click', (e) => { e.stopPropagation(); browserCloseTab(tab.id); });
+        pill.appendChild(close);
+        pill.addEventListener('click', () => browserSelectTab(tab.id));
+        strip.appendChild(pill);
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'browser-newtab-pill';
+    add.setAttribute('aria-label', 'New tab');
+    add.innerHTML = '<i class="fi fi-rr-plus"></i>';
+    add.addEventListener('click', () => browserNewTab());
+    strip.appendChild(add);
+    const activePill = strip.querySelector('.browser-tab.active');
+    if (activePill && activePill.scrollIntoView) {
+        try { activePill.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+    }
+}
+
+function browserDisarmClears() {
+    const b = document.getElementById('browser-bookmarks-clear');
+    if (b) b.textContent = 'Clear';
+    const m = document.getElementById('browser-menu-clear');
+    if (m) m.classList.remove('armed');
+    const ml = document.getElementById('browser-menu-clear-label');
+    if (ml) ml.textContent = 'Clear browsing data';
+}
+
+function browserClosePanels() {
+    browserSuggestClose();
+    const hist = document.getElementById('browser-history-overlay');
+    if (hist) hist.classList.add('hidden');
+    const marks = document.getElementById('browser-bookmarks-overlay');
+    if (marks) marks.classList.add('hidden');
+    const menu = document.getElementById('browser-menu-overlay');
+    if (menu) menu.classList.add('hidden');
+    const light = document.getElementById('browser-lightbox');
+    if (light) light.classList.add('hidden');
+    const img = document.getElementById('browser-lightbox-img');
+    if (img) img.removeAttribute('src');
+    browserDisarmClears();
+}
+
+function browserSelectTab(id) {
+    if (!browserTabs.some(t => t.id === id)) return;
+    browserActiveId = id;
+    playUiTap();
+    browserClosePanels();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserNewTab() {
+    browserInit();
+    playUiTap();
+    if (browserTabs.length >= BROWSER_MAX_TABS) {
+        triggerNotification('ZynkBrowser', 'Close a tab before you open a new one.', 'settings');
         return;
     }
+    browserClosePanels();
+    const tab = browserMakeTab();
+    browserTabs.push(tab);
+    browserActiveId = tab.id;
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
 
-    document.getElementById('zhorizon-start-view').classList.add('hidden');
-    document.getElementById('safari-results-view').classList.remove('hidden');
-    document.getElementById('safari-query-label').textContent = 'Results for "' + q + '"';
-    document.getElementById('safari-ext-ddg').href = 'https://duckduckgo.com/?q=' + encodeURIComponent(q);
-    const list = document.getElementById('safari-results-list');
-    const ddgUrl = 'https://duckduckgo.com/?q=' + encodeURIComponent(q);
-    list.innerHTML = '';
-    renderSafariMessage(list, 'Searching DuckDuckGo...');
+function browserNewTabWithUrl(url) {
+    if (!isSafeWebUrl(url)) return;
+    if (browserTabs.length >= BROWSER_MAX_TABS) {
+        const cur = browserActiveTab();
+        if (cur) browserOpenUrlInTab(cur, url);
+        return;
+    }
+    browserInit();
+    playUiTap();
+    browserClosePanels();
+    const tab = browserMakeTab({ mode: 'web', url, input: url, title: browserHostOf(url) || 'Web page', pageLoading: true });
+    browserTabs.push(tab);
+    browserActiveId = tab.id;
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
 
+function browserCloseTab(id) {
+    const idx = browserTabs.findIndex(t => t.id === id);
+    if (idx < 0) return;
+    playUiTap();
+    browserTabs.splice(idx, 1);
+    if (!browserTabs.length) browserTabs.push(browserMakeTab());
+    if (browserActiveId === id) browserActiveId = browserTabs[Math.min(idx, browserTabs.length - 1)].id;
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserHistoryEntry(tab) {
+    return {
+        mode: tab.mode, url: tab.url || '', query: tab.query || '', filter: tab.filter || 'all',
+        input: tab.mode === 'search' ? (tab.query || '') : (tab.url || (tab.mode === 'newtab' ? '' : (tab.input || ''))),
+        title: tab.title || 'New Tab', error: tab.mode === 'error' ? tab.error : null
+    };
+}
+
+function browserPushHistory(tab) {
+    const entry = browserHistoryEntry(tab);
+    const cur = tab.history[tab.hIndex];
+    if (cur && cur.mode === entry.mode && cur.url === entry.url && cur.query === entry.query && (entry.mode !== 'search' || cur.filter === entry.filter)) {
+        tab.history[tab.hIndex] = entry;
+        return;
+    }
+    tab.history = tab.history.slice(0, tab.hIndex + 1);
+    tab.history.push(entry);
+    if (tab.history.length > 40) tab.history.shift();
+    tab.hIndex = tab.history.length - 1;
+}
+
+function browserReplaceHistory(tab) {
+    const entry = browserHistoryEntry(tab);
+    if (tab.history[tab.hIndex]) tab.history[tab.hIndex] = entry;
+    else browserPushHistory(tab);
+}
+
+function browserResetTabView(tab) {
+    tab.reader = null; tab.readerError = null; tab.readerLoading = false;
+    tab.error = null; tab.pageLoading = false; tab.proxyHtml = null;
+}
+
+function browserApplyHistory(tab) {
+    const entry = tab.history[tab.hIndex];
+    if (!entry) return;
+    tab.loadSeq++;
+    tab.mode = entry.mode;
+    tab.url = entry.url || '';
+    tab.query = entry.query || '';
+    tab.filter = BROWSER_FILTERS.some(f => f.id === entry.filter) ? entry.filter : 'all';
+    tab.input = entry.input || '';
+    tab.title = entry.title || 'New Tab';
+    tab.search = browserNewSearchState();
+    browserResetTabView(tab);
+    tab.error = entry.error || null;
+    if (tab.mode === 'search') {
+        browserSaveTabs(); browserRenderTabs(); browserRenderActive();
+        return;
+    }
+    if (tab.mode === 'web') {
+        tab.pageLoading = true;
+        browserSaveTabs(); browserRenderTabs(); browserRenderActive();
+        return;
+    }
+    if (tab.mode === 'reader' && tab.url) {
+        tab.readerLoading = true;
+        browserSaveTabs(); browserRenderTabs(); browserRenderActive();
+        browserFetchReader(tab, tab.loadSeq);
+        return;
+    }
+    if (tab.mode === 'error' && !tab.error) {
+        tab.error = { code: 'ERR_PAGE_FAILED', title: 'This page could not open', msg: 'Try again, or open the page in Reader View.', url: tab.url };
+    }
+    browserSaveTabs(); browserRenderTabs(); browserRenderActive();
+}
+
+function browserGoBack() {
+    const tab = browserActiveTab();
+    if (!tab || tab.hIndex <= 0) return;
+    playUiTap();
+    browserClosePanels();
+    tab.hIndex--;
+    browserApplyHistory(tab);
+}
+
+function browserGoForward() {
+    const tab = browserActiveTab();
+    if (!tab || tab.hIndex >= tab.history.length - 1) return;
+    playUiTap();
+    browserClosePanels();
+    tab.hIndex++;
+    browserApplyHistory(tab);
+}
+
+function browserUpdateWebStatus(tab) {
+    if (!tab || tab.id !== browserActiveId) return;
+    const el = document.getElementById('browser-web-status');
+    if (el) el.classList.toggle('hidden', !(tab.mode === 'web' && tab.pageLoading));
+}
+
+function browserRenderActive() {
+    if (!browserInited) browserInit();
+    const tab = browserActiveTab();
+    if (!tab) return;
+    ['newtab', 'search', 'web', 'reader', 'error'].forEach(name => {
+        const view = document.getElementById('browser-view-' + name);
+        if (view) view.classList.toggle('hidden', name !== tab.mode);
+    });
+    browserSyncChrome(tab);
+    if (tab.mode !== 'reader') browserCloseFind(false);
+    if (tab.mode === 'newtab') {
+        const nt = document.getElementById('browser-view-newtab');
+        if (nt) nt.classList.toggle('private', Boolean(tab.private));
+        browserSetLoading(false);
+        browserUpdateWebStatus(tab);
+        browserRenderShortcuts();
+        browserRenderMarks();
+        browserRenderRecent();
+    } else if (tab.mode === 'search') {
+        browserSetLoading(false);
+        browserUpdateWebStatus(tab);
+        browserRenderSearchView(tab);
+        if (tab.search && tab.search[tab.filter] && tab.search[tab.filter].status === 'idle') browserEnsureSearch(tab, tab.filter);
+    } else if (tab.mode === 'web') {
+        browserLoadProxy(tab);
+    } else if (tab.mode === 'reader') {
+        browserUpdateWebStatus(tab);
+        browserSetLoading(Boolean(tab.readerLoading));
+        browserRenderReaderView(tab);
+    } else {
+        browserUpdateWebStatus(tab);
+        browserSetLoading(false);
+        browserRenderErrorView(tab);
+    }
+}
+
+function browserNewTabEntry(tab) {
+    if (!tab) return;
+    tab.loadSeq++;
+    tab.mode = 'newtab'; tab.title = tab.private ? 'Private Tab' : 'New Tab'; tab.url = ''; tab.query = ''; tab.input = ''; tab.filter = 'all';
+    tab.search = browserNewSearchState();
+    browserResetTabView(tab);
+    browserPushHistory(tab);
+    browserClosePanels();
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserNavigate(tab, rawInput) {
+    if (!tab) return;
+    const input = String(rawInput || '').trim();
+    if (!input) { browserNewTabEntry(tab); return; }
+    const url = browserNormalizeInputUrl(input);
+    if (url) browserOpenUrlInTab(tab, url);
+    else browserSearchInTab(tab, input);
+}
+
+function browserSetError(tab, error, replace) {
+    tab.loadSeq++;
+    tab.mode = 'error';
+    tab.error = error || { code: 'ERR_BROWSER', title: 'This page could not open', msg: '', url: tab.url || '' };
+    tab.readerLoading = false;
+    tab.pageLoading = false;
+    if (!tab.title || tab.title === 'New Tab') tab.title = browserHostOf(tab.url) || 'Error';
+    if (replace) browserReplaceHistory(tab); else browserPushHistory(tab);
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserOpenUrlInTab(tab, url, opts) {
+    if (!tab) return;
+    opts = opts || {};
+    let finalUrl = isSafeWebUrl(url) ? url : '';
+    if (!finalUrl) { browserSearchInTab(tab, String(url || '')); return; }
     try {
-        const api = 'https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1';
-        const resp = await fetch(api);
-        if (!resp.ok) throw new Error('search failed');
-        const data = await resp.json();
-        const items = [];
-        if (data.AbstractText && isSafeWebUrl(data.AbstractURL || '')) {
-            items.push({ title: data.Heading || q, text: data.AbstractText, url: data.AbstractURL });
-        }
-        (data.RelatedTopics || []).forEach(t => {
-            if (t.Text && t.FirstURL && isSafeWebUrl(t.FirstURL)) items.push({ title: t.Text.split(' - ')[0], text: t.Text, url: t.FirstURL });
-        });
+        const u = new URL(finalUrl);
+        if (u.protocol === 'http:' && window.location.protocol === 'https:') { u.protocol = 'https:'; finalUrl = u.href; }
+    } catch (e) {}
+    tab.loadSeq++;
+    tab.mode = 'web';
+    tab.url = finalUrl;
+    tab.input = finalUrl;
+    tab.query = '';
+    tab.filter = 'all';
+    tab.title = browserHostOf(finalUrl) || 'Web page';
+    tab.search = browserNewSearchState();
+    browserResetTabView(tab);
+    tab.pageLoading = true;
+    if (!navigator.onLine) {
+        tab.pageLoading = false;
+        browserSetError(tab, { code: 'ERR_INTERNET_DISCONNECTED', title: 'You are offline', msg: 'Connect to the internet, then try again.', url: finalUrl }, opts.replace);
+        return;
+    }
+    if (opts.replace) browserReplaceHistory(tab); else browserPushHistory(tab);
+    browserClosePanels();
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
 
-        list.innerHTML = '';
-        if (!items.length) {
-            const row = document.createElement('div');
-            row.className = 'list-row';
-            row.style.cssText = 'flex-direction:column;align-items:flex-start;gap:6px;';
-            const msg = document.createElement('div');
-            msg.style.fontWeight = '700';
-            msg.textContent = `No instant summary for "${q}"`;
-            const a = document.createElement('a');
-            a.href = ddgUrl;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.className = 'ios-link-btn';
-            a.textContent = 'View full web results on DuckDuckGo';
-            row.append(msg, a);
-            list.appendChild(row);
+function browserSubmit(e) {
+    if (e) e.preventDefault();
+    browserInit();
+    const tab = browserActiveTab();
+    const input = document.getElementById('browser-url-input');
+    if (!tab || !input) return;
+    playUiTap();
+    const value = input.value.trim();
+    input.blur();
+    if (!value) { browserNewTabEntry(tab); return; }
+    browserNavigate(tab, value);
+}
+
+function browserSubmitNewTab(e) {
+    if (e) e.preventDefault();
+    browserInit();
+    const tab = browserActiveTab();
+    const input = document.getElementById('browser-newtab-input');
+    if (!tab || !input) return;
+    const value = input.value.trim();
+    if (!value) return;
+    playUiTap();
+    input.value = '';
+    input.blur();
+    browserNavigate(tab, value);
+}
+
+async function browserProxyFetch(url, accept, format, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 20000);
+    try {
+        const headers = { Accept: accept || 'text/plain' };
+        if (format) headers['X-Return-Format'] = format;
+        const res = await fetch(BROWSER_PROXY + url, { headers, signal: controller.signal });
+        if (!res.ok) throw new Error('Proxy error ' + res.status);
+        return await res.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function browserFetchReaderText(targetUrl) {
+    return browserProxyFetch(targetUrl, 'text/plain', '', 18000);
+}
+
+function browserFetchProxyHtml(targetUrl) {
+    return browserProxyFetch(targetUrl, 'text/html', 'html', 25000);
+}
+
+async function browserInstantAnswer(query) {
+    const res = await fetch('https://api.duckduckgo.com/?q=' + encodeURIComponent(query) + '&format=json&no_html=1&skip_disambig=1&t=zynkos');
+    if (!res.ok) throw new Error('Instant answer failed');
+    const data = await res.json();
+    const results = [];
+    let answer = null;
+    const text = data.AbstractText || (data.Answer ? String(data.Answer).replace(/<[^>]*>/g, '') : '');
+    if (text) {
+        const url = browserSafeUrl(data.AbstractURL || '');
+        answer = { title: String(data.Heading || query), text: String(text), url: url, host: browserHostOf(url) };
+    }
+    (data.RelatedTopics || []).forEach(item => {
+        if (!item || !item.FirstURL || !item.Text) return;
+        const url = browserSafeUrl(item.FirstURL);
+        if (!url) return;
+        const parts = String(item.Text).split(' - ');
+        results.push({ title: parts[0].slice(0, 90), url, snippet: String(item.Text), host: browserHostOf(url) });
+    });
+    return { answer, results: results.slice(0, 10) };
+}
+
+function browserSearchCacheKey(query, filter) {
+    return String(filter || 'all') + '|' + String(query || '').trim().toLowerCase();
+}
+
+function browserSaveSearchCache() {
+    try { localStorage.setItem(BROWSER_CACHE_KEY, JSON.stringify(browserSearchCache)); } catch (e) {}
+}
+
+function browserCacheSet(key, value) {
+    browserSearchCache[key] = value;
+    const keys = Object.keys(browserSearchCache);
+    if (keys.length > BROWSER_MAX_CACHE) {
+        keys.sort((a, b) => (browserSearchCache[b].time || 0) - (browserSearchCache[a].time || 0));
+        keys.slice(BROWSER_MAX_CACHE).forEach(k => { delete browserSearchCache[k]; });
+    }
+    browserSaveSearchCache();
+}
+
+function browserSaveVisits() {
+    try { localStorage.setItem(BROWSER_HISTORY_KEY, JSON.stringify(browserVisitLog)); } catch (e) {}
+}
+
+function browserRecordVisit(kind, title, url, query, tab) {
+    if (tab && tab.private) return;
+    const entry = {
+        kind, title: String(title || (kind === 'search' ? query : browserHostOf(url)) || '').trim().slice(0, 110),
+        url: kind === 'page' ? (url || '') : '', query: kind === 'search' ? (query || '') : '', time: Date.now()
+    };
+    browserVisitLog = browserVisitLog.filter(v => !(v.kind === entry.kind && v.url === entry.url && v.query === entry.query));
+    browserVisitLog.unshift(entry);
+    if (browserVisitLog.length > BROWSER_MAX_VISITS) browserVisitLog.length = BROWSER_MAX_VISITS;
+    browserSaveVisits();
+}
+
+function browserDedupeResults(list) {
+    const seen = {};
+    const out = [];
+    (list || []).forEach(r => {
+        if (!r || !r.url || seen[r.url]) return;
+        seen[r.url] = true;
+        out.push(r);
+    });
+    return out.slice(0, 12);
+}
+
+async function browserSearchAll(query) {
+    const q = encodeURIComponent(query);
+    const [mainMd, liteMd] = await Promise.all([
+        browserProxyFetch('https://duckduckgo.com/?q=' + q + '&ia=web', 'text/plain', '', 20000).catch(() => ''),
+        browserProxyFetch('https://lite.duckduckgo.com/lite/?q=' + q, 'text/plain', '', 20000).catch(() => '')
+    ]);
+    let assist = browserParseAssist(mainMd);
+    let results = browserParseDDGLite(liteMd);
+    let note = '';
+    if (!results.length) {
+        const htmlMd = await browserProxyFetch('https://html.duckduckgo.com/html/?q=' + q, 'text/plain', '', 18000).catch(() => '');
+        const parsed = browserParseDDG(htmlMd);
+        if (parsed.results.length) results = parsed.results;
+        if (!assist && parsed.answer) assist = { text: parsed.answer.text, sources: parsed.answer.url ? [{ name: parsed.answer.host || browserHostOf(parsed.answer.url), url: parsed.answer.url, icon: '' }] : [], kind: 'assist' };
+    }
+    results = browserDedupeResults(results);
+    if (!assist) {
+        try {
+            const quick = await browserInstantAnswer(query);
+            if (quick.answer) {
+                assist = {
+                    text: quick.answer.text,
+                    sources: quick.answer.url ? [{ name: quick.answer.host || browserHostOf(quick.answer.url), url: quick.answer.url, icon: '' }] : [],
+                    kind: 'instant'
+                };
+            }
+            if (!results.length && quick.results.length) {
+                results = browserDedupeResults(quick.results);
+                note = 'Quick results from DuckDuckGo. Full web results did not load.';
+            }
+        } catch (e) {}
+    }
+    if (!assist && results.length) note = 'Search Assist did not load for this query.';
+    if (!assist && !results.length) throw new Error('No DuckDuckGo results');
+    return { assist, results, note };
+}
+
+async function browserSearchImages(query) {
+    const md = await browserProxyFetch('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=images&iax=images', 'text/plain', '', 20000);
+    return { images: browserParseImages(md) };
+}
+
+async function browserSearchNews(query) {
+    const md = await browserProxyFetch('https://duckduckgo.com/?q=' + encodeURIComponent(query) + '&ia=news&iar=news', 'text/plain', '', 20000);
+    return { news: browserParseNews(md) };
+}
+
+function browserSearchIsCurrent(tab, query, filter, state) {
+    return tab.mode === 'search' && tab.query === query && tab.search && tab.search[filter] === state;
+}
+
+function browserApplyCacheToState(query, filter, state) {
+    const hit = browserSearchCache[browserSearchCacheKey(query, filter)];
+    if (!hit || !hit.time) return false;
+    if (filter === 'all') { state.assist = hit.assist || null; state.results = hit.results || []; }
+    else if (filter === 'images') state.images = hit.images || [];
+    else state.news = hit.news || [];
+    state.note = hit.note || '';
+    state.time = hit.time;
+    state.cached = true;
+    state.error = null;
+    state.status = 'done';
+    return true;
+}
+
+function browserEnsureSearch(tab, filter, opts) {
+    if (!tab || tab.mode !== 'search') return;
+    opts = opts || {};
+    if (!tab.search) tab.search = browserNewSearchState();
+    if (!BROWSER_FILTERS.some(f => f.id === filter)) filter = 'all';
+    if (!tab.search[filter]) tab.search[filter] = { status: 'idle' };
+    const query = tab.query;
+    const state = tab.search[filter];
+    if (state.status === 'idle' && !tab.private) browserApplyCacheToState(query, filter, state);
+    const fresh = state.status === 'done' && state.time && (Date.now() - state.time) < (BROWSER_CACHE_TTL[filter] || 0);
+    if (!opts.force && fresh) {
+        if (tab.id === browserActiveId) browserRenderSearchView(tab);
+        return;
+    }
+    if (state.status === 'loading') return;
+    state.status = 'loading';
+    state.error = null;
+    if (opts.force) state.cached = false;
+    if (tab.id === browserActiveId) browserRenderSearchView(tab);
+    (async () => {
+        try {
+            let data;
+            if (filter === 'all') data = await browserSearchAll(query);
+            else if (filter === 'images') data = await browserSearchImages(query);
+            else data = await browserSearchNews(query);
+            if (!browserSearchIsCurrent(tab, query, filter, state)) return;
+            Object.assign(state, data, { status: 'done', error: null, cached: false, time: Date.now() });
+            if (!tab.private) browserCacheSet(browserSearchCacheKey(query, filter), Object.assign({ time: state.time, query, filter }, data));
+            if (filter === 'all') browserRecordVisit('search', query, '', query, tab);
+            browserSaveTabs();
+            if (tab.id === browserActiveId) {
+                browserRenderSearchView(tab);
+                browserRenderRecent();
+            }
+        } catch (err) {
+            if (!browserSearchIsCurrent(tab, query, filter, state)) return;
+            state.status = 'error';
+            state.cached = false;
+            state.error = filter === 'all'
+                ? 'DuckDuckGo search could not load. Check your connection and try again.'
+                : 'DuckDuckGo ' + filter + ' results could not load. Check your connection and try again.';
+            if (tab.id === browserActiveId) browserRenderSearchView(tab);
+        }
+    })();
+}
+
+function browserSearchInTab(tab, query) {
+    if (!tab) return;
+    const q = String(query || '').trim();
+    if (!q) { browserNewTabEntry(tab); return; }
+    tab.loadSeq++;
+    tab.mode = 'search'; tab.query = q; tab.input = q; tab.url = ''; tab.filter = 'all'; tab.title = q + ' — DuckDuckGo';
+    tab.search = browserNewSearchState();
+    browserResetTabView(tab);
+    browserPushHistory(tab);
+    browserClosePanels();
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserSearchSubmit(e) {
+    if (e) e.preventDefault();
+    browserInit();
+    const tab = browserActiveTab();
+    const input = document.getElementById('browser-search-input');
+    if (!tab || !input) return;
+    const value = input.value.trim();
+    if (!value) return;
+    playUiTap();
+    input.blur();
+    if (tab.mode === 'search' && value === tab.query) {
+        browserEnsureSearch(tab, tab.filter, { force: true });
+        return;
+    }
+    browserSearchInTab(tab, value);
+}
+
+function browserSearchFilter(filter) {
+    const tab = browserActiveTab();
+    if (!tab || tab.mode !== 'search') return;
+    if (!BROWSER_FILTERS.some(f => f.id === filter) || tab.filter === filter) return;
+    playUiTap();
+    tab.filter = filter;
+    browserReplaceHistory(tab);
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+}
+
+function browserSearchRefresh() {
+    const tab = browserActiveTab();
+    if (!tab || tab.mode !== 'search') return;
+    playUiTap();
+    browserEnsureSearch(tab, tab.filter, { force: true });
+}
+
+function browserSearchHasData(filter, state) {
+    if (!state) return false;
+    if (filter === 'all') return !!(state.assist || (state.results && state.results.length));
+    if (filter === 'images') return !!(state.images && state.images.length);
+    return !!(state.news && state.news.length);
+}
+
+function browserMakeResultCard(tab, r) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'bsq-card';
+    card.appendChild(browserFavEl(r.host || browserHostOf(r.url), 'fi-rr-globe'));
+    const main = document.createElement('span');
+    main.className = 'bsq-main';
+    const site = document.createElement('span');
+    site.className = 'bsq-site';
+    let shown = r.host || '';
+    try {
+        const u = new URL(r.url);
+        shown = u.hostname.replace(/^www\./i, '') + (u.pathname && u.pathname !== '/' ? u.pathname : '');
+    } catch (e) {}
+    site.textContent = shown.length > 64 ? shown.slice(0, 61) + '…' : shown;
+    const title = document.createElement('span');
+    title.className = 'bsq-result-title';
+    title.textContent = r.title || r.url;
+    main.append(site, title);
+    if (r.snippet) {
+        const snippet = document.createElement('span');
+        snippet.className = 'bsq-snippet';
+        snippet.textContent = r.snippet;
+        main.appendChild(snippet);
+    }
+    card.appendChild(main);
+    card.addEventListener('click', () => browserOpenUrlInTab(tab, r.url));
+    return card;
+}
+
+function browserMakeAssistCard(tab, assist) {
+    const card = document.createElement('div');
+    card.className = 'bsq-assist';
+    const head = document.createElement('div');
+    head.className = 'bsq-assist-head';
+    const icon = document.createElement('span');
+    icon.className = 'bsq-assist-icon';
+    icon.innerHTML = '<i class="fi fi-rr-sparkles"></i>';
+    const label = document.createElement('div');
+    label.className = 'bsq-assist-label';
+    label.textContent = assist.kind === 'instant' ? 'DuckDuckGo instant answer' : 'Search Assist • AI overview';
+    head.append(icon, label);
+    const text = document.createElement('div');
+    text.className = 'bsq-assist-text';
+    text.textContent = assist.text || '';
+    card.append(head, text);
+    const sources = assist.sources || [];
+    if (sources.length) {
+        const row = document.createElement('div');
+        row.className = 'bsq-assist-sources';
+        sources.forEach(src => {
+            if (!src || !isSafeWebUrl(src.url)) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bsq-source';
+            btn.appendChild(browserFavEl(browserHostOf(src.url), 'fi-rr-globe'));
+            const name = document.createElement('span');
+            name.textContent = src.name || browserHostOf(src.url);
+            btn.appendChild(name);
+            btn.addEventListener('click', () => browserOpenUrlInTab(tab, src.url));
+            row.appendChild(btn);
+        });
+        if (row.children.length) card.appendChild(row);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'bsq-assist-foot';
+    foot.textContent = assist.kind === 'instant' ? 'From DuckDuckGo instant answers' : 'AI overview by DuckDuckGo. Check important facts.';
+    card.appendChild(foot);
+    return card;
+}
+
+function browserMakeImageTile(img) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'bsq-img-tile';
+    const pic = document.createElement('img');
+    pic.alt = img.title || 'Image result';
+    pic.loading = 'lazy';
+    pic.referrerPolicy = 'no-referrer';
+    pic.src = img.src;
+    pic.addEventListener('error', () => tile.remove());
+    const cap = document.createElement('span');
+    cap.className = 'bsq-img-cap';
+    cap.textContent = img.title || 'Image';
+    tile.append(pic, cap);
+    tile.addEventListener('click', () => browserOpenLightbox(img.src, img.title));
+    return tile;
+}
+
+function browserMakeNewsCard(tab, item) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'bsq-news-card';
+    if (item.thumb) {
+        const pic = document.createElement('img');
+        pic.className = 'bsq-news-thumb';
+        pic.alt = '';
+        pic.loading = 'lazy';
+        pic.referrerPolicy = 'no-referrer';
+        pic.src = item.thumb;
+        pic.addEventListener('error', () => pic.remove());
+        card.appendChild(pic);
+    }
+    const main = document.createElement('span');
+    main.className = 'bsq-news-main';
+    const meta = document.createElement('span');
+    meta.className = 'bsq-news-meta';
+    meta.appendChild(browserFavEl(item.host || browserHostOf(item.url), 'fi-rr-globe'));
+    const src = document.createElement('span');
+    src.textContent = item.source || item.host || 'News';
+    meta.appendChild(src);
+    if (item.time) {
+        const time = document.createElement('span');
+        time.className = 'bsq-news-time';
+        time.textContent = item.time;
+        meta.appendChild(time);
+    }
+    const title = document.createElement('span');
+    title.className = 'bsq-result-title';
+    title.textContent = item.title;
+    main.append(meta, title);
+    if (item.snippet) {
+        const snippet = document.createElement('span');
+        snippet.className = 'bsq-snippet';
+        snippet.textContent = item.snippet;
+        main.appendChild(snippet);
+    }
+    card.appendChild(main);
+    card.addEventListener('click', () => browserOpenUrlInTab(tab, item.url));
+    return card;
+}
+
+function browserRenderSearchTabs(tab) {
+    const box = document.getElementById('browser-search-tabs');
+    if (!box) return;
+    box.innerHTML = '';
+    BROWSER_FILTERS.forEach(f => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bsq-tab' + (tab.filter === f.id ? ' active' : '');
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', tab.filter === f.id ? 'true' : 'false');
+        btn.textContent = f.name;
+        btn.addEventListener('click', () => browserSearchFilter(f.id));
+        box.appendChild(btn);
+    });
+}
+
+function browserMakeEmptyBox(title, msg, retry) {
+    const box = document.createElement('div');
+    box.className = 'bsq-empty';
+    const t = document.createElement('div');
+    t.className = 'bsq-empty-title';
+    t.textContent = title;
+    const p = document.createElement('div');
+    p.className = 'bsq-empty-msg';
+    p.textContent = msg;
+    box.append(t, p);
+    if (retry) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ios-btn';
+        btn.textContent = 'Try again';
+        btn.addEventListener('click', () => browserSearchRefresh());
+        box.appendChild(btn);
+    }
+    return box;
+}
+
+function browserRenderSearchView(tab) {
+    const list = document.getElementById('browser-search-list');
+    const subEl = document.getElementById('browser-search-sub');
+    const input = document.getElementById('browser-search-input');
+    if (!list || !tab.search) return;
+    if (input && document.activeElement !== input && input.value !== (tab.query || '')) input.value = tab.query || '';
+    browserRenderSearchTabs(tab);
+    const filter = tab.filter;
+    const state = tab.search[filter] || { status: 'idle' };
+    const hasData = browserSearchHasData(filter, state);
+    const resultCount = filter === 'all' ? ((state.results && state.results.length) || 0) : (filter === 'images' ? ((state.images && state.images.length) || 0) : ((state.news && state.news.length) || 0));
+    if (subEl) {
+        if (state.status === 'loading' && !hasData) subEl.textContent = 'Searching DuckDuckGo…';
+        else if (state.status === 'error' && !hasData) subEl.textContent = 'Search failed';
+        else {
+            let base = 'DuckDuckGo results';
+            if (filter === 'images') base = 'DuckDuckGo image results';
+            if (filter === 'news') base = 'DuckDuckGo news results';
+            let line = base + (resultCount ? ' • ' + resultCount + (filter === 'images' ? ' images' : ' results') : '');
+            if (state.status === 'loading') line += ' • Updating…';
+            else if (state.cached && state.time) line += ' • Saved';
+            subEl.textContent = line;
+        }
+    }
+    list.innerHTML = '';
+    if (state.status === 'error' && !hasData) {
+        list.appendChild(browserMakeEmptyBox('DuckDuckGo results did not load', state.error || 'Try again in a moment.', true));
+        return;
+    }
+    if (!hasData && (state.status === 'loading' || state.status === 'idle')) {
+        list.appendChild(browserSpinnerEl('Searching DuckDuckGo…'));
+        return;
+    }
+    if (filter === 'all') {
+        if (state.assist) list.appendChild(browserMakeAssistCard(tab, state.assist));
+        (state.results || []).forEach(r => list.appendChild(browserMakeResultCard(tab, r)));
+        if (state.note) {
+            const note = document.createElement('div');
+            note.className = 'bsq-note';
+            note.textContent = state.note;
+            list.appendChild(note);
+        }
+        if (!state.assist && !(state.results || []).length) {
+            list.appendChild(browserMakeEmptyBox('No results for “' + (tab.query || '') + '”', 'Check the spelling, or try other words.', true));
+        }
+    } else if (filter === 'images') {
+        const imgs = state.images || [];
+        if (imgs.length) {
+            const grid = document.createElement('div');
+            grid.className = 'bsq-img-grid';
+            imgs.forEach(img => grid.appendChild(browserMakeImageTile(img)));
+            list.appendChild(grid);
+        } else {
+            list.appendChild(browserMakeEmptyBox('No image results for “' + (tab.query || '') + '”', 'Try other words, or check the All tab.', true));
+        }
+    } else {
+        const news = state.news || [];
+        if (news.length) news.forEach(item => list.appendChild(browserMakeNewsCard(tab, item)));
+        else list.appendChild(browserMakeEmptyBox('No news results for “' + (tab.query || '') + '”', 'Try other words, or check the All tab.', true));
+    }
+}
+
+function browserOpenLightbox(src, title) {
+    if (!isSafeWebUrl(src)) return;
+    const box = document.getElementById('browser-lightbox');
+    const img = document.getElementById('browser-lightbox-img');
+    const cap = document.getElementById('browser-lightbox-cap');
+    if (!box || !img) return;
+    img.src = src;
+    img.alt = title || 'Image';
+    if (cap) cap.textContent = title || '';
+    box.classList.remove('hidden');
+}
+
+function browserCloseLightbox() {
+    const box = document.getElementById('browser-lightbox');
+    const img = document.getElementById('browser-lightbox-img');
+    if (box) box.classList.add('hidden');
+    if (img) img.removeAttribute('src');
+}
+
+function browserHtmlAttr(value) {
+    return String(value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function browserExtractTitle(html) {
+    const m = String(html || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (!m) return '';
+    return browserDecodeHtml(m[1]).replace(/\s+/g, ' ').trim().slice(0, 90);
+}
+
+function browserBridgeScript() {
+    return '(function(){' +
+        'function send(m){m.zynk="browser-nav";try{parent.postMessage(m,"*");}catch(e){}}' +
+        'function abs(u){try{return new URL(String(u||""),document.baseURI).href;}catch(e){return "";}}' +
+        'function post(o){o.zynk="browser-dialog";try{parent.postMessage(o,"*");}catch(e){}}' +
+        'document.addEventListener("click",function(e){' +
+            'var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;if(!a)return;' +
+            'var href=abs(a.getAttribute("href"));if(!/^https?:/i.test(href))return;' +
+            'var tg=String(a.getAttribute("target")||"").toLowerCase();' +
+            'e.preventDefault();e.stopPropagation();' +
+            'send({url:href,newTab:!!(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||tg==="_blank")});' +
+        '},true);' +
+        'window.open=function(u){var href=abs(u);if(/^https?:/i.test(href))send({url:href,newTab:true});return null;};' +
+        'window.alert=function(m){post({dialog:"alert",message:String(m==null?"":m)});};' +
+        'window.confirm=function(m){post({dialog:"confirm",message:String(m==null?"":m)});return false;};' +
+        'window.prompt=function(m){post({dialog:"prompt",message:String(m==null?"":m)});return null;};' +
+        'document.addEventListener("auxclick",function(e){if(e.button!==1)return;var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;if(!a)return;var href=abs(a.getAttribute("href"));if(/^https?:/i.test(href)){e.preventDefault();send({url:href,newTab:true});}},true);' +
+        'document.addEventListener("submit",function(e){' +
+            'var f=e.target;if(!f||!f.tagName||f.tagName!=="FORM")return;e.preventDefault();' +
+            'var action=abs(f.getAttribute("action")||"");if(!/^https?:/i.test(action))action=document.baseURI;' +
+            'var method=String(f.getAttribute("method")||"get").toLowerCase();var qs="";' +
+            'try{var parts=[];new FormData(f).forEach(function(v,k){if(typeof v==="string")parts.push(encodeURIComponent(k)+"="+encodeURIComponent(v));});qs=parts.join("&");}catch(err){}' +
+            'if(method==="get"&&qs)action+=(action.indexOf("?")>=0?"&":"?")+qs;' +
+            'send({url:action,newTab:false});' +
+        '},true);' +
+    '})();';
+}
+
+function browserProxyDocument(html, baseUrl, zoom) {
+    let doc = String(html || '');
+    doc = doc.replace(/<meta[^>]+http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>/gi, '');
+    doc = doc.replace(/<base\b[^>]*>/gi, '');
+    const z = (typeof zoom === 'number' && zoom > 0 && zoom !== 100) ? zoom : 100;
+    const bridge = '<scr' + 'ipt>' + browserBridgeScript() + '</scr' + 'ipt>';
+    const headBits = '<meta name="referrer" content="no-referrer"><base href="' + browserHtmlAttr(baseUrl) + '">' + bridge + (z !== 100 ? '<style>html{zoom:' + (z / 100) + '}</style>' : '');
+    const headMatch = doc.match(/<head\b[^>]*>/i);
+    if (headMatch) {
+        doc = doc.slice(0, headMatch.index + headMatch[0].length) + headBits + doc.slice(headMatch.index + headMatch[0].length);
+    } else {
+        const htmlMatch = doc.match(/<html\b[^>]*>/i);
+        const headOpen = '<head>' + headBits + '</head>';
+        if (htmlMatch) doc = doc.slice(0, htmlMatch.index + htmlMatch[0].length) + headOpen + doc.slice(htmlMatch.index + htmlMatch[0].length);
+        else doc = '<!DOCTYPE html><html>' + headOpen + '<body>' + doc + '</body></html>';
+    }
+    return doc;
+}
+
+function browserApplyProxyDoc(tab, html, url) {
+    const frame = document.getElementById('browser-frame');
+    if (!frame) return;
+    tab.pageLoading = false;
+    frame.dataset.loadKey = tab.id + '|' + url + '|z' + (tab.zoom || 100);
+    frame.srcdoc = browserProxyDocument(html, url, tab.zoom);
+    browserSetLoading(false);
+    browserUpdateWebStatus(tab);
+}
+
+function browserLoadProxy(tab, force) {
+    const frame = document.getElementById('browser-frame');
+    if (!frame) return;
+    const url = tab.url;
+    if (!url || !isSafeWebUrl(url)) return;
+    const key = tab.id + '|' + url + '|z' + (tab.zoom || 100);
+    if (!force) {
+        const cached = browserPageCache.get(url);
+        if (cached) {
+            tab.proxyHtml = cached.html;
+            const cachedTitle = cached.title || browserExtractTitle(cached.html) || browserHostOf(url);
+            if (tab.title !== cachedTitle) {
+                tab.title = cachedTitle;
+                browserReplaceHistory(tab);
+                browserSaveTabs();
+                browserRenderTabs();
+            }
+            if (frame.dataset.loadKey !== key) browserApplyProxyDoc(tab, cached.html, url);
+            else { tab.pageLoading = false; browserSetLoading(false); browserUpdateWebStatus(tab); }
             return;
         }
-        items.slice(0, 12).forEach(it => {
-            const a = document.createElement('a');
-            a.href = it.url;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.className = 'list-row';
-            a.style.cssText = 'flex-direction:column;align-items:flex-start;gap:4px;text-decoration:none;';
-            const t = document.createElement('div');
-            t.style.cssText = 'font-weight:700;color:#60a5fa;';
-            t.textContent = it.title;
-            const d = document.createElement('div');
-            d.className = 'dim-text';
-            d.textContent = it.text;
-            a.append(t, d);
-            list.appendChild(a);
+    }
+    if (!force && tab.pageLoading === false && frame.dataset.loadKey === key) return;
+    const seq = tab.loadSeq;
+    tab.pageLoading = true;
+    browserUpdateWebStatus(tab);
+    browserSetLoading(true);
+    clearTimeout(browserLoadTimer);
+    browserLoadTimer = setTimeout(() => { browserSetLoading(false); }, 9000);
+    (async () => {
+        try {
+            const html = await browserFetchProxyHtml(url);
+            if (tab.loadSeq !== seq || tab.mode !== 'web' || tab.url !== url) return;
+            if (!/^\s*</.test(html) || html.length < 250) throw new Error('Empty page');
+            if (html.length > 4500000) throw new Error('Page too large');
+            const title = browserExtractTitle(html) || browserHostOf(url);
+            browserPageCache.set(url, { html, title });
+            tab.proxyHtml = html;
+            if (browserPageCache.size > 10) {
+                const oldest = browserPageCache.keys().next().value;
+                browserPageCache.delete(oldest);
+            }
+            tab.title = title;
+            tab.pageLoading = false;
+            browserRecordVisit('page', title, url, '', tab);
+            browserReplaceHistory(tab);
+            browserApplyProxyDoc(tab, html, url);
+            browserSaveTabs();
+            browserRenderTabs();
+            if (tab.id === browserActiveId) {
+                browserSyncChrome(tab);
+                browserRenderRecent();
+            }
+        } catch (err) {
+            if (tab.loadSeq !== seq || tab.mode !== 'web' || tab.url !== url) return;
+            browserSetError(tab, {
+                code: 'ERR_PAGE_FAILED',
+                title: 'This page could not open',
+                msg: 'The page proxy could not load this site right now. Try again, or use Reader View for the page text.',
+                url: url
+            }, true);
+        }
+    })();
+}
+
+function browserPageDialog(data) {
+    const msg = String(data.message || '').replace(/\s+/g, ' ').trim().slice(0, 180) || 'The page sent a message.';
+    if (data.dialog === 'confirm') {
+        islandConfirm('This page asks', msg, 'Confirm', 'Deny', { kicker: 'ZYNKOS BROWSER • PAGE ASKS' }).then(ok => {
+            browserToast(ok ? 'You chose Confirm for the page' : 'You chose Deny for the page');
         });
-    } catch (err) {
-        list.innerHTML = '';
+        return;
+    }
+    if (data.dialog === 'prompt') {
+        browserToast('The page asked for text. Text popups are off. The page said: ' + msg);
+        return;
+    }
+    browserToast('Page says: ' + msg);
+}
+
+function browserOnFrameMessage(e) {
+    const frame = document.getElementById('browser-frame');
+    if (!frame || e.source !== frame.contentWindow) return;
+    const data = e.data;
+    if (!data) return;
+    if (data.zynk === 'browser-dialog') { browserPageDialog(data); return; }
+    if (data.zynk !== 'browser-nav') return;
+    const tab = browserActiveTab();
+    if (!tab || tab.mode !== 'web') return;
+    const url = browserSafeUrl(data.url || '');
+    if (!url) return;
+    if (data.newTab) browserNewTabWithUrl(url);
+    else browserOpenUrlInTab(tab, url);
+}
+
+function browserOpenHistory() {
+    browserInit();
+    playUiTap();
+    const box = document.getElementById('browser-history-overlay');
+    if (!box) return;
+    browserRenderHistory();
+    box.classList.remove('hidden');
+}
+
+function browserCloseHistory() {
+    const box = document.getElementById('browser-history-overlay');
+    if (box) box.classList.add('hidden');
+}
+
+function browserClearHistory() {
+    islandConfirm('Clear history?', 'This removes all past searches and pages from history.', 'Clear', 'Cancel', { kicker: 'ZYNKOS BROWSER • HISTORY' }).then(ok => {
+        if (!ok) return;
+        browserVisitLog = [];
+        browserSaveVisits();
+        browserRenderHistory();
+        const tab = browserActiveTab();
+        if (tab && tab.mode === 'newtab') browserRenderRecent();
+        browserToast('History cleared');
+    });
+}
+
+function browserSuggestClose() {
+    const box = document.getElementById('browser-suggest');
+    const input = document.getElementById('browser-url-input');
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    if (input) input.setAttribute('aria-expanded', 'false');
+    browserSuggestItems = [];
+    browserSuggestIndex = -1;
+}
+
+function browserSuggestUpdate() {
+    const input = document.getElementById('browser-url-input');
+    const box = document.getElementById('browser-suggest');
+    if (!input || !box) return;
+    if (document.activeElement !== input) { browserSuggestClose(); return; }
+    const q = input.value.trim().toLowerCase();
+    const seen = {};
+    const items = [];
+    browserVisitLog.forEach(v => {
+        if (!v) return;
+        const isSearch = v.kind === 'search';
+        const title = isSearch ? (v.query || v.title || '') : (v.title || v.url || '');
+        if (!title) return;
+        const hay = (title + ' ' + (v.url || '') + ' ' + (v.query || '')).toLowerCase();
+        if (q && hay.indexOf(q) < 0) return;
+        const key = isSearch ? 's:' + title.toLowerCase() : 'p:' + String(v.url || '').toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        items.push({
+            isSearch,
+            title,
+            sub: isSearch ? 'Past search • DuckDuckGo' : (browserHostOf(v.url) || v.url),
+            url: v.url || '',
+            query: v.query || ''
+        });
+    });
+    browserSuggestItems = items.slice(0, 6);
+    browserSuggestIndex = -1;
+    box.innerHTML = '';
+    if (!browserSuggestItems.length) {
+        box.classList.add('hidden');
+        input.setAttribute('aria-expanded', 'false');
+        return;
+    }
+    browserSuggestItems.forEach((item, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'browser-suggest-item';
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', 'false');
+        if (item.isSearch) {
+            const ic = document.createElement('span');
+            ic.className = 'browser-fav';
+            ic.innerHTML = '<i class="fi fi-rr-search"></i>';
+            btn.appendChild(ic);
+        } else {
+            btn.appendChild(browserFavEl(browserHostOf(item.url), 'fi-rr-globe'));
+        }
+        const main = document.createElement('span');
+        main.className = 'browser-suggest-main';
+        const t = document.createElement('span');
+        t.className = 'browser-suggest-title';
+        t.textContent = item.isSearch ? (item.query || item.title) : item.title;
+        const s = document.createElement('span');
+        s.className = 'browser-suggest-sub';
+        s.textContent = item.sub;
+        main.append(t, s);
+        btn.appendChild(main);
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => browserSuggestPick(i));
+        box.appendChild(btn);
+    });
+    box.classList.remove('hidden');
+    input.setAttribute('aria-expanded', 'true');
+}
+
+function browserSuggestMove(dir) {
+    const n = browserSuggestItems.length;
+    const box = document.getElementById('browser-suggest');
+    if (!n || !box) return;
+    if (browserSuggestIndex < 0) browserSuggestIndex = dir > 0 ? 0 : n - 1;
+    else browserSuggestIndex = (browserSuggestIndex + dir + n) % n;
+    Array.prototype.forEach.call(box.children, (el, i) => {
+        const on = i === browserSuggestIndex;
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on) {
+            const top = el.offsetTop;
+            const bot = top + el.offsetHeight;
+            if (top < box.scrollTop) box.scrollTop = top;
+            else if (bot > box.scrollTop + box.clientHeight) box.scrollTop = bot - box.clientHeight;
+        }
+    });
+}
+
+function browserSuggestPick(index) {
+    const item = browserSuggestItems[index];
+    const tab = browserActiveTab();
+    const input = document.getElementById('browser-url-input');
+    browserSuggestClose();
+    if (!item || !tab) return;
+    if (input) input.blur();
+    playUiTap();
+    if (item.isSearch) browserSearchInTab(tab, item.query || item.title);
+    else browserOpenUrlInTab(tab, item.url);
+}
+
+function browserUrlKeydown(e) {
+    const box = document.getElementById('browser-suggest');
+    const open = box && !box.classList.contains('hidden');
+    if (e.key === 'ArrowDown') {
+        if (!open) browserSuggestUpdate();
+        if (browserSuggestItems.length) { e.preventDefault(); browserSuggestMove(1); }
+        return;
+    }
+    if (e.key === 'ArrowUp') {
+        if (open && browserSuggestItems.length) { e.preventDefault(); browserSuggestMove(-1); }
+        return;
+    }
+    if (e.key === 'Enter') {
+        if (open && browserSuggestIndex >= 0 && browserSuggestItems[browserSuggestIndex]) {
+            e.preventDefault();
+            browserSuggestPick(browserSuggestIndex);
+        }
+        return;
+    }
+    if (e.key === 'Escape') {
+        if (open) { e.preventDefault(); e.stopPropagation(); browserSuggestClose(); }
+    }
+}
+
+function browserOpenFind() {
+    const tab = browserActiveTab();
+    if (!tab || tab.mode !== 'reader') {
+        browserToast('Find works in Reader View. Open Reader View first.');
+        return;
+    }
+    const box = document.getElementById('browser-find');
+    const input = document.getElementById('browser-find-input');
+    if (!box || !input) return;
+    box.classList.remove('hidden');
+    input.focus();
+    input.select();
+    if (input.value) browserFindRun(0);
+}
+
+function browserCloseFind(clearInput) {
+    const box = document.getElementById('browser-find');
+    const input = document.getElementById('browser-find-input');
+    browserFindClearMarks();
+    browserFindState.query = '';
+    if (box) box.classList.add('hidden');
+    if (clearInput && input) input.value = '';
+    browserFindUpdateCount();
+}
+
+function browserFindClearMarks() {
+    const body = document.getElementById('browser-reader-body');
+    if (body) {
+        body.querySelectorAll('mark.br-find-hit').forEach(m => {
+            const parent = m.parentNode;
+            if (!parent) return;
+            parent.replaceChild(document.createTextNode(m.textContent || ''), m);
+            parent.normalize();
+        });
+    }
+    browserFindState.hits = [];
+    browserFindState.index = -1;
+}
+
+function browserFindUpdateCount() {
+    const el = document.getElementById('browser-find-count');
+    if (!el) return;
+    const total = browserFindState.hits.length;
+    el.textContent = total && browserFindState.index >= 0 ? (browserFindState.index + 1) + '/' + total : '0/0';
+}
+
+function browserFindActivate(scroll) {
+    const hits = browserFindState.hits;
+    hits.forEach((m, i) => m.classList.toggle('br-find-active', i === browserFindState.index));
+    browserFindUpdateCount();
+    const cur = hits[browserFindState.index];
+    if (cur && scroll && cur.scrollIntoView) {
+        try { cur.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
+    }
+}
+
+function browserFindStep(dir) {
+    const hits = browserFindState.hits;
+    if (!hits.length) return;
+    browserFindState.index = (browserFindState.index + dir + hits.length) % hits.length;
+    browserFindActivate(true);
+}
+
+function browserFindRun(dir) {
+    const input = document.getElementById('browser-find-input');
+    const body = document.getElementById('browser-reader-body');
+    if (!input || !body) return;
+    const q = input.value;
+    if (q === browserFindState.query && browserFindState.hits.length) {
+        if (dir) browserFindStep(dir);
+        return;
+    }
+    browserFindClearMarks();
+    browserFindState.query = q;
+    if (!q.trim()) { browserFindUpdateCount(); return; }
+    const needle = q.toLowerCase();
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue || !node.nodeValue.trim()) continue;
+        if (node.nodeValue.toLowerCase().indexOf(needle) >= 0) nodes.push(node);
+    }
+    nodes.forEach(textNode => {
+        const parent = textNode.parentNode;
+        if (!parent) return;
+        const text = textNode.nodeValue;
+        const lower = text.toLowerCase();
+        const frag = document.createDocumentFragment();
+        let pos = 0;
+        let idx = lower.indexOf(needle);
+        while (idx >= 0) {
+            if (idx > pos) frag.appendChild(document.createTextNode(text.slice(pos, idx)));
+            const mark = document.createElement('mark');
+            mark.className = 'br-find-hit';
+            mark.textContent = text.slice(idx, idx + q.length);
+            frag.appendChild(mark);
+            browserFindState.hits.push(mark);
+            pos = idx + q.length;
+            idx = lower.indexOf(needle, pos);
+        }
+        if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+        parent.replaceChild(frag, textNode);
+    });
+    browserFindState.index = browserFindState.hits.length ? (dir && dir < 0 ? browserFindState.hits.length - 1 : 0) : -1;
+    browserFindActivate(true);
+}
+
+function browserFindKeydown(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        browserFindStep(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        browserCloseFind(true);
+    }
+}
+
+function browserTimeAgo(ts) {
+    const diff = Date.now() - (ts || 0);
+    if (diff < 60000) return 'Just now';
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return mins + ' min ago';
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + ' h ago';
+    const days = Math.floor(hrs / 24);
+    if (days < 7) return days + (days === 1 ? ' day ago' : ' days ago');
+    try { return new Date(ts).toLocaleDateString(); } catch (e) { return ''; }
+}
+
+function browserRenderHistory() {
+    const list = document.getElementById('browser-history-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!browserVisitLog.length) {
+        const empty = document.createElement('div');
+        empty.className = 'bsq-empty';
+        const t = document.createElement('div');
+        t.className = 'bsq-empty-title';
+        t.textContent = 'No history yet';
+        const p = document.createElement('div');
+        p.className = 'bsq-empty-msg';
+        p.textContent = 'Searches and pages you open show up here and stay saved.';
+        empty.append(t, p);
+        list.appendChild(empty);
+        return;
+    }
+    browserVisitLog.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bho-item';
+        const isSearch = item.kind === 'search';
+        btn.appendChild(browserFavEl(isSearch ? 'duckduckgo.com' : browserHostOf(item.url), isSearch ? 'fi-rr-search' : 'fi-rr-globe'));
+        const main = document.createElement('span');
+        main.className = 'bho-main';
+        const title = document.createElement('span');
+        title.className = 'bho-item-title';
+        title.textContent = isSearch ? 'Search: ' + (item.query || item.title) : (item.title || item.url);
+        const sub = document.createElement('span');
+        sub.className = 'bho-item-sub';
+        sub.textContent = (isSearch ? 'DuckDuckGo' : browserHostOf(item.url)) + ' • ' + browserTimeAgo(item.time);
+        main.append(title, sub);
+        btn.appendChild(main);
+        btn.addEventListener('click', () => {
+            const tab = browserActiveTab();
+            if (!tab) return;
+            browserCloseHistory();
+            if (isSearch) browserSearchInTab(tab, item.query || item.title);
+            else browserOpenUrlInTab(tab, item.url);
+        });
+        list.appendChild(btn);
+    });
+}
+
+function browserRenderRecent() {
+    const wrap = document.getElementById('browser-recent-wrap');
+    const box = document.getElementById('browser-recent');
+    if (!wrap || !box) return;
+    const items = browserVisitLog.slice(0, 4);
+    wrap.classList.toggle('hidden', !items.length);
+    box.innerHTML = '';
+    items.forEach(item => {
+        const isSearch = item.kind === 'search';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bn-recent-item';
+        btn.appendChild(browserFavEl(isSearch ? 'duckduckgo.com' : browserHostOf(item.url), isSearch ? 'fi-rr-search' : 'fi-rr-globe'));
+        const t = document.createElement('span');
+        t.className = 'bn-recent-title';
+        t.textContent = isSearch ? 'Search: ' + (item.query || item.title) : (item.title || item.url);
+        btn.appendChild(t);
+        const host = document.createElement('span');
+        host.className = 'bn-recent-host';
+        host.textContent = isSearch ? 'DuckDuckGo' : browserHostOf(item.url);
+        btn.appendChild(host);
+        btn.addEventListener('click', () => {
+            const tab = browserActiveTab();
+            if (!tab) return;
+            if (isSearch) browserSearchInTab(tab, item.query || item.title);
+            else browserOpenUrlInTab(tab, item.url);
+        });
+        box.appendChild(btn);
+    });
+}
+
+function browserToast(text) {
+    const el = document.getElementById('browser-toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+function browserIsBookmarked(url) {
+    return Boolean(url && browserBookmarks.some(b => b.url === url));
+}
+
+function browserSaveBookmarks() {
+    try { localStorage.setItem(BROWSER_BOOKMARKS_KEY, JSON.stringify(browserBookmarks)); } catch (e) {}
+}
+
+function browserSyncStar(tab) {
+    const star = document.getElementById('browser-star-btn');
+    if (!star) return;
+    const can = Boolean(tab && tab.url && isSafeWebUrl(tab.url) && (tab.mode === 'web' || tab.mode === 'reader' || tab.mode === 'error'));
+    const marked = can && browserIsBookmarked(tab.url);
+    star.disabled = !can;
+    star.classList.toggle('active', marked);
+    star.setAttribute('aria-label', marked ? 'Remove bookmark' : 'Bookmark this page');
+}
+
+function browserToggleBookmark() {
+    browserInit();
+    const tab = browserActiveTab();
+    if (!tab || !tab.url || !isSafeWebUrl(tab.url)) return;
+    const url = tab.url;
+    const idx = browserBookmarks.findIndex(b => b.url === url);
+    if (idx >= 0) {
+        browserBookmarks.splice(idx, 1);
+        browserToast('Bookmark removed');
+    } else {
+        const title = String(tab.title || '').trim();
+        browserBookmarks.unshift({ url, title: (title && title !== 'New Tab' ? title : browserHostOf(url)) || url, time: Date.now() });
+        if (browserBookmarks.length > BROWSER_MAX_BOOKMARKS) browserBookmarks.length = BROWSER_MAX_BOOKMARKS;
+        browserToast('Bookmark added');
+    }
+    playUiTap();
+    browserSaveBookmarks();
+    browserSyncStar(tab);
+    const marks = document.getElementById('browser-bookmarks-overlay');
+    if (marks && !marks.classList.contains('hidden')) browserRenderBookmarks();
+    const menu = document.getElementById('browser-menu-overlay');
+    if (menu && !menu.classList.contains('hidden')) browserRenderMenu();
+    if (tab.mode === 'newtab') browserRenderMarks();
+}
+
+function browserOpenBookmarks() {
+    browserInit();
+    playUiTap();
+    browserClosePanels();
+    const box = document.getElementById('browser-bookmarks-overlay');
+    if (!box) return;
+    browserRenderBookmarks();
+    box.classList.remove('hidden');
+}
+
+function browserCloseBookmarks() {
+    browserClosePanels();
+}
+
+function browserRenderBookmarks() {
+    const list = document.getElementById('browser-bookmarks-list');
+    if (!list) return;
+    list.innerHTML = '';
+    browserDisarmClears();
+    if (!browserBookmarks.length) {
+        const empty = document.createElement('div');
+        empty.className = 'bsq-empty';
+        const t = document.createElement('div');
+        t.className = 'bsq-empty-title';
+        t.textContent = 'No bookmarks yet';
+        const p = document.createElement('div');
+        p.className = 'bsq-empty-msg';
+        p.textContent = 'Open a page and tap the bookmark button to save it here. Bookmarks stay saved.';
+        empty.append(t, p);
+        list.appendChild(empty);
+        return;
+    }
+    browserBookmarks.forEach(mark => {
         const row = document.createElement('div');
-        row.className = 'list-row';
+        row.className = 'bho-row';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bho-item';
+        btn.appendChild(browserFavEl(browserHostOf(mark.url), 'fi-rr-globe'));
+        const main = document.createElement('span');
+        main.className = 'bho-main';
+        const title = document.createElement('span');
+        title.className = 'bho-item-title';
+        title.textContent = mark.title || browserHostOf(mark.url) || mark.url;
+        const sub = document.createElement('span');
+        sub.className = 'bho-item-sub';
+        sub.textContent = browserHostOf(mark.url) + (mark.time ? ' • ' + browserTimeAgo(mark.time) : '');
+        main.append(title, sub);
+        btn.appendChild(main);
+        btn.addEventListener('click', () => {
+            const tab = browserActiveTab();
+            if (!tab) return;
+            browserClosePanels();
+            browserOpenUrlInTab(tab, mark.url);
+        });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'bho-del';
+        del.setAttribute('aria-label', 'Remove bookmark');
+        del.innerHTML = '<i class="fi fi-rr-trash"></i>';
+        del.addEventListener('click', () => {
+            browserBookmarks = browserBookmarks.filter(b => b.url !== mark.url);
+            browserSaveBookmarks();
+            browserRenderBookmarks();
+            const cur = browserActiveTab();
+            if (cur) browserSyncStar(cur);
+            if (cur && cur.mode === 'newtab') browserRenderMarks();
+            browserToast('Bookmark removed');
+        });
+        row.append(btn, del);
+        list.appendChild(row);
+    });
+}
+
+function browserClearBookmarks() {
+    if (!browserBookmarks.length) return;
+    islandConfirm('Clear bookmarks?', 'This removes all saved bookmarks. This cannot be undone.', 'Clear', 'Keep', { kicker: 'ZYNKOS BROWSER • BOOKMARKS' }).then(ok => {
+        if (!ok) return;
+        browserBookmarks = [];
+        browserSaveBookmarks();
+        browserRenderBookmarks();
+        const cur = browserActiveTab();
+        if (cur) {
+            browserSyncStar(cur);
+            if (cur.mode === 'newtab') browserRenderMarks();
+        }
+        browserToast('Bookmarks cleared');
+    });
+}
+
+function browserRenderMarks() {
+    const wrap = document.getElementById('browser-marks-wrap');
+    const box = document.getElementById('browser-marks');
+    if (!wrap || !box) return;
+    const items = browserBookmarks.slice(0, 8);
+    wrap.classList.toggle('hidden', !items.length);
+    box.innerHTML = '';
+    items.forEach(mark => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bn-mark';
+        btn.title = mark.url;
+        btn.appendChild(browserFavEl(browserHostOf(mark.url), 'fi-rr-globe'));
+        const t = document.createElement('span');
+        t.className = 'bn-mark-title';
+        t.textContent = mark.title || browserHostOf(mark.url) || mark.url;
+        btn.appendChild(t);
+        btn.addEventListener('click', () => {
+            const tab = browserActiveTab();
+            if (tab) browserOpenUrlInTab(tab, mark.url);
+        });
+        box.appendChild(btn);
+    });
+}
+
+function browserOpenMenu() {
+    browserInit();
+    playUiTap();
+    browserClosePanels();
+    const box = document.getElementById('browser-menu-overlay');
+    if (!box) return;
+    browserRenderMenu();
+    box.classList.remove('hidden');
+}
+
+function browserCloseMenu() {
+    browserClosePanels();
+}
+
+function browserRenderMenu() {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    const zoomEl = document.getElementById('browser-menu-zoom');
+    const hint = document.getElementById('browser-menu-zoom-hint');
+    const val = document.getElementById('browser-menu-zoom-val');
+    const markBtn = document.getElementById('browser-menu-bookmark');
+    const markLabel = document.getElementById('browser-menu-bookmark-label');
+    const copyBtn = document.getElementById('browser-menu-copy');
+    const saveBtn = document.getElementById('browser-menu-save');
+    const hasUrl = Boolean(tab.url && isSafeWebUrl(tab.url) && (tab.mode === 'web' || tab.mode === 'reader' || tab.mode === 'error'));
+    const canZoom = hasUrl && (tab.mode === 'web' || tab.mode === 'reader');
+    const canCopy = hasUrl || (tab.mode === 'search' && Boolean(tab.query));
+    if (zoomEl) zoomEl.classList.toggle('hidden', !canZoom);
+    if (hint) hint.classList.toggle('hidden', canZoom);
+    if (val) val.textContent = (tab.zoom || 100) + '%';
+    const marked = hasUrl && browserIsBookmarked(tab.url);
+    if (markBtn) {
+        markBtn.classList.toggle('hidden', !hasUrl);
+        markBtn.classList.toggle('active', marked);
+    }
+    if (markLabel) markLabel.textContent = marked ? 'Remove bookmark' : 'Bookmark this page';
+    if (copyBtn) copyBtn.classList.toggle('hidden', !canCopy);
+    const canSave = (tab.mode === 'web' && hasUrl) || (tab.mode === 'reader' && Boolean(tab.reader));
+    if (saveBtn) saveBtn.classList.toggle('hidden', !canSave);
+}
+
+function browserApplyZoom(tab) {
+    if (!tab) return;
+    if (tab.mode === 'web' && tab.proxyHtml) {
+        browserApplyProxyDoc(tab, tab.proxyHtml, tab.url);
+    } else if (tab.mode === 'reader') {
+        const body = document.getElementById('browser-reader-body');
+        if (body) body.style.setProperty('--br-zoom', String((tab.zoom || 100) / 100));
+    }
+}
+
+function browserSetZoom(next) {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    const hasUrl = tab.url && isSafeWebUrl(tab.url);
+    if (!hasUrl || (tab.mode !== 'web' && tab.mode !== 'reader')) {
+        browserToast('Open a web page or Reader View to use zoom');
+        return;
+    }
+    const z = Math.max(50, Math.min(200, Math.round(next)));
+    if (z === tab.zoom) return;
+    playUiTap();
+    tab.zoom = z;
+    browserSaveTabs();
+    browserApplyZoom(tab);
+    browserRenderMenu();
+}
+
+function browserStepZoom(dir) {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    const cur = BROWSER_ZOOM_STEPS.includes(tab.zoom) ? tab.zoom : 100;
+    const idx = BROWSER_ZOOM_STEPS.indexOf(cur);
+    const nextIdx = Math.max(0, Math.min(BROWSER_ZOOM_STEPS.length - 1, idx + dir));
+    browserSetZoom(BROWSER_ZOOM_STEPS[nextIdx]);
+}
+
+function browserZoomIn() { browserStepZoom(1); }
+function browserZoomOut() { browserStepZoom(-1); }
+
+function browserZoomReset() {
+    const tab = browserActiveTab();
+    if (tab) browserSetZoom(100);
+}
+
+function browserCopyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            ta.remove();
+            if (ok) resolve(); else reject(new Error('copy failed'));
+        } catch (e) { reject(e); }
+    });
+}
+
+function browserCopyLink() {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    let target = '';
+    if (tab.mode === 'search' && tab.query) target = 'https://duckduckgo.com/?q=' + encodeURIComponent(tab.query);
+    else if (tab.url && isSafeWebUrl(tab.url)) target = tab.url;
+    if (!target) return;
+    playUiTap();
+    browserCopyText(target).then(() => browserToast('Link copied')).catch(() => browserToast('Could not copy the link'));
+}
+
+function browserDownloadText(filename, text, mime) {
+    try {
+        const blob = new Blob([text], { type: mime || 'text/plain' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = ddgUrl;
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function browserSafeFileName(title) {
+    const base = String(title || 'page').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+    return base || 'page';
+}
+
+async function browserSavePage() {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    playUiTap();
+    if (tab.mode === 'reader' && tab.reader) {
+        const ok = browserDownloadText(browserSafeFileName(tab.reader.title || tab.title) + '.md', tab.reader.markdown || '', 'text/markdown');
+        browserToast(ok ? 'Page saved' : 'Could not save the page');
+        browserClosePanels();
+        return;
+    }
+    if (tab.mode !== 'web' || !tab.url || !isSafeWebUrl(tab.url)) return;
+    browserClosePanels();
+    if (tab.proxyHtml) {
+        const ok = browserDownloadText(browserSafeFileName(tab.title) + '.html', tab.proxyHtml, 'text/html');
+        browserToast(ok ? 'Page saved' : 'Could not save the page');
+        return;
+    }
+    browserToast('Preparing the page…');
+    try {
+        const html = await browserFetchProxyHtml(tab.url);
+        const ok = browserDownloadText(browserSafeFileName(tab.title) + '.html', html, 'text/html');
+        browserToast(ok ? 'Page saved' : 'Could not save the page');
+    } catch (e) {
+        browserToast('Could not save the page');
+    }
+}
+
+function browserClearBrowsingData() {
+    islandConfirm('Clear browsing data?', 'This removes history, recent searches and cached pages. Bookmarks stay.', 'Clear', 'Cancel', { kicker: 'ZYNKOS BROWSER • DATA' }).then(ok => {
+        if (!ok) return;
+        browserVisitLog = [];
+        browserSaveVisits();
+        browserSearchCache = {};
+        browserSaveSearchCache();
+        browserPageCache.clear();
+        const tab = browserActiveTab();
+        if (tab && tab.mode === 'newtab') browserRenderRecent();
+        browserToast('Browsing data cleared. Bookmarks are kept.');
+        browserRenderMenu();
+    });
+}
+
+function browserNewPrivateTab() {
+    browserInit();
+    playUiTap();
+    browserClosePanels();
+    if (browserTabs.length >= BROWSER_MAX_TABS) {
+        triggerNotification('ZynkBrowser', 'Close a tab before you open a new one.', 'settings');
+        return;
+    }
+    const tab = browserMakeTab({ private: true, title: 'Private Tab' });
+    browserTabs.push(tab);
+    browserActiveId = tab.id;
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+    browserToast('Private tab. History is off in this tab.');
+}
+
+function browserKeydown(e) {
+    const app = document.getElementById('app-browser');
+    if (!app || app.classList.contains('hidden')) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const key = String(e.key || '').toLowerCase();
+    if (key === 'escape') {
+        const findBox = document.getElementById('browser-find');
+        if (findBox && !findBox.classList.contains('hidden')) { e.preventDefault(); browserCloseFind(true); return; }
+        const open = document.querySelector('#browser-history-overlay:not(.hidden), #browser-bookmarks-overlay:not(.hidden), #browser-menu-overlay:not(.hidden), #browser-lightbox:not(.hidden)');
+        if (open) { e.preventDefault(); browserClosePanels(); }
+        return;
+    }
+    if (document.querySelector('.profile-modal:not(.hidden), #app-switcher:not(.hidden), #ui-dialog:not(.hidden)')) return;
+    if (mod && key === 'l') {
+        e.preventDefault();
+        const input = document.getElementById('browser-url-input');
+        if (input) { input.focus(); input.select(); }
+        return;
+    }
+    if (mod && key === 't') { e.preventDefault(); browserNewTab(); return; }
+    if (mod && key === 'w') { e.preventDefault(); const tab = browserActiveTab(); if (tab) browserCloseTab(tab.id); return; }
+    if (mod && key === 'd') { e.preventDefault(); browserToggleBookmark(); return; }
+    if (mod && key === 'f') {
+        const tab = browserActiveTab();
+        if (tab && tab.mode === 'reader') { e.preventDefault(); browserOpenFind(); }
+        return;
+    }
+    if (mod && (key === '=' || key === '+')) { e.preventDefault(); browserZoomIn(); return; }
+    if (mod && key === '-') { e.preventDefault(); browserZoomOut(); return; }
+    if (mod && key === '0') { e.preventDefault(); browserZoomReset(); return; }
+    if (e.altKey && key === 'arrowleft') { e.preventDefault(); browserGoBack(); return; }
+    if (e.altKey && key === 'arrowright') { e.preventDefault(); browserGoForward(); }
+}
+
+function browserEnterReader(tab, opts) {
+    if (!tab || !tab.url || !isSafeWebUrl(tab.url)) return;
+    opts = opts || {};
+    browserCloseFind(true);
+    tab.loadSeq++;
+    tab.mode = 'reader';
+    tab.title = (browserHostOf(tab.url) || 'Reader') + ' — Reader';
+    tab.reader = null; tab.readerError = null; tab.readerLoading = true; tab.error = null; tab.pageLoading = false;
+    if (opts.replace) browserReplaceHistory(tab); else browserPushHistory(tab);
+    browserSaveTabs();
+    browserRenderTabs();
+    browserRenderActive();
+    browserFetchReader(tab, tab.loadSeq);
+}
+
+async function browserFetchReader(tab, seq) {
+    const url = tab.url;
+    try {
+        const text = await browserFetchReaderText(url);
+        if (tab.loadSeq !== seq || tab.mode !== 'reader' || tab.url !== url) return;
+        const parsed = browserParseReader(text, url);
+        tab.reader = parsed;
+        tab.readerLoading = false;
+        tab.readerError = null;
+        if (parsed.title) tab.title = parsed.title;
+        browserRecordVisit('page', parsed.title || browserHostOf(url), url, '', tab);
+        browserReplaceHistory(tab);
+        browserSaveTabs();
+        browserRenderTabs();
+        if (tab.id === browserActiveId) browserRenderActive();
+    } catch (err) {
+        if (tab.loadSeq !== seq || tab.mode !== 'reader') return;
+        tab.readerLoading = false;
+        browserSetError(tab, {
+            code: 'ERR_READER_FAILED',
+            title: 'Reader View could not load this page',
+            msg: 'The page may be busy, too large or offline. Try the page view again, use Reader View again, or open it outside ZynkOS.',
+            url: url
+        }, true);
+    }
+}
+
+function browserToggleReader() {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    if (!tab.url || !isSafeWebUrl(tab.url)) return;
+    playUiTap();
+    if (tab.mode === 'reader') {
+        browserOpenUrlInTab(tab, tab.url, { replace: true });
+        return;
+    }
+    browserEnterReader(tab, { replace: tab.mode === 'error' });
+}
+
+function browserReaderToLive() {
+    const tab = browserActiveTab();
+    if (!tab || !tab.url || !isSafeWebUrl(tab.url)) return;
+    playUiTap();
+    browserOpenUrlInTab(tab, tab.url, { replace: true });
+}
+
+function browserAppendInline(parent, raw, baseUrl) {
+    const text = String(raw || '');
+    const tokenRe = /(!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\))|(\*\*([^*]+)\*\*)|(__([^_]+)__)|(`([^`]+)`)/g;
+    let last = 0;
+    let m;
+    const addText = (t) => { if (t) parent.appendChild(document.createTextNode(t)); };
+    while ((m = tokenRe.exec(text))) {
+        addText(text.slice(last, m.index));
+        last = tokenRe.lastIndex;
+        if (m[1]) {
+            const label = m[2] || '';
+            const url = browserSafeUrl(m[3], baseUrl);
+            if (m[1].charAt(0) === '!') {
+                if (url) {
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = label;
+                    img.loading = 'lazy';
+                    img.referrerPolicy = 'no-referrer';
+                    img.addEventListener('error', () => img.remove());
+                    parent.appendChild(img);
+                } else {
+                    addText(label);
+                }
+            } else if (url) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.rel = 'noopener noreferrer';
+                a.setAttribute('data-browser-url', url);
+                a.textContent = label || url;
+                parent.appendChild(a);
+            } else {
+                addText(label || m[3]);
+            }
+        } else if (m[4]) {
+            const strong = document.createElement('strong');
+            strong.textContent = m[5];
+            parent.appendChild(strong);
+        } else if (m[6]) {
+            const strong = document.createElement('strong');
+            strong.textContent = m[7];
+            parent.appendChild(strong);
+        } else if (m[8]) {
+            const code = document.createElement('code');
+            code.textContent = m[9];
+            parent.appendChild(code);
+        }
+    }
+    addText(text.slice(last));
+}
+
+function browserCleanReaderMd(markdown) {
+    return String(markdown || '').replace(/\[((?:!\[[^\]]*\]\([^)]*\))+)([^\]]*)\]\(([^)]+)\)/g, (m, imgs, text, url) => {
+        const label = text.trim();
+        return label ? '[' + label + '](' + url + ')' : '';
+    });
+}
+
+function browserRenderMarkdown(container, markdown, baseUrl) {
+    container.innerHTML = '';
+    const lines = String(markdown || '').replace(/\r/g, '').split('\n');
+    let para = [];
+    let i = 0;
+    const listRe = /^(\s*)([-*+]|\d+[.)])(?:\s+(.*))?$/;
+    const nextTextLine = (from) => {
+        let k = from;
+        while (k < lines.length) {
+            const t = lines[k].trim();
+            if (t) return { index: k, text: t };
+            k++;
+        }
+        return null;
+    };
+    const flushPara = () => {
+        const text = para.join(' ').trim();
+        para = [];
+        if (!text) return;
+        const p = document.createElement('p');
+        browserAppendInline(p, text, baseUrl);
+        container.appendChild(p);
+    };
+    while (i < lines.length) {
+        const rawLine = lines[i];
+        const trimmed = rawLine.trim();
+        if (/^```/.test(trimmed)) {
+            flushPara();
+            const buf = [];
+            i++;
+            while (i < lines.length && !/^```/.test(lines[i].trim())) { buf.push(lines[i]); i++; }
+            i++;
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.textContent = buf.join('\n');
+            pre.appendChild(code);
+            container.appendChild(pre);
+            continue;
+        }
+        if (!trimmed) { flushPara(); i++; continue; }
+        const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
+        if (heading) {
+            flushPara();
+            const level = Math.min(6, heading[1].length + 1);
+            const el = document.createElement('h' + level);
+            browserAppendInline(el, heading[2].replace(/\s+#+\s*$/, ''), baseUrl);
+            container.appendChild(el);
+            i++;
+            continue;
+        }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+            flushPara();
+            container.appendChild(document.createElement('hr'));
+            i++;
+            continue;
+        }
+        if (/^>\s?/.test(trimmed)) {
+            flushPara();
+            const buf = [];
+            while (i < lines.length && /^>\s?/.test(lines[i].trim())) { buf.push(lines[i].trim().replace(/^>\s?/, '')); i++; }
+            const quote = document.createElement('blockquote');
+            browserAppendInline(quote, buf.join(' '), baseUrl);
+            container.appendChild(quote);
+            continue;
+        }
+        const listMatch = rawLine.match(listRe);
+        if (listMatch) {
+            flushPara();
+            const ordered = /\d/.test(listMatch[2]);
+            const list = document.createElement(ordered ? 'ol' : 'ul');
+            while (i < lines.length) {
+                const m = lines[i].match(listRe);
+                if (!m) break;
+                let itemText = (m[3] || '').trim();
+                i++;
+                if (!itemText) {
+                    const next = nextTextLine(i);
+                    if (next && !listRe.test(lines[next.index])) {
+                        itemText = next.text;
+                        i = next.index + 1;
+                    }
+                }
+                if (!itemText) continue;
+                const item = document.createElement('li');
+                browserAppendInline(item, itemText, baseUrl);
+                list.appendChild(item);
+            }
+            if (list.children.length) container.appendChild(list);
+            continue;
+        }
+        if (/^\|/.test(trimmed)) {
+            if (/^\|?[\s:|-]+\|?$/.test(trimmed) && /-/.test(trimmed)) { i++; continue; }
+            para.push(trimmed.replace(/^\|+/, '').replace(/\|+$/, '').split('|').map(c => c.trim()).filter(Boolean).join('  ·  '));
+            i++;
+            continue;
+        }
+        para.push(trimmed);
+        i++;
+    }
+    flushPara();
+}
+
+function browserRenderReaderView(tab) {
+    const body = document.getElementById('browser-reader-body');
+    const hostEl = document.getElementById('browser-reader-host');
+    if (!body) return;
+    body.style.setProperty('--br-zoom', String((tab.zoom || 100) / 100));
+    if (hostEl) hostEl.textContent = (tab.reader && tab.reader.source ? browserHostOf(tab.reader.source) : browserHostOf(tab.url)) || 'Reader View';
+    if (tab.readerLoading) {
+        body.innerHTML = '';
+        body.appendChild(browserSpinnerEl('Loading Reader View…'));
+        return;
+    }
+    if (!tab.reader) {
+        body.innerHTML = '';
+        return;
+    }
+    const md = browserCleanReaderMd(tab.reader.markdown);
+    body.innerHTML = '';
+    const firstLine = md.split(/\r?\n/).map(l => l.trim()).find(l => l) || '';
+    if (!/^#\s+/.test(firstLine)) {
+        const h = document.createElement('h1');
+        h.textContent = tab.reader.title || browserHostOf(tab.url) || 'Reader View';
+        body.appendChild(h);
+        const src = document.createElement('div');
+        src.className = 'br-source';
+        src.textContent = (browserHostOf(tab.reader.source || tab.url) || '') + ' • Reader View';
+        body.appendChild(src);
+    }
+    browserRenderMarkdown(body, md, tab.reader.source || tab.url);
+    const findBox = document.getElementById('browser-find');
+    const findInput = document.getElementById('browser-find-input');
+    if (findBox && findInput && !findBox.classList.contains('hidden') && findInput.value) {
+        browserFindClearMarks();
+        browserFindState.query = '';
+        browserFindRun(0);
+    }
+}
+
+function browserRenderErrorView(tab) {
+    const err = tab.error || {};
+    const codeEl = document.getElementById('browser-error-code');
+    const iconEl = document.getElementById('browser-error-icon');
+    const titleEl = document.getElementById('browser-error-title');
+    const msgEl = document.getElementById('browser-error-msg');
+    const urlEl = document.getElementById('browser-error-url');
+    const actionsEl = document.getElementById('browser-error-actions');
+    const hintEl = document.getElementById('browser-error-hint');
+    if (!codeEl || !actionsEl) return;
+    codeEl.textContent = err.code || 'ERR_BROWSER';
+    const offline = err.code === 'ERR_INTERNET_DISCONNECTED';
+    if (iconEl) iconEl.innerHTML = '<i class="fi ' + (offline ? 'fi-rr-wifi-slash' : 'fi-rr-triangle-warning') + '"></i>';
+    if (titleEl) titleEl.textContent = err.title || 'This page could not open';
+    if (msgEl) msgEl.textContent = err.msg || '';
+    const url = err.url || tab.url || '';
+    if (urlEl) {
+        urlEl.textContent = url;
+        urlEl.classList.toggle('hidden', !url);
+    }
+    if (hintEl) hintEl.textContent = '';
+    actionsEl.innerHTML = '';
+    const addBtn = (label, iconCls, primary, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ios-btn ' + (primary ? 'be-primary' : 'secondary');
+        b.innerHTML = '<i class="fi ' + iconCls + '"></i> ';
+        b.appendChild(document.createTextNode(label));
+        b.addEventListener('click', fn);
+        actionsEl.appendChild(b);
+    };
+    const addExt = (label) => {
+        const a = document.createElement('a');
+        a.className = 'ios-btn secondary';
+        a.href = url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.className = 'ios-link-btn';
-        a.textContent = `Open "${q}" on DuckDuckGo`;
-        row.appendChild(a);
-        list.appendChild(row);
+        a.innerHTML = '<i class="fi fi-rr-arrow-up-right-from-square"></i> ';
+        a.appendChild(document.createTextNode(label));
+        actionsEl.appendChild(a);
+    };
+    if (err.code === 'ERR_READER_FAILED') {
+        if (url) addBtn('Open page view', 'fi-rr-globe', true, () => browserOpenUrlInTab(tab, url, { replace: true }));
+        if (url) addBtn('Try Reader View again', 'fi-rr-refresh', false, () => browserEnterReader(tab, { replace: true }));
+        if (url) addExt('Open outside ZynkOS');
+    } else if (offline) {
+        if (url) addBtn('Try again', 'fi-rr-refresh', true, () => browserOpenUrlInTab(tab, url, { replace: true }));
+    } else {
+        if (url) addBtn('Try again', 'fi-rr-refresh', true, () => browserOpenUrlInTab(tab, url, { replace: true }));
+        if (url) addBtn('Open in Reader View', 'fi-rr-document', false, () => browserEnterReader(tab, { replace: true }));
+        if (url) addExt('Open outside ZynkOS');
+        if (hintEl) hintEl.textContent = 'Page view loads sites through a proxy inside ZynkBrowser. Links stay in the app.';
     }
+}
+
+function browserReload() {
+    const tab = browserActiveTab();
+    if (!tab) return;
+    playUiTap();
+    if (tab.mode === 'newtab') { browserRenderActive(); return; }
+    if (tab.mode === 'search') {
+        browserEnsureSearch(tab, tab.filter, { force: true });
+        return;
+    }
+    if (tab.mode === 'web') {
+        browserPageCache.delete(tab.url);
+        tab.loadSeq++;
+        tab.pageLoading = true;
+        browserRenderActive();
+        return;
+    }
+    if (tab.mode === 'reader') {
+        browserEnterReader(tab, { replace: true });
+        return;
+    }
+    if (tab.mode === 'error') {
+        if (tab.error && tab.error.code === 'ERR_READER_FAILED') browserEnterReader(tab, { replace: true });
+        else if (tab.url) browserOpenUrlInTab(tab, tab.url, { replace: true });
+    }
+}
+
+function browserRenderShortcuts() {
+    const box = document.getElementById('browser-shortcuts');
+    if (!box || box.dataset.ready === '1') return;
+    box.dataset.ready = '1';
+    BROWSER_SHORTCUTS.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bn-shortcut';
+        const icon = document.createElement('span');
+        icon.className = 'bn-shortcut-icon';
+        icon.style.background = item.grad;
+        icon.textContent = item.name.charAt(0).toUpperCase();
+        const label = document.createElement('span');
+        label.textContent = item.name;
+        btn.append(icon, label);
+        btn.addEventListener('click', () => {
+            const tab = browserActiveTab();
+            if (tab) browserOpenUrlInTab(tab, item.url);
+        });
+        box.appendChild(btn);
+    });
+}
+
+function quickSafariSearch(term) {
+    browserInit();
+    const tab = browserActiveTab();
+    if (!tab) return;
+    playUiTap();
+    browserSearchInTab(tab, String(term || ''));
+}
+
+function searchZynkSafari(e) {
+    browserSubmit(e);
+}
+
+function openZHorizonStart() {
+    browserInit();
+    const tab = browserActiveTab();
+    if (tab) browserNewTabEntry(tab);
 }
 let camStream = null;
 let camFacing = 'user';
@@ -2646,7 +5272,7 @@ async function saveProfileDetails() {
 async function deleteMyAccount() {
     playUiTap();
     if (!currentUser) return;
-    const typed = prompt('This permanently deletes your account, messages and mail. Type DELETE to confirm.');
+    const typed = await uiPrompt({ title: 'Delete Account', message: 'This permanently deletes your account, messages and mail. Type DELETE to confirm.', placeholder: 'Type DELETE', okText: 'Delete', danger: true });
     if (typed !== 'DELETE') return;
     if (typeof window.deleteAccountOnServer !== 'function') {
         triggerNotification('ZynkOS ID', 'Account deletion is not connected', 'settings');
@@ -2698,13 +5324,36 @@ function removePasscode() {
 }
 
 function lockSystemNow() {
-    if (!savedPasscode) return;
+    if (document.body.classList.contains('auth-locked')) return;
     closeApp();
+    closeAppSwitcher();
     enteredPin = '';
     updateLockDots();
     const lockScreen = document.getElementById('lock-screen');
+    if (!lockScreen) return;
     lockScreen.classList.remove('hidden', 'unlocked');
+    const noPass = !savedPasscode;
+    lockScreen.classList.toggle('no-passcode', noPass);
+    const tapBtn = document.getElementById('ls-tap-unlock');
+    if (tapBtn) tapBtn.classList.toggle('hidden', !noPass);
+    const prompt = document.getElementById('ls-prompt');
+    if (prompt) prompt.textContent = 'Enter ZynkOS Passcode';
+    if (typeof renderLockNotifs === 'function') renderLockNotifs();
 }
+
+function unlockLockScreen() {
+    if (savedPasscode) return;
+    playUiTap();
+    sessionStorage.setItem('zynkos_unlocked', '1');
+    const lockScreen = document.getElementById('lock-screen');
+    if (!lockScreen) return;
+    lockScreen.classList.add('unlocked');
+    setTimeout(() => lockScreen.classList.add('hidden'), 320);
+    enteredPin = '';
+    updateLockDots();
+}
+
+function refreshLockScreenNotifs() { if (typeof renderLockNotifs === 'function') renderLockNotifs(); }
 
 function updateLockDots() {
     document.querySelectorAll('#ls-dots span').forEach((dot, idx) => {
@@ -2765,10 +5414,16 @@ function initUiState() {
     if (ccDnd) ccDnd.classList.toggle('active', doNotDisturb);
     const lpmLbl = document.getElementById('lpm-status-lbl');
     if (lpmLbl) lpmLbl.textContent = lowPowerMode ? 'On' : 'Off';
+    const ccLpm = document.getElementById('cc-lpm');
+    if (ccLpm) ccLpm.classList.toggle('active', lowPowerMode);
+    const batFill = document.getElementById('battery-fill');
+    if (batFill) batFill.classList.toggle('lpm', lowPowerMode);
     const range = document.getElementById('set-brightness-range');
     if (range) range.value = currentBrightness;
     const volFill = document.getElementById('cc-vol-fill');
     if (volFill) volFill.style.height = Math.round(masterVolume * 100) + '%';
+    if (typeof setSystemVolume === 'function') setSystemVolume(masterVolume * 100);
+    if (typeof setScreenBrightness === 'function') setScreenBrightness(currentBrightness);
 }
 initUiState();
 
