@@ -1144,10 +1144,11 @@ function openApp(appId) {
         if (appId === 'camera') camUpdateThumb();
         if (appId === 'profile' && typeof renderProfileApp === 'function') renderProfileApp();
         if (appId === 'admin' && typeof renderAdminApp === 'function') renderAdminApp();
-        if (appId === 'reports' && typeof loadReports === 'function') {
+        if (appId === 'reports') {
             const rb = document.getElementById('reports-badge');
             if (rb) rb.classList.add('hidden');
-            loadReports();
+            if (typeof refreshStaffDesk === 'function') refreshStaffDesk();
+            else if (typeof loadReports === 'function') loadReports();
         }
         if (appId === 'appstore') renderAppStore();
         if (appId === 'arcade' && window.ZA && typeof window.ZA.onAppOpen === 'function') window.ZA.onAppOpen();
@@ -5132,6 +5133,7 @@ async function handleAuthSubmit() {
 }
 
 let gateAuthMode = 'signin';
+let gateBanNotice = '';
 
 function setGateMessage(text, kind = 'error') {
     const box = document.getElementById('gate-message');
@@ -5163,7 +5165,7 @@ function setGateAuthMode(mode) {
     if (submit) submit.textContent = signup ? 'Create Account' : 'Sign In';
     const resend = document.getElementById('gate-resend-btn');
     if (resend) resend.classList.add('hidden');
-    setGateMessage('');
+    setGateMessage(gateBanNotice || '');
 }
 function showGateVerificationMessage(email) {
     const resend = document.getElementById('gate-resend-btn');
@@ -5219,6 +5221,7 @@ window.setGateMessage = setGateMessage;
 
 async function handleGateAuthSubmit() {
     playUiTap();
+    gateBanNotice = '';
     const signup = gateAuthMode === 'signup';
     const identifier = document.getElementById('gate-identifier').value.trim();
     const password = document.getElementById('gate-password').value;
@@ -5281,6 +5284,10 @@ function setForgotPanel(which, open) {
     if (gate) {
         if (seg) seg.classList.toggle('hidden', open);
         if (resend && open) resend.classList.add('hidden');
+        if (open) {
+            const appealPanel = document.getElementById('gate-appeal-panel');
+            if (appealPanel) appealPanel.classList.add('hidden');
+        }
     } else if (toggle) {
         toggle.classList.toggle('hidden', open);
     }
@@ -5334,6 +5341,55 @@ async function sendPasswordResetFromPanel(which) {
 
 function sendGatePasswordReset() { return sendPasswordResetFromPanel('gate'); }
 function sendSettingsPasswordReset() { return sendPasswordResetFromPanel('settings'); }
+
+function setGateAppealPanel(open) {
+    const panel = document.getElementById('gate-appeal-panel');
+    if (!panel) return;
+    const form = document.getElementById('gate-auth-form');
+    const seg = document.getElementById('gate-auth-seg');
+    const resend = document.getElementById('gate-resend-btn');
+    const resetPanel = document.getElementById('gate-reset-panel');
+    panel.classList.toggle('hidden', !open);
+    if (form) form.classList.toggle('hidden', open);
+    if (seg) seg.classList.toggle('hidden', open);
+    if (resend && open) resend.classList.add('hidden');
+    if (resetPanel) resetPanel.classList.add('hidden');
+    setPanelMessage('gate-appeal-msg', '');
+    if (open) {
+        const typed = (document.getElementById('gate-identifier')?.value || '').trim();
+        const box = document.getElementById('gate-appeal-identifier');
+        if (box && typed && !box.value.trim()) box.value = typed;
+        const msg = document.getElementById('gate-appeal-message');
+        if (msg) setTimeout(() => { try { msg.focus(); } catch (_) {} }, 60);
+        setGateMessage('');
+    } else {
+        setGateAuthMode(gateAuthMode || 'signin');
+    }
+}
+function showGateBanAppeal() { playUiTap(); setGateAppealPanel(true); }
+function hideGateBanAppeal() { playUiTap(); setGateAppealPanel(false); }
+async function sendGateBanAppeal() {
+    playUiTap();
+    const ident = (document.getElementById('gate-appeal-identifier')?.value || '').trim();
+    const message = (document.getElementById('gate-appeal-message')?.value || '').trim();
+    const contact = (document.getElementById('gate-appeal-contact')?.value || '').trim();
+    const btn = document.getElementById('gate-appeal-send-btn');
+    if (!ident) { setPanelMessage('gate-appeal-msg', 'Type your username or the email on your account first.'); return; }
+    if (message.length < 5) { setPanelMessage('gate-appeal-msg', 'Write a short message for the staff (at least 5 characters).'); return; }
+    if (typeof window.submitBanAppeal !== 'function') { setPanelMessage('gate-appeal-msg', 'Ban appeals are not connected. Refresh the page and try again.'); return; }
+    if (btn) btn.disabled = true;
+    setPanelMessage('gate-appeal-msg', '');
+    try {
+        await window.submitBanAppeal({ identifier: ident, message: message, contact: contact });
+        setPanelMessage('gate-appeal-msg', 'Appeal sent to the staff team. They will review it in the Staff Desk.', 'success');
+        const msgEl = document.getElementById('gate-appeal-message');
+        if (msgEl) msgEl.value = '';
+    } catch (err) {
+        setPanelMessage('gate-appeal-msg', String((err && err.message) || 'Could not send the appeal. Try again.'));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
 
 function showResetPasswordScreen() {
     const modal = document.getElementById('reset-password-modal');
@@ -5408,6 +5464,9 @@ window.showSettingsForgotPassword = showSettingsForgotPassword;
 window.hideSettingsForgotPassword = hideSettingsForgotPassword;
 window.sendGatePasswordReset = sendGatePasswordReset;
 window.sendSettingsPasswordReset = sendSettingsPasswordReset;
+window.showGateBanAppeal = showGateBanAppeal;
+window.hideGateBanAppeal = hideGateBanAppeal;
+window.sendGateBanAppeal = sendGateBanAppeal;
 
 async function saveProfileDetails() {
     playUiTap();
@@ -5722,12 +5781,30 @@ function openChangelog() {
     playUiTap();
     const modal = document.getElementById('changelog-modal');
     if (modal) modal.classList.remove('hidden');
+    if (window.ZynkUpdates && typeof window.ZynkUpdates.refresh === 'function') { try { window.ZynkUpdates.refresh(); } catch (_) {} }
 }
 
 function closeChangelog() {
     playUiTap();
     const modal = document.getElementById('changelog-modal');
     if (modal) modal.classList.add('hidden');
+}
+
+function showBanScreen(info) {
+    const data = info || {};
+    let when = 'Your account is banned.';
+    if (data.permanent) when = 'Your account is banned permanently.';
+    else if (data.until) when = 'Your account is banned until ' + new Date(data.until).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.';
+    const cleanReason = String(data.reason || '').trim().replace(/\.+$/, '');
+    const reason = cleanReason ? ' Reason: ' + cleanReason + '.' : '';
+    gateBanNotice = when + reason + ' Use "Appeal a ban" to ask the staff to review it.';
+    const appealPanel = document.getElementById('gate-appeal-panel');
+    if (appealPanel && !appealPanel.classList.contains('hidden')) setGateAppealPanel(false);
+    const typed = (document.getElementById('gate-identifier')?.value || '').trim();
+    const box = document.getElementById('gate-appeal-identifier');
+    if (box && typed && !box.value.trim()) box.value = typed;
+    setGateAuthMode('signin');
+    if (typeof window.setGateMessage === 'function') window.setGateMessage(gateBanNotice);
 }
 
 let brokenReportBusy = false;
