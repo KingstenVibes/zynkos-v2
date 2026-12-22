@@ -1,3 +1,4 @@
+
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
@@ -141,10 +142,37 @@ const TEXT_COLOR_ITEMS = [
     { id: 'galaxy', name: 'Galaxy Shine', price: 900 }
 ];
 
+const WALLPAPER_ITEMS = [
+    { id: 'rainbow', name: 'Rainbow Flow', price: 1200, kind: 'Animated' },
+    { id: 'aurora', name: 'Aurora Waves', price: 900, kind: 'Animated' },
+    { id: 'nebula', name: 'Nebula Drift', price: 1000, kind: 'Animated' },
+    { id: 'galaxy', name: 'Galaxy Swirl', price: 1500, kind: 'Animated' },
+    { id: 'synthwave', name: 'Synthwave Night', price: 800, kind: 'Animated' },
+    { id: 'matrix', name: 'Matrix Rain', price: 700, kind: 'Animated' },
+    { id: 'stars', name: 'Starfield', price: 600, kind: 'Animated' },
+    { id: 'lava', name: 'Lava Lamp', price: 950, kind: 'Animated' },
+    { id: 'oceanwaves', name: 'Ocean Tides', price: 850, kind: 'Animated' },
+    { id: 'react-aurora', name: 'Cursor Aurora', price: 1400, kind: 'Reactive' },
+    { id: 'react-rainbow', name: 'Cursor Rainbow', price: 1800, kind: 'Reactive' },
+    { id: 'react-plasma', name: 'Cursor Plasma', price: 1600, kind: 'Reactive' }
+];
+
+const BADGE_CATALOG = [
+    { key: 'verified', label: 'Verified', ico: '<i class="fi fi-rr-badge-check"></i>', style: 'gold' },
+    { key: 'early', label: 'Early Supporter', ico: '<i class="fi fi-rr-rocket"></i>', style: 'beta' },
+    { key: 'bug', label: 'Bug Hunter', ico: '<i class="fi fi-rr-bug"></i>', style: '' },
+    { key: 'event', label: 'Event Winner', ico: '<i class="fi fi-rr-trophy"></i>', style: 'gold' },
+    { key: 'legend', label: 'Legend', ico: '<i class="fi fi-rr-crown"></i>', style: 'rainbow' },
+    { key: 'helper', label: 'Helper', ico: '<i class="fi fi-rr-handshake"></i>', style: '' },
+    { key: 'staff_pick', label: 'Staff Pick', ico: '<i class="fi fi-rr-star"></i>', style: 'gold' },
+    { key: 'founder', label: 'Founder Circle', ico: '<i class="fi fi-rr-gem"></i>', style: 'gold' }
+];
+
 const SHOP_CATS = {
     frame: { title: 'Avatar Frames', items: FRAME_ITEMS, field: 'frame' },
     name: { title: 'Username Colors', items: NAME_COLOR_ITEMS, field: 'name_color' },
-    text: { title: 'Chat Text Colors', items: TEXT_COLOR_ITEMS, field: 'text_color' }
+    text: { title: 'Chat Text Colors', items: TEXT_COLOR_ITEMS, field: 'text_color' },
+    wall: { title: 'Wallpapers & Backgrounds', items: WALLPAPER_ITEMS, field: 'wallpaper_pick' }
 };
 
 function findItem(id) {
@@ -161,11 +189,16 @@ function findItem(id) {
         const hit = TEXT_COLOR_ITEMS.find(i => i.id === id.slice(3));
         return hit ? { ...hit, name: hit.name + ' • Chat Text' } : null;
     }
+    if (id.startsWith('wp-')) {
+        const hit = WALLPAPER_ITEMS.find(i => i.id === id.slice(3));
+        return hit ? { ...hit, name: hit.name + ' • Wallpaper' } : null;
+    }
     return null;
 }
 function ownedKey(cat, itemId) {
     if (cat === 'name') return 'nc-' + itemId;
     if (cat === 'text') return 'tc-' + itemId;
+    if (cat === 'wall') return 'wp-' + itemId;
     return itemId;
 }
 const FRAME_IDS = new Set(FRAME_ITEMS.map(i => i.id));
@@ -207,6 +240,10 @@ function computeBadges(profile, extra = {}) {
     if (profile.role && profile.role !== 'member' && role.badge) {
         out.push({ label: role.badge, ico: role.ico, style: role.style });
     }
+    (profile.custom_badges || []).forEach(k => {
+        const cb = BADGE_CATALOG.find(b => b.key === k);
+        if (cb) out.push({ label: cb.label, ico: cb.ico, style: cb.style });
+    });
     const lvl = levelInfo(profile.xp || 0).level;
     LEVEL_BADGES.forEach(b => { if (lvl >= b.lvl) out.push(b); });
     if ((extra.questsClaimed || 0) >= 5) out.push({ label: 'Quest Master', ico: '<i class="fi fi-rr-scroll"></i>', style: 'gold' });
@@ -262,6 +299,8 @@ function ensureProgressionFields(u) {
     u.text_color = TEXT_COLOR_IDS.has(u.text_color) ? u.text_color : 'default';
     u.role = ROLE_INFO[u.role] ? u.role : 'member';
     if (!Array.isArray(u.owned_items)) u.owned_items = [];
+    u.custom_badges = Array.isArray(u.custom_badges) ? u.custom_badges.filter(k => BADGE_CATALOG.some(b => b.key === k)) : [];
+    u.storage_gb = Math.max(20, Math.floor(Number(u.storage_gb) || 20));
     u.quests = normalizeQuestState(u.quests);
 }
 
@@ -604,13 +643,16 @@ function renderQuestsIfOpen() {
 
 function renderShopIfOpen() {
     const win = document.getElementById('app-profile');
-    if (!win || win.classList.contains('hidden') || activeProfileTab !== 'shop') return;
+    const cos = document.getElementById('app-cosmetics');
+    const profileOpen = win && !win.classList.contains('hidden') && activeProfileTab === 'shop';
+    const cosOpen = cos && !cos.classList.contains('hidden');
+    if (!profileOpen && !cosOpen) return;
     renderShop();
 }
 
 function updateBalanceLabels() {
     const z = currentUser ? (currentUser.z_credits || 0) : 0;
-    ['id-top-balance', 'id-shop-balance'].forEach(id => {
+    ['id-top-balance', 'id-shop-balance', 'cosmetics-balance'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = `${z} Z`;
     });
@@ -829,29 +871,54 @@ function shopItemHtml(cat, item) {
     return `<div class="shop-item ${equipped ? 'equipped' : ''} ${levelLocked && !owned ? 'locked' : ''}">${preview}<div class="shop-name">${escapeHtml(item.name)}</div>${priceLine}${btn}</div>`;
 }
 
-function renderShop() {
-    const root = document.getElementById('id-shop-root');
-    if (!root) return;
-    updateBalanceLabels();
-    if (!currentUser || !currentUser.id) {
-        root.innerHTML = signInPromptHtml('Buy frames, username colors and chat text colors with Z-credits.');
-        return;
-    }
-    ensureProgressionFields(currentUser);
-    const cats = ['frame', 'name', 'text'];
-    root.innerHTML = `
-        <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
-            <div>
-                <div style="font-weight:800;font-size:15px;">Zynk Cosmetics Shop</div>
-                <div class="mini-note">Earn Z-credits from quests and level milestones.</div>
-            </div>
-            <span class="shop-balance" id="id-shop-balance">${currentUser.z_credits} Z</span>
+function wallpaperItemHtml(item) {
+    const owned = isItemOwned('wall', item);
+    const curWall = (typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '';
+    const equipped = curWall === 'wall-' + item.id;
+    const canAfford = currentUser && (currentUser.z_credits || 0) >= item.price;
+    let btn;
+    if (equipped) btn = `<button class="shop-btn on" onclick="shopAction('wall','${item.id}')">Equipped</button>`;
+    else if (owned) btn = `<button class="shop-btn equip" onclick="shopAction('wall','${item.id}')">Use</button>`;
+    else if (!canAfford) btn = `<button class="shop-btn" disabled>Buy</button>`;
+    else btn = `<button class="shop-btn" onclick="shopAction('wall','${item.id}')">Buy</button>`;
+    return `<div class="wp-card ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''}">
+        <div class="wp-preview wp-${item.id}"></div>
+        <span class="wp-fx-tag">${escapeHtml(item.kind.toUpperCase())}</span>
+        <div class="wp-glass">
+            <div class="wp-glass-name">${escapeHtml(item.name)}</div>
+            <div class="wp-glass-meta">${owned ? '<span class="owned-tag">Owned</span>' : `<span class="shop-price">${item.price} Z</span>`}${btn}</div>
         </div>
-        ${cats.map(cat => `
-            <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
-            <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
-        `).join('')}
-    `;
+    </div>`;
+}
+
+function renderShop() {
+    const hosts = ['id-shop-root', 'cosmetics-root'].map(id => document.getElementById(id)).filter(Boolean);
+    if (!hosts.length) return;
+    updateBalanceLabels();
+    hosts.forEach(root => {
+        if (!currentUser || !currentUser.id) {
+            root.innerHTML = signInPromptHtml('Buy frames, username colors, chat text colors and animated wallpapers with Z-credits.');
+            return;
+        }
+        ensureProgressionFields(currentUser);
+        const cats = ['frame', 'name', 'text'];
+        root.innerHTML = `
+            <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+                <div>
+                    <div style="font-weight:800;font-size:15px;">Zynk Cosmetics Shop</div>
+                    <div class="mini-note">Earn Z-credits from quests and level milestones.</div>
+                </div>
+                <span class="shop-balance">${currentUser.z_credits} Z</span>
+            </div>
+            <div class="quest-section-title">WALLPAPERS &amp; BACKGROUNDS</div>
+            <div class="mini-note" style="margin:0 4px 10px;">Paid animated and cursor-reactive backgrounds. Each card shows a glass preview of the wallpaper.</div>
+            <div class="wp-grid">${WALLPAPER_ITEMS.map(wallpaperItemHtml).join('')}</div>
+            ${cats.map(cat => `
+                <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
+                <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
+            `).join('')}
+        `;
+    });
 }
 
 async function shopAction(cat, id) {
@@ -865,6 +932,26 @@ async function shopAction(cat, id) {
     const item = def.items.find(x => x.id === id);
     if (!item) return;
     const owned = isItemOwned(cat, item);
+    if (cat === 'wall') {
+        if (!owned) {
+            if (currentUser.z_credits < item.price) {
+                triggerNotification('Cosmetics', 'Not enough Z-credits. Complete quests!', 'profile');
+                return;
+            }
+            currentUser.z_credits -= item.price;
+            const wkey = ownedKey('wall', id);
+            if (!currentUser.owned_items.includes(wkey)) currentUser.owned_items.push(wkey);
+            triggerNotification('Cosmetics', `Bought ${item.name}!`, 'profile');
+            logActivity('shop', `Bought ${item.name} wallpaper`);
+            persistProfile();
+            qEvent('cosmetic', 1);
+        }
+        playUiTap();
+        setWallpaper('wall-' + id);
+        renderShopIfOpen();
+        renderProfileAppIfOpen();
+        return;
+    }
     if (!owned) {
         const lvl = levelInfo(currentUser.xp).level;
         if (item.minLevel && lvl < item.minLevel) {
@@ -917,7 +1004,8 @@ async function openUserProfile(userId) {
     let prof = null;
     if (typeof sbClient !== 'undefined' && sbClient) {
         const colSets = [
-            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, created_at',
+            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, custom_badges, created_at',
+            'id, username, display_name, bio, avatar_preset, custom_badges, created_at',
             'id, username, display_name, bio, avatar_preset, created_at',
             'id, username, display_name, avatar_preset, created_at'
         ];
@@ -964,6 +1052,7 @@ async function openUserProfile(userId) {
                 text_color: prof.text_color || 'default',
                 role: ROLE_INFO[prof.role] ? prof.role : 'member',
                 xp: Number(prof.xp) || 0,
+                custom_badges: Array.isArray(prof.custom_badges) ? prof.custom_badges : [],
                 created_at: prof.created_at || null
             },
             followers: (followersRes && followersRes.count) || 0,
@@ -1194,6 +1283,13 @@ function canUseBetaLab() {
     return isBetaTester() || isStaffUser();
 }
 
+function canSeeAppId(id) {
+    if (id === 'admin') return canUseAdminPanel();
+    if (id === 'reports') return isStaffUser();
+    if (id === 'beta') return canUseBetaLab();
+    return true;
+}
+
 function updatePrivilegedEntries() {
     const founder = canUseAdminPanel();
     const staff = isStaffUser();
@@ -1204,6 +1300,8 @@ function updatePrivilegedEntries() {
     if (adminBtn) adminBtn.classList.toggle('hidden', !founder);
     if (repBtn) repBtn.classList.toggle('hidden', !staff);
     if (betaBtn) betaBtn.classList.toggle('hidden', !beta);
+    const betaWall = document.getElementById('set-beta-wall');
+    if (betaWall) betaWall.classList.toggle('hidden', !isBetaTester());
     if (!staff) {
         const badge = document.getElementById('reports-badge');
         if (badge) badge.classList.add('hidden');
@@ -1212,11 +1310,14 @@ function updatePrivilegedEntries() {
     if (sig !== lastPrivSig) {
         lastPrivSig = sig;
         try {
+            if (typeof osHomeLayout !== 'undefined' && osHomeLayout && typeof renderHomeLayout === 'function') renderHomeLayout();
             if (typeof filterAppLibrary === 'function') {
                 const sp = document.getElementById('spotlight-input');
                 filterAppLibrary(sp ? sp.value : '');
             }
             if (typeof renderAppStore === 'function') renderAppStore();
+            if (typeof renderFilesApp === 'function') renderFilesApp();
+            if (typeof renderStorageSettings === 'function') renderStorageSettings();
         } catch (_) {}
     }
 }
@@ -1224,7 +1325,7 @@ function updatePrivilegedEntries() {
 function switchAdminTab(tab) {
     playUiTap();
     adminTab = tab;
-    ['overview', 'users'].forEach(t => {
+    ['overview', 'users', 'updatelog'].forEach(t => {
         const btn = document.getElementById('admin-tab-' + t);
         const view = document.getElementById('admin-view-' + t);
         if (btn) btn.classList.toggle('active', t === tab);
@@ -1246,6 +1347,8 @@ function renderAdminTab() {
     if (adminTab === 'users') {
         if (adminUsersCache.length === 0) loadAdminUsers();
         else renderAdminUsers();
+    } else if (adminTab === 'updatelog') {
+        renderAdminUpdateLog();
     } else {
         renderAdminOverview();
     }
@@ -1278,10 +1381,11 @@ async function renderAdminOverview() {
             </div>
             <div class="glass-list">
                 <button class="list-row" onclick="switchAdminTab('users')"><span class="row-left">Manage Users</span><span class="row-arrow">XP, Z-credits, items, roles ›</span></button>
+                <button class="list-row" onclick="switchAdminTab('updatelog')"><span class="row-left">Update Log &amp; Version</span><span class="row-arrow">Post changes, set version ›</span></button>
                 <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">${open.count || 0} open ›</span></button>
             </div>
             <div class="settings-group-title">FOUNDER POWERS</div>
-            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Reset a user's quests.<br>• Handle reports in the Staff Desk.</p></div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user.<br>• Grant frames, username colors and chat text colors.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Increase or lower any user's zCloud storage.<br>• Add or remove profile badges for any user.<br>• Reset a user's quests.<br>• Add update log entries and change the version shown on the site.<br>• Handle reports in the Staff Desk.</p></div>
         `;
     } catch (_) {
         root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load the overview. Run the latest SQL script first.</p></div>';
@@ -1298,15 +1402,38 @@ async function loadAdminUsers() {
         .order('username', { ascending: true })
         .limit(200);
     if (error) {
-        const legacy = await sbClient.from('profiles').select('id, username, display_name').order('username', { ascending: true }).limit(200);
-        data = legacy.data;
-        error = legacy.error;
+        const fallbackSets = [
+            'id, username, display_name, role, xp, z_credits',
+            'id, username, display_name, role',
+            'id, username, display_name'
+        ];
+        for (const cols of fallbackSets) {
+            const legacy = await sbClient.from('profiles').select(cols).order('username', { ascending: true }).limit(200);
+            if (!legacy.error) { data = legacy.data; error = null; break; }
+            error = legacy.error;
+        }
     }
     if (error) {
         if (root) root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load users. Run the latest SQL script first.</p></div>';
         return;
     }
     adminUsersCache = data || [];
+    try {
+        const extra = await sbClient.from('profiles').select('id, storage_gb, custom_badges').limit(200);
+        if (!extra.error && Array.isArray(extra.data)) {
+            const map = {};
+            extra.data.forEach(x => { map[x.id] = x; });
+            adminUsersCache.forEach(u => {
+                const x = map[u.id] || {};
+                u.storage_gb = x.storage_gb == null ? 20 : Number(x.storage_gb);
+                u.custom_badges = Array.isArray(x.custom_badges) ? x.custom_badges : [];
+            });
+        }
+    } catch (_) {}
+    adminUsersCache.forEach(u => {
+        if (u.storage_gb == null) u.storage_gb = 20;
+        if (!Array.isArray(u.custom_badges)) u.custom_badges = [];
+    });
     if (adminSelectedUserId && !adminUsersCache.some(u => u.id === adminSelectedUserId)) adminSelectedUserId = null;
     renderAdminUsers();
 }
@@ -1369,10 +1496,97 @@ function adminUserPanelHtml(u) {
         <div class="settings-group-title" style="margin:4px 0 0;">GRANT AN ITEM</div>
         <select class="ios-input" id="admin-item-select">${itemOptions.map(o => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join('')}</select>
         <button class="ios-btn secondary full" onclick="adminGrantItem('${u.id}')">Grant Item</button>
+        <div class="settings-group-title" style="margin:4px 0 0;">ZCLOUD STORAGE</div>
+        <div class="mini-note">Current plan: <b>${Number(u.storage_gb) || 20} GB</b>. Raise or lower the limit for this user. It saves to their account.</div>
+        <div class="admin-storage-row">
+            <input type="number" class="ios-input" id="admin-storage-gb" min="20" max="102400" step="10" value="${Number(u.storage_gb) || 20}">
+            <button class="ios-btn secondary" onclick="adminSetStorage('${u.id}')">Set GB</button>
+        </div>
+        <div class="admin-gb-presets">${[20, 50, 100, 250, 500, 1024, 2048].map(g => `<button onclick="adminQuickStorage('${u.id}', ${g})">${g >= 1024 ? (g / 1024) + ' TB' : g + ' GB'}</button>`).join('')}</div>
+        <div class="settings-group-title" style="margin:4px 0 0;">BADGES</div>
+        <div class="mini-note">Tap a badge to add or remove it. Changes show on the user's profile.</div>
+        <div class="admin-badge-grid">${BADGE_CATALOG.map(b => {
+            const on = Array.isArray(u.custom_badges) && u.custom_badges.includes(b.key);
+            return `<button class="admin-badge-toggle ${on ? 'on' : ''}" onclick="adminToggleBadge('${u.id}','${b.key}')">${b.ico}${escapeHtml(b.label)}${on ? ' ✓' : ''}</button>`;
+        }).join('')}</div>
         <div class="settings-group-title" style="margin:4px 0 0;">ROLE &amp; QUESTS</div>
         ${u.role === 'owner' ? '<div class="mini-note">The Founder role cannot be changed.</div>' : `<select class="ios-input" id="admin-role-select">${roleOpts.map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_INFO[r].label}</option>`).join('')}</select><button class="ios-btn secondary full" onclick="adminSetRole('${u.id}')">Set Role</button>`}
         <button class="ios-btn warn full" onclick="adminResetQuests('${u.id}')">Reset Quests</button>
     </div>`;
+}
+
+async function adminSetStorage(targetId, gbOverride) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    const raw = gbOverride != null ? gbOverride : document.getElementById('admin-storage-gb')?.value;
+    const gb = Math.floor(Number(raw) || 0);
+    if (gb < 20) {
+        triggerNotification('Admin Panel', 'Storage must be at least 20 GB.', 'admin');
+        return;
+    }
+    playUiTap();
+    let ok = false;
+    let errMsg = '';
+    try {
+        const rpc = await sbClient.rpc('owner_set_storage', { p_target: targetId, p_gb: gb });
+        if (!rpc.error) ok = true;
+        else errMsg = rpc.error.message || '';
+    } catch (e) { errMsg = e.message || ''; }
+    if (!ok) {
+        const upd = await sbClient.from('profiles').update({ storage_gb: gb }).eq('id', targetId).select('id, storage_gb');
+        if (!upd.error && Array.isArray(upd.data) && upd.data.length) ok = true;
+        else errMsg = upd.error ? (upd.error.message || errMsg) : 'The account was not changed. Run the latest SQL script in Supabase.';
+    }
+    if (!ok) {
+        triggerNotification('Admin Panel', `Could not set storage. ${errMsg || 'Run the latest SQL script in Supabase.'}`, 'admin');
+        return;
+    }
+    const u = adminUsersCache.find(x => x.id === targetId);
+    if (u) u.storage_gb = gb;
+    if (targetId === currentUser.id) {
+        currentUser.storage_gb = gb;
+        persistProfile();
+        if (typeof renderStorageSettings === 'function') renderStorageSettings();
+        if (typeof renderStorageSummary === 'function') renderStorageSummary();
+    }
+    triggerNotification('Admin Panel', `Storage set to ${gb} GB.`, 'admin');
+    renderAdminUsers();
+}
+
+function adminQuickStorage(targetId, gb) { adminSetStorage(targetId, gb); }
+
+async function adminToggleBadge(targetId, key) {
+    if (!canUseAdminPanel() || !currentUser) return;
+    const def = BADGE_CATALOG.find(b => b.key === key);
+    if (!def) return;
+    const u = adminUsersCache.find(x => x.id === targetId);
+    const cur = Array.isArray(u?.custom_badges) ? u.custom_badges.slice() : [];
+    const has = cur.includes(key);
+    const next = has ? cur.filter(k => k !== key) : cur.concat([key]);
+    playUiTap();
+    let ok = false;
+    let errMsg = '';
+    try {
+        const rpc = await sbClient.rpc('owner_set_badges', { p_target: targetId, p_badges: next });
+        if (!rpc.error) ok = true;
+        else errMsg = rpc.error.message || '';
+    } catch (e) { errMsg = e.message || ''; }
+    if (!ok) {
+        const upd = await sbClient.from('profiles').update({ custom_badges: next }).eq('id', targetId).select('id, custom_badges');
+        if (!upd.error && Array.isArray(upd.data) && upd.data.length) ok = true;
+        else errMsg = upd.error ? (upd.error.message || errMsg) : 'The account was not changed. Run the latest SQL script in Supabase.';
+    }
+    if (!ok) {
+        triggerNotification('Admin Panel', `Could not update badges. ${errMsg || 'Run the latest SQL script in Supabase.'}`, 'admin');
+        return;
+    }
+    if (u) u.custom_badges = next;
+    if (targetId === currentUser.id) {
+        currentUser.custom_badges = next;
+        if (typeof refreshOwnIdentityUI === 'function') refreshOwnIdentityUI();
+        if (typeof renderProfileAppIfOpen === 'function') renderProfileAppIfOpen();
+    }
+    triggerNotification('Admin Panel', `${def.label} ${has ? 'removed' : 'added'}.`, 'admin');
+    renderAdminUsers();
 }
 
 function renderAdminUsers() {
@@ -1466,7 +1680,7 @@ async function adminSetRole(targetId) {
 
 async function adminResetQuests(targetId) {
     if (!canUseAdminPanel() || !currentUser) return;
-    if (!confirm('Clear all quest progress for this user?')) return;
+    if (!(await uiConfirm({ title: 'Reset Quests', message: 'Clear all quest progress for this user?', okText: 'Reset', danger: true }))) return;
     playUiTap();
     const { error } = await sbClient.rpc('owner_reset_quests', { p_target: targetId });
     if (error) {
@@ -1481,6 +1695,88 @@ async function adminResetQuests(targetId) {
     }
     triggerNotification('Admin Panel', 'Quest progress cleared.', 'admin');
     renderAdminUsers();
+}
+
+async function renderAdminUpdateLog() {
+    const root = document.getElementById('admin-updatelog-root');
+    if (!root || !canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) {
+        root.innerHTML = '<div class="glass-card"><p class="dim-text">Update Log is not ready. Refresh the app and try again.</p></div>';
+        return;
+    }
+    if (typeof U.refresh === 'function') { try { await U.refresh(); } catch (_) {} }
+    const current = U.version;
+    const entries = U.entries;
+    const icons = U.icons || ['fi-rr-sparkles'];
+    root.innerHTML = `
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 8px;">SITE VERSION</div>
+            <p class="dim-text" style="margin-bottom:10px;">This version shows on the About page, Settings and the update log for every user. Current: <b>ZynkOS ${escapeHtml(current)}</b>.</p>
+            <div class="admin-storage-row">
+                <input class="ios-input" id="admin-site-version" placeholder="e.g. 2.8.1" value="${escapeHtml(current)}" autocomplete="off" maxlength="12">
+                <button class="ios-btn secondary" onclick="adminSaveSiteVersion()">Save Version</button>
+            </div>
+        </div>
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 8px;">ADD UPDATE LOG ENTRY</div>
+            <div class="admin-log-form">
+                <input class="ios-input" id="admin-log-title" placeholder="Title (e.g. New game mode)" maxlength="80" autocomplete="off">
+                <textarea class="ios-input ios-textarea" id="admin-log-text" placeholder="What changed? This shows in the update log popup." maxlength="900" style="min-height:96px;"></textarea>
+                <div class="admin-storage-row">
+                    <input class="ios-input" id="admin-log-version" placeholder="Version (e.g. ${escapeHtml(current)})" value="${escapeHtml(current)}" maxlength="12" autocomplete="off">
+                    <select class="ios-input" id="admin-log-icon">${icons.map(ic => `<option value="${ic}">${ic.replace('fi-rr-', '')}</option>`).join('')}</select>
+                </div>
+                <button class="ios-btn full" onclick="adminAddLogEntry()">Add to Update Log</button>
+                <div class="mini-note">Entries save to the site for all users. If the latest SQL script is not run yet, they save on this device only.</div>
+            </div>
+        </div>
+        <div class="settings-group-title">FOUNDER UPDATE LOG ENTRIES (${entries.length})</div>
+        <div class="glass-list">${entries.length ? entries.map(e => `<div class="list-row dim admin-log-row"><span class="row-left" style="align-items:flex-start;"><span><b>${escapeHtml(e.title)}</b> <span class="mini-note">${e.version ? 'ZynkOS ' + escapeHtml(e.version) + ' • ' : ''}${escapeHtml(e.date || '')}</span><br><span class="mini-note">${escapeHtml(e.text)}</span></span></span><button class="ios-link-btn admin-log-del" onclick="adminRemoveLogEntry('${escapeHtml(String(e.id))}')">Remove</button></div>`).join('') : '<div class="list-row dim"><span>No Founder entries yet. The built-in update log still shows.</span></div>'}</div>`;
+}
+
+async function adminSaveSiteVersion() {
+    if (!canUseAdminPanel()) return;
+    const input = document.getElementById('admin-site-version');
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    playUiTap();
+    const r = await U.setVersion(input ? input.value : '');
+    if (!r.ok) {
+        triggerNotification('Admin Panel', r.message || 'Could not save the version.', 'admin');
+        return;
+    }
+    if (typeof renderAboutDevice === 'function') renderAboutDevice();
+    triggerNotification('Admin Panel', r.shared ? 'Site version saved for all users.' : 'Version changed on this device. Run the latest SQL script to share it with all users.', 'admin');
+    renderAdminUpdateLog();
+}
+
+async function adminAddLogEntry() {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    const title = document.getElementById('admin-log-title')?.value || '';
+    const text = document.getElementById('admin-log-text')?.value || '';
+    const version = document.getElementById('admin-log-version')?.value || '';
+    const icon = document.getElementById('admin-log-icon')?.value || 'fi-rr-sparkles';
+    playUiTap();
+    const r = await U.addEntry({ title, text, version, icon });
+    if (!r.ok) {
+        triggerNotification('Admin Panel', r.message || 'Could not add the entry.', 'admin');
+        return;
+    }
+    triggerNotification('Admin Panel', r.shared ? 'Update log entry added for all users.' : 'Entry added on this device. Run the latest SQL script to share it with all users.', 'admin');
+    renderAdminUpdateLog();
+}
+
+async function adminRemoveLogEntry(id) {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    playUiTap();
+    const r = await U.removeEntry(id);
+    triggerNotification('Admin Panel', r.ok ? (r.shared ? 'Entry removed for all users.' : 'Entry removed on this device.') : 'Could not remove the entry.', 'admin');
+    renderAdminUpdateLog();
 }
 
 function openReportModal(info) {
@@ -1687,7 +1983,7 @@ async function setReportStatus(id, status, resolution) {
 }
 
 async function resolveReport(id) {
-    const note = prompt('Resolution note (optional):', 'Resolved');
+    const note = await uiPrompt({ title: 'Resolve Report', message: 'Add a resolution note (optional).', value: 'Resolved', placeholder: 'Resolution note', okText: 'Resolve' });
     if (note === null) return;
     playUiTap();
     if (await setReportStatus(id, 'resolved', (note || 'Resolved').slice(0, 200))) {
@@ -1696,7 +1992,7 @@ async function resolveReport(id) {
 }
 
 async function dismissReport(id) {
-    const note = prompt('Reason to dismiss (optional):', 'Dismissed');
+    const note = await uiPrompt({ title: 'Dismiss Report', message: 'Add a reason to dismiss (optional).', value: 'Dismissed', placeholder: 'Reason', okText: 'Dismiss' });
     if (note === null) return;
     playUiTap();
     if (await setReportStatus(id, 'dismissed', (note || 'Dismissed').slice(0, 200))) {
@@ -1708,7 +2004,7 @@ async function deleteReportedMessage(id) {
     if (!isStaffUser() || !currentUser) return;
     const r = reportsCache.find(x => x.id === id);
     if (!r || !r.target_id) return;
-    if (!confirm('Delete the reported message? This cannot be undone.')) return;
+    if (!(await uiConfirm({ title: 'Delete Message', message: 'Delete the reported message? This cannot be undone.', okText: 'Delete', danger: true }))) return;
     playUiTap();
     const { error } = await sbClient.from('messages').delete().eq('id', r.target_id);
     if (error) {
