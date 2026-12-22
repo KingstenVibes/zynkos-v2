@@ -223,27 +223,27 @@
 .modal-body-pad { padding: 16px 18px 18px; }
 .section-title { font-size: 12px; font-weight: 800; letter-spacing: 0.7px; color: var(--text-secondary); margin: 14px 0 8px; }
 
-.levelup-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 42%, rgba(60, 30, 120, 0.92), rgba(4, 5, 12, 0.97) 70%); overflow: hidden; animation: luFadeIn 0.3s ease; }
+.levelup-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; --lu-bg-a: rgba(60, 30, 120, 0.92); --lu-bg-b: rgba(4, 5, 12, 0.97); --lu-c1: 255, 215, 0; --lu-c2: 167, 139, 250; --lu-c3: 56, 189, 248; --lu-c4: 244, 114, 182; --lu-kicker: #ffe58a; --lu-sub: #ddd6fe; --lu-reward: #ffe58a; --lu-line: rgba(255, 215, 0, 0.45); --lu-level-a: #fff6c2; --lu-level-b: #ffd700; --lu-level-c: #f472b6; --lu-level-d: #a78bfa; background: radial-gradient(circle at 50% 42%, var(--lu-bg-a), var(--lu-bg-b) 70%); overflow: hidden; animation: luFadeIn 0.3s ease; }
 @keyframes luFadeIn { from { opacity: 0; } to { opacity: 1; } }
-.lu-rays { position: absolute; width: 160vmax; height: 160vmax; left: 50%; top: 42%; transform: translate(-50%, -50%); background: conic-gradient(from 0deg, rgba(255, 215, 0, 0.0) 0deg, rgba(255, 215, 0, 0.22) 12deg, rgba(255, 215, 0, 0) 24deg, rgba(167, 139, 250, 0.22) 36deg, rgba(167, 139, 250, 0) 48deg, rgba(56, 189, 248, 0.2) 60deg, rgba(56, 189, 248, 0) 72deg, rgba(244, 114, 182, 0.2) 84deg, rgba(244, 114, 182, 0) 96deg); animation: luSpin 9s linear infinite; opacity: 0.95; pointer-events: none; }
+.lu-rays { position: absolute; width: 160vmax; height: 160vmax; left: 50%; top: 42%; transform: translate(-50%, -50%); background: conic-gradient(from 0deg, rgba(var(--lu-c1), 0.0) 0deg, rgba(var(--lu-c1), 0.24) 12deg, rgba(var(--lu-c1), 0) 24deg, rgba(var(--lu-c2), 0.24) 36deg, rgba(var(--lu-c2), 0) 48deg, rgba(var(--lu-c3), 0.22) 60deg, rgba(var(--lu-c3), 0) 72deg, rgba(var(--lu-c4), 0.22) 84deg, rgba(var(--lu-c4), 0) 96deg); animation: luSpin 9s linear infinite; opacity: 0.95; pointer-events: none; }
 @keyframes luSpin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
-.lu-ring { position: absolute; left: 50%; top: 40%; width: 200px; height: 200px; border-radius: 50%; border: 3px solid rgba(255, 215, 0, 0.85); transform: translate(-50%, -50%); animation: luRing 1.6s ease-out infinite; pointer-events: none; }
-.lu-ring.r2 { animation-delay: 0.5s; border-color: rgba(167, 139, 250, 0.8); }
-.lu-ring.r3 { animation-delay: 1s; border-color: rgba(56, 189, 248, 0.75); }
+.lu-ring { position: absolute; left: 50%; top: 40%; width: 200px; height: 200px; border-radius: 50%; border: 3px solid rgba(var(--lu-c1), 0.85); transform: translate(-50%, -50%); animation: luRing 1.6s ease-out infinite; pointer-events: none; }
+.lu-ring.r2 { animation-delay: 0.5s; border-color: rgba(var(--lu-c2), 0.8); }
+.lu-ring.r3 { animation-delay: 1s; border-color: rgba(var(--lu-c3), 0.75); }
 @keyframes luRing { 0% { width: 120px; height: 120px; opacity: 0.95; } 100% { width: 560px; height: 560px; opacity: 0; } }
 .lu-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .lu-particle { position: absolute; bottom: -12px; width: 8px; height: 8px; border-radius: 50%; opacity: 0; animation: luFloat 3.4s ease-out forwards; }
 @keyframes luFloat { 0% { opacity: 0; transform: translateY(0) scale(0.5) rotate(0deg); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-108vh) translateX(var(--drift, 0px)) scale(1.1) rotate(320deg); } }
 .lu-content { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 20px; animation: luPop 0.6s var(--spring); }
 @keyframes luPop { 0% { opacity: 0; transform: scale(0.55) translateY(30px); } 60% { opacity: 1; transform: scale(1.06) translateY(-4px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
-.lu-kicker { font-size: 15px; font-weight: 900; letter-spacing: 6px; color: #ffe58a; text-shadow: 0 0 18px rgba(255, 215, 0, 0.9); animation: luPulse 1.2s ease-in-out infinite alternate; }
+.lu-kicker { font-size: 15px; font-weight: 900; letter-spacing: 6px; color: var(--lu-kicker); text-shadow: 0 0 18px rgba(var(--lu-c1), 0.9); animation: luPulse 1.2s ease-in-out infinite alternate; }
 @keyframes luPulse { from { transform: scale(1); letter-spacing: 6px; } to { transform: scale(1.08); letter-spacing: 8px; } }
-.lu-badge { width: 128px; height: 128px; font-size: 52px; border-width: 5px !important; margin: 8px 0 2px; box-shadow: 0 0 34px rgba(255, 215, 0, 0.75), 0 0 80px rgba(139, 92, 246, 0.5); }
-.lu-level { font-size: 74px; font-weight: 900; line-height: 1; background: linear-gradient(100deg, #fff6c2, #ffd700, #f472b6, #a78bfa, #ffd700, #fff6c2); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textShineWide 2.6s linear infinite; filter: drop-shadow(0 4px 24px rgba(255, 215, 0, 0.55)); }
-.lu-sub { font-size: 14px; font-weight: 800; letter-spacing: 3px; color: #ddd6fe; text-transform: uppercase; }
+.lu-badge { width: 128px; height: 128px; font-size: 52px; border-width: 5px !important; margin: 8px 0 2px; box-shadow: 0 0 34px rgba(var(--lu-c1), 0.75), 0 0 80px rgba(var(--lu-c2), 0.5); }
+.lu-level { font-size: 74px; font-weight: 900; line-height: 1; background: linear-gradient(100deg, var(--lu-level-a), var(--lu-level-b), var(--lu-level-c), var(--lu-level-d), var(--lu-level-b), var(--lu-level-a)); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textShineWide 2.6s linear infinite; filter: drop-shadow(0 4px 24px rgba(var(--lu-c1), 0.55)); }
+.lu-sub { font-size: 14px; font-weight: 800; letter-spacing: 3px; color: var(--lu-sub); text-transform: uppercase; }
 .lu-title { font-size: 20px; font-weight: 800; color: #fff; }
 .lu-rewards { display: flex; flex-direction: column; gap: 7px; margin: 6px 0 10px; align-items: center; }
-.lu-reward-line { padding: 7px 15px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 215, 0, 0.45); font-size: 13px; font-weight: 700; color: #ffe58a; animation: luRewardIn 0.45s var(--spring) both; }
+.lu-reward-line { padding: 7px 15px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); border: 1px solid var(--lu-line); font-size: 13px; font-weight: 700; color: var(--lu-reward); animation: luRewardIn 0.45s var(--spring) both; }
 @keyframes luRewardIn { from { opacity: 0; transform: translateY(10px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 .xp-toast { position: fixed; right: 16px; bottom: 96px; z-index: 1400; padding: 9px 14px; border-radius: 14px; background: rgba(15, 18, 30, 0.95); border: 1px solid rgba(167, 139, 250, 0.55); color: #ddd6fe; font-size: 13px; font-weight: 800; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); animation: xpToast 2.4s ease forwards; pointer-events: none; }
@@ -424,6 +424,7 @@ body.auth-locked #xp-toast-host { display: none !important; }
 .auth-legal-link { align-self: center; color: rgba(255, 255, 255, 0.66); font-size: 13px; }
 .auth-legal { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 12px; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
 .auth-gate-foot { text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.auth-gate-form .auth-forgot-row { justify-content: space-between; }
 
 #app-camera { background: #000 !important; border: none; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .cam-stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; }
@@ -1541,4 +1542,29 @@ body.auth-locked #reset-password-modal:not(.hidden) { display: flex !important; 
     .lock-screen .k-sub { font-size: 8px; }
     .lock-screen .ls-forgot-btn { padding: 7px 16px; }
 }
+
+.levelup-overlay.lu-theme-neon, .lu-shop-preview.lu-theme-neon { --lu-bg-a: rgba(9, 42, 40, 0.95); --lu-bg-b: rgba(2, 5, 10, 0.98); --lu-c1: 57, 255, 20; --lu-c2: 0, 229, 255; --lu-c3: 255, 0, 229; --lu-c4: 200, 255, 0; --lu-kicker: #c8ffb0; --lu-sub: #a7f3d0; --lu-reward: #c8ffb0; --lu-line: rgba(57, 255, 20, 0.45); --lu-level-a: #f0ffe0; --lu-level-b: #57ff2e; --lu-level-c: #00e5ff; --lu-level-d: #ff2df0; }
+.levelup-overlay.lu-theme-ocean, .lu-shop-preview.lu-theme-ocean { --lu-bg-a: rgba(8, 47, 73, 0.95); --lu-bg-b: rgba(2, 8, 20, 0.98); --lu-c1: 56, 189, 248; --lu-c2: 34, 211, 238; --lu-c3: 37, 99, 235; --lu-c4: 165, 243, 252; --lu-kicker: #bae6fd; --lu-sub: #bae6fd; --lu-reward: #a5f3fc; --lu-line: rgba(56, 189, 248, 0.45); --lu-level-a: #f0f9ff; --lu-level-b: #38bdf8; --lu-level-c: #22d3ee; --lu-level-d: #2563eb; }
+.levelup-overlay.lu-theme-sunset, .lu-shop-preview.lu-theme-sunset { --lu-bg-a: rgba(120, 45, 60, 0.93); --lu-bg-b: rgba(12, 5, 12, 0.98); --lu-c1: 251, 146, 60; --lu-c2: 244, 114, 182; --lu-c3: 250, 204, 21; --lu-c4: 239, 68, 68; --lu-kicker: #ffe0b8; --lu-sub: #fde68a; --lu-reward: #ffe0b8; --lu-line: rgba(251, 146, 60, 0.45); --lu-level-a: #fff7ed; --lu-level-b: #fb923c; --lu-level-c: #f472b6; --lu-level-d: #facc15; }
+.levelup-overlay.lu-theme-emerald, .lu-shop-preview.lu-theme-emerald { --lu-bg-a: rgba(6, 78, 59, 0.93); --lu-bg-b: rgba(2, 10, 8, 0.98); --lu-c1: 52, 211, 153; --lu-c2: 16, 185, 129; --lu-c3: 110, 231, 183; --lu-c4: 5, 150, 105; --lu-kicker: #bbf7d0; --lu-sub: #a7f3d0; --lu-reward: #a7f3d0; --lu-line: rgba(52, 211, 153, 0.45); --lu-level-a: #ecfdf5; --lu-level-b: #34d399; --lu-level-c: #6ee7b7; --lu-level-d: #10b981; }
+.levelup-overlay.lu-theme-inferno, .lu-shop-preview.lu-theme-inferno { --lu-bg-a: rgba(120, 25, 10, 0.94); --lu-bg-b: rgba(12, 3, 3, 0.98); --lu-c1: 249, 115, 22; --lu-c2: 239, 68, 68; --lu-c3: 250, 204, 21; --lu-c4: 251, 113, 133; --lu-kicker: #fdba74; --lu-sub: #fecaca; --lu-reward: #fdba74; --lu-line: rgba(249, 115, 22, 0.5); --lu-level-a: #fff7ed; --lu-level-b: #f97316; --lu-level-c: #ef4444; --lu-level-d: #facc15; }
+.levelup-overlay.lu-theme-frost, .lu-shop-preview.lu-theme-frost { --lu-bg-a: rgba(30, 58, 95, 0.94); --lu-bg-b: rgba(4, 8, 18, 0.98); --lu-c1: 125, 211, 252; --lu-c2: 165, 180, 252; --lu-c3: 224, 242, 254; --lu-c4: 56, 189, 248; --lu-kicker: #e0f2fe; --lu-sub: #c7d2fe; --lu-reward: #e0f2fe; --lu-line: rgba(125, 211, 252, 0.5); --lu-level-a: #ffffff; --lu-level-b: #bae6fd; --lu-level-c: #a5b4fc; --lu-level-d: #38bdf8; }
+.levelup-overlay.lu-theme-galaxy, .lu-shop-preview.lu-theme-galaxy { --lu-bg-a: rgba(49, 20, 100, 0.94); --lu-bg-b: rgba(5, 3, 16, 0.98); --lu-c1: 167, 139, 250; --lu-c2: 240, 171, 252; --lu-c3: 96, 165, 250; --lu-c4: 244, 114, 182; --lu-kicker: #e9d5ff; --lu-sub: #ddd6fe; --lu-reward: #e9d5ff; --lu-line: rgba(167, 139, 250, 0.45); --lu-level-a: #f5f3ff; --lu-level-b: #a78bfa; --lu-level-c: #f0abfc; --lu-level-d: #60a5fa; }
+.levelup-overlay.lu-theme-royal, .lu-shop-preview.lu-theme-royal { --lu-bg-a: rgba(76, 29, 149, 0.94); --lu-bg-b: rgba(8, 4, 20, 0.98); --lu-c1: 139, 92, 246; --lu-c2: 192, 132, 252; --lu-c3: 232, 121, 249; --lu-c4: 109, 40, 217; --lu-kicker: #ede9fe; --lu-sub: #e9d5ff; --lu-reward: #e9d5ff; --lu-line: rgba(192, 132, 252, 0.5); --lu-level-a: #faf5ff; --lu-level-b: #c084fc; --lu-level-c: #e879f9; --lu-level-d: #8b5cf6; }
+.levelup-overlay.lu-theme-rainbow, .lu-shop-preview.lu-theme-rainbow { --lu-bg-a: rgba(40, 20, 90, 0.93); --lu-bg-b: rgba(4, 5, 12, 0.97); --lu-c1: 255, 59, 48; --lu-c2: 52, 199, 89; --lu-c3: 0, 122, 255; --lu-c4: 175, 82, 222; --lu-kicker: #ffffff; --lu-sub: #fde68a; --lu-reward: #fef08a; --lu-line: rgba(255, 255, 255, 0.5); --lu-level-a: #ff3b30; --lu-level-b: #ffcc00; --lu-level-c: #34c759; --lu-level-d: #007aff; }
+
+.lu-shop-preview { position: relative; width: 100%; height: 84px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; --lu-bg-a: rgba(60, 30, 120, 0.92); --lu-bg-b: rgba(4, 5, 12, 0.97); --lu-c1: 255, 215, 0; --lu-c2: 167, 139, 250; --lu-c3: 56, 189, 248; --lu-c4: 244, 114, 182; --lu-kicker: #ffe58a; --lu-sub: #ddd6fe; --lu-reward: #ffe58a; --lu-line: rgba(255, 215, 0, 0.45); --lu-level-a: #fff6c2; --lu-level-b: #ffd700; --lu-level-c: #f472b6; --lu-level-d: #a78bfa; background: radial-gradient(circle at 50% 45%, var(--lu-bg-a), var(--lu-bg-b) 78%); border: 1px solid rgba(255, 255, 255, 0.14); }
+.lu-shop-preview::before { content: ''; position: absolute; inset: -30%; background: conic-gradient(from 0deg, rgba(var(--lu-c1), 0) 0deg, rgba(var(--lu-c1), 0.32) 14deg, rgba(var(--lu-c1), 0) 28deg, rgba(var(--lu-c2), 0.32) 42deg, rgba(var(--lu-c2), 0) 56deg, rgba(var(--lu-c3), 0.28) 70deg, rgba(var(--lu-c3), 0) 84deg, rgba(var(--lu-c4), 0.28) 98deg, rgba(var(--lu-c4), 0) 112deg); animation: luShopSpin 12s linear infinite; pointer-events: none; }
+@keyframes luShopSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.lu-shop-kicker { position: relative; z-index: 1; font-size: 8px; font-weight: 900; letter-spacing: 2px; color: var(--lu-kicker); text-shadow: 0 0 10px rgba(var(--lu-c1), 0.9); }
+.lu-shop-level { position: relative; z-index: 1; font-size: 32px; font-weight: 900; line-height: 1; background: linear-gradient(100deg, var(--lu-level-a), var(--lu-level-b), var(--lu-level-c), var(--lu-level-d), var(--lu-level-a)); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: textShineWide 2.6s linear infinite; filter: drop-shadow(0 2px 10px rgba(var(--lu-c1), 0.55)); }
+.shop-btn.ghost { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22); }
+
+.mod-panel { text-align: left; }
+.mod-chip { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+.mod-chip.ban { background: rgba(255, 69, 58, 0.2); color: #fca5a5; border: 1px solid rgba(255, 105, 95, 0.45); }
+.mod-chip.mute { background: rgba(255, 159, 10, 0.2); color: #fdba74; border: 1px solid rgba(255, 159, 10, 0.45); }
+.mod-status-note { font-size: 12px; color: #fecaca; background: rgba(255, 69, 58, 0.12); border: 1px solid rgba(255, 105, 95, 0.3); border-radius: 12px; padding: 8px 10px; line-height: 1.45; }
+.mod-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mod-btn-row .ios-btn { padding: 10px 12px; font-size: 13px; }
 
