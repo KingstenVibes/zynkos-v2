@@ -9,6 +9,9 @@ let activeMailBox = 'inbox';
 let chatSubscription = null;
 let mailSubscription = null;
 let callChannel = null;
+let profileEventsChannel = null;
+let profileChannelReady = false;
+let profileChannelQueue = [];
 let unreadCount = 0;
 let unreadMailCount = 0;
 let lastPublicMsgTs = 0;
@@ -364,9 +367,13 @@ function enterSignedOutUi() {
     if (chatSubscription) { try { sbClient.removeChannel(chatSubscription); } catch (_) {} }
     if (mailSubscription) { try { sbClient.removeChannel(mailSubscription); } catch (_) {} }
     if (callChannel) { try { sbClient.removeChannel(callChannel); } catch (_) {} }
+    if (profileEventsChannel) { try { sbClient.removeChannel(profileEventsChannel); } catch (_) {} }
     chatSubscription = null;
     mailSubscription = null;
     callChannel = null;
+    profileEventsChannel = null;
+    profileChannelReady = false;
+    profileChannelQueue = [];
     activeThread = 'ch:general';
     unreadCount = 0;
     unreadMailCount = 0;
@@ -393,6 +400,8 @@ async function hydrateSupabaseSessionInner() {
     } catch (_) {}
     const { data: { session } } = await sbClient.auth.getSession();
     if (session && session.user) {
+        let prevStoredUser = null;
+        try { prevStoredUser = JSON.parse(localStorage.getItem('zynkos_user') || 'null'); } catch (_) { prevStoredUser = null; }
         let profile = null;
         const fullCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin, xp, z_credits, bio, frame, name_color, text_color, role, quests, owned_items';
         const oldCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin';
@@ -453,14 +462,31 @@ async function hydrateSupabaseSessionInner() {
             is_admin: Boolean(profile?.is_admin) || STAFF_ROLES.includes(role)
         };
         try {
-            const extra = await sbClient.from('profiles').select('storage_gb, custom_badges').eq('id', session.user.id).maybeSingle();
+            let extra = await sbClient.from('profiles').select('storage_gb, custom_badges, levelup_style, banned_until, ban_permanent, banned_reason, muted_until, mute_permanent, mute_reason, warnings').eq('id', session.user.id).maybeSingle();
+            if (extra.error) extra = await sbClient.from('profiles').select('storage_gb, custom_badges').eq('id', session.user.id).maybeSingle();
             if (!extra.error && extra.data) {
                 currentUser.storage_gb = extra.data.storage_gb == null ? 20 : Number(extra.data.storage_gb);
                 currentUser.custom_badges = Array.isArray(extra.data.custom_badges) ? extra.data.custom_badges : [];
+                currentUser.levelup_style = extra.data.levelup_style || 'gold';
+                currentUser.ban_permanent = Boolean(extra.data.ban_permanent);
+                currentUser.banned_until = extra.data.banned_until || null;
+                currentUser.banned_reason = extra.data.banned_reason || '';
+                currentUser.mute_permanent = Boolean(extra.data.mute_permanent);
+                currentUser.muted_until = extra.data.muted_until || null;
+                currentUser.mute_reason = extra.data.mute_reason || '';
+                currentUser.warnings = Array.isArray(extra.data.warnings) ? extra.data.warnings : [];
             }
         } catch (_) {}
         currentUser.storage_gb = Math.max(20, Number(currentUser.storage_gb) || 20);
         if (!Array.isArray(currentUser.custom_badges)) currentUser.custom_badges = [];
+        if (typeof currentUser.ban_permanent !== 'boolean') currentUser.ban_permanent = false;
+        if (typeof currentUser.mute_permanent !== 'boolean') currentUser.mute_permanent = false;
+        if (!Array.isArray(currentUser.warnings)) currentUser.warnings = [];
+        if (typeof modUserActiveBan === 'function' && modUserActiveBan(currentUser)) {
+            const banInfo = { permanent: Boolean(currentUser.ban_permanent), until: currentUser.banned_until || null, reason: currentUser.banned_reason || '' };
+            if (typeof enforceBannedAccount === 'function') await enforceBannedAccount(banInfo);
+            return;
+        }
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
             if (typeof window.applyWallpaperClass === 'function') {
@@ -474,6 +500,10 @@ async function hydrateSupabaseSessionInner() {
         syncAccountAndSecurityUI();
         updateAppGates();
         if (typeof onProfileLoaded === 'function') onProfileLoaded();
+        if (prevStoredUser && prevStoredUser.id === currentUser.id && typeof applyStoredProfileChanges === 'function') {
+            const storedSnapshot = prevStoredUser;
+            setTimeout(() => { try { applyStoredProfileChanges(storedSnapshot, currentUser); } catch (_) {} }, 700);
+        }
         await loadDmDirectory();
         await loadUserGroups();
         initChatThreads();
@@ -572,7 +602,7 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
                 sessionStorage.removeItem('zynkos_pending_email');
                 sessionStorage.removeItem('zynkos_unlocked');
                 await hydrateSupabaseSession();
-                triggerNotification('ZynkOS ID', `Welcome back, ${currentUser ? currentUser.display_name : 'friend'}`, 'settings');
+                if (currentUser && currentUser.id) triggerNotification('ZynkOS ID', `Welcome back, ${currentUser.display_name || 'friend'}`, 'settings');
             } else {
                 throw new Error('Sign-in failed. Check your username and password.');
             }
@@ -636,6 +666,27 @@ window.requestPasswordReset = async function(identifier) {
     const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: authResetRedirectUrl() });
     if (error) throw error;
     return { ok: true, email };
+};
+
+window.submitBanAppeal = async function(payload) {
+    if (!sbClient) throw new Error('Supabase library failed to load. Refresh the page and try again.');
+    const p = payload || {};
+    const identifier = String(p.identifier || '').trim();
+    const message = String(p.message || '').trim().slice(0, 1000);
+    const contact = String(p.contact || '').trim().slice(0, 120);
+    if (!identifier) throw new Error('Type your username or the email on your account first.');
+    if (message.length < 5) throw new Error('Write a short message for the staff.');
+    const { data, error } = await sbClient.rpc('submit_ban_appeal', {
+        p_identifier: identifier,
+        p_message: message,
+        p_contact: contact
+    });
+    if (error) {
+        const msg = String(error.message || '');
+        if (error.code === 'PGRST202' || msg.toLowerCase().includes('submit_ban_appeal')) throw new Error('Ban appeals need the latest supabase-setup.sql. Run it in Supabase, then try again.');
+        throw new Error(msg || 'Could not send the appeal. Try again.');
+    }
+    return data || { ok: true };
 };
 
 window.verifyAccountPassword = async function(password) {
@@ -1234,6 +1285,10 @@ async function sendChatMessage(e) {
         triggerNotification('Network Off', 'Turn on ZynkOS Cloud Sync in Settings', 'settings');
         return;
     }
+    if (typeof modUserActiveMute === 'function' && modUserActiveMute(currentUser)) {
+        triggerNotification('You are muted', typeof muteNoticeText === 'function' ? muteNoticeText() : 'You cannot send messages right now.', 'messages');
+        return;
+    }
 
     const input = document.getElementById('chat-input');
     const content = input.value.trim();
@@ -1292,6 +1347,10 @@ function chatSystemReply(html) {
 
 async function sendRawChatMessage(text) {
     if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
+    if (typeof modUserActiveMute === 'function' && modUserActiveMute(currentUser)) {
+        triggerNotification('You are muted', typeof muteNoticeText === 'function' ? muteNoticeText() : 'You cannot send messages right now.', 'messages');
+        return;
+    }
     const payload = { user_id: currentUser.id, channel: 'general', recipient_id: null, group_id: null, content: text, image_url: null };
     if (activeThread.startsWith('ch:')) payload.channel = activeThread.slice(3);
     else if (activeThread.startsWith('dm:')) { payload.channel = 'dm'; payload.recipient_id = activeThread.slice(3); }
@@ -1344,11 +1403,11 @@ async function handleChatCommand(raw) {
     if (cmd === '/whoami') { chatSystemReply(`<b>@${escapeHtml(currentUser.username || 'user')}</b> • ${escapeHtml(role)} • Level ${typeof levelInfo === 'function' ? levelInfo(currentUser.xp || 0).level : 1}`); return true; }
     if (cmd === '/purge') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /purge.'); return true; } document.getElementById('chat-stream').innerHTML = ''; chatSystemReply('Your chat view was cleared.'); return true; }
     if (cmd === '/pin') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /pin.'); return true; } if (!rest) { chatSystemReply('Usage: /pin <text>'); return true; } chatSystemReply(`<b>Pinned by ${escapeHtml(currentUser.display_name || currentUser.username)}:</b> ${escapeHtml(rest)}`); return true; }
-    if (cmd === '/warn') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /warn.'); return true; } const wm = /^@?([a-z0-9_]+)\s+(.+)$/i.exec(rest); if (!wm) { chatSystemReply('Usage: /warn @user <reason>'); return true; } const target = findUser(wm[1]); if (typeof logActivity === 'function') logActivity('mod', `Warned @${wm[1]}: ${wm[2]}`); chatSystemReply(`<b>Warning sent</b> to @${escapeHtml(target ? target.username : wm[1])}: ${escapeHtml(wm[2])}`); return true; }
+    if (cmd === '/warn') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /warn.'); return true; } const wm = /^@?([a-z0-9_]+)\s+(.+)$/i.exec(rest); if (!wm) { chatSystemReply('Usage: /warn @user <reason>'); return true; } const target = findUser(wm[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { data, error } = await sbClient.rpc('staff_moderate', { p_target: target.id, p_action: 'warn', p_reason: wm[2].slice(0, 200), p_minutes: 0, p_permanent: false }); if (!error && typeof sendProfileEvent === 'function') sendProfileEvent(target.id, Object.assign({ kind: 'moderation', action: 'warn', at: Date.now() }, typeof modPickFields === 'function' ? modPickFields(data) : {})); chatSystemReply(error ? 'Could not warn: ' + escapeHtml(error.message || 'error') : `<b>Warning sent</b> to @${escapeHtml(target.username)}: ${escapeHtml(wm[2])}`); return true; }
     if (cmd === '/announce') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /announce.'); return true; } if (!rest) { chatSystemReply('Usage: /announce <text>'); return true; } const { error } = await sbClient.from('messages').insert({ user_id: currentUser.id, channel: 'announcements', recipient_id: null, group_id: null, content: rest, image_url: null }); chatSystemReply(error ? 'Could not post to #announcements. Only Admins and the Founder can post there.' : 'Announcement posted to #announcements.'); return true; }
     if (cmd === '/role') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /role.'); return true; } const m = /^@?([a-z0-9_]+)\s+([a-z]+)$/i.exec(rest); const roles = ['admin', 'mod', 'jrmod', 'beta', 'member']; if (!m || !roles.includes(m[2].toLowerCase())) { chatSystemReply('Usage: /role @user admin|mod|jrmod|beta|member'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('set_user_role', { p_target: target.id, p_role: m[2].toLowerCase() }); chatSystemReply(error ? 'Could not change the role: ' + escapeHtml(error.message || 'error') : `Role for @${escapeHtml(m[1])} set to ${escapeHtml(m[2].toLowerCase())}.`); return true; }
-    if (cmd === '/credits') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /credits.'); return true; } const m = /^@?([a-z0-9_]+)\s+(-?\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /credits @user <amount>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('owner_give_rewards', { p_target: target.id, p_xp: 0, p_credits: parseInt(m[2], 10) }); chatSystemReply(error ? 'Could not give credits: ' + escapeHtml(error.message || 'error') : `Gave ${escapeHtml(m[2])} Z-credits to @${escapeHtml(m[1])}.`); return true; }
-    if (cmd === '/storage') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /storage.'); return true; } const m = /^@?([a-z0-9_]+)\s+(\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /storage @user <gb>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('owner_set_storage', { p_target: target.id, p_gb: Math.max(20, parseInt(m[2], 10)) }); chatSystemReply(error ? 'Could not set storage. Run the latest SQL patch first.' : `Storage for @${escapeHtml(m[1])} set to ${escapeHtml(m[2])} GB.`); return true; }
+    if (cmd === '/credits') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /credits.'); return true; } const m = /^@?([a-z0-9_]+)\s+(-?\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /credits @user <amount>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { data, error } = await sbClient.rpc('owner_give_rewards', { p_target: target.id, p_xp: 0, p_credits: parseInt(m[2], 10) }); if (!error && data && typeof data === 'object') { if (typeof sendProfileEvent === 'function') sendProfileEvent(target.id, { kind: 'founder', xp: data.xp, z_credits: data.z_credits }); } chatSystemReply(error ? 'Could not give credits: ' + escapeHtml(error.message || 'error') : `Gave ${escapeHtml(m[2])} Z-credits to @${escapeHtml(m[1])}.`); return true; }
+    if (cmd === '/storage') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /storage.'); return true; } const m = /^@?([a-z0-9_]+)\s+(\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /storage @user <gb>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const gb = Math.max(20, parseInt(m[2], 10)); const { error } = await sbClient.rpc('owner_set_storage', { p_target: target.id, p_gb: gb }); if (!error && typeof sendProfileEvent === 'function') sendProfileEvent(target.id, { kind: 'founder', storage_gb: gb }); chatSystemReply(error ? 'Could not set storage. Run the latest SQL patch first.' : `Storage for @${escapeHtml(m[1])} set to ${escapeHtml(m[2])} GB.`); return true; }
     chatSystemReply(`Unknown command ${escapeHtml(cmd)}. Type /help for the list.`);
     return true;
 }
@@ -1432,6 +1491,10 @@ async function sendZynkMail(e) {
     if (!currentUser || !currentUser.id) return;
     if (!zynkCloudConnected) {
         triggerNotification('Network Off', 'Turn on ZynkOS Cloud Sync in Settings', 'settings');
+        return;
+    }
+    if (typeof modUserActiveMute === 'function' && modUserActiveMute(currentUser)) {
+        triggerNotification('You are muted', typeof muteNoticeText === 'function' ? muteNoticeText() : 'You cannot send mail right now.', 'mail');
         return;
     }
 
@@ -2041,10 +2104,46 @@ async function handleIncomingCallSignal(payload) {
     }
 }
 
+function setupProfileChannel() {
+    if (profileEventsChannel || typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return profileEventsChannel;
+    profileChannelReady = false;
+    const ch = sbClient.channel('public:profile-events');
+    ch.on('broadcast', { event: 'profile' }, ({ payload }) => {
+        if (!payload || !currentUser || payload.from === currentUser.id) return;
+        if (payload.targetId && payload.targetId !== currentUser.id) return;
+        if (typeof handleProfileBroadcast === 'function') handleProfileBroadcast(payload);
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + currentUser.id }, (payload) => {
+        if (payload && payload.new && currentUser && payload.new.id === currentUser.id && typeof handleProfileRowUpdate === 'function') handleProfileRowUpdate(payload.new);
+    })
+    .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+            profileChannelReady = true;
+            const q = profileChannelQueue.splice(0);
+            q.forEach(m => { try { ch.send(m); } catch (_) {} });
+        }
+    });
+    profileEventsChannel = ch;
+    return ch;
+}
+
+function sendProfileEvent(targetId, payload) {
+    if (typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return;
+    if (!targetId || targetId === currentUser.id) return;
+    const msg = { type: 'broadcast', event: 'profile', payload: Object.assign({ targetId: targetId, from: currentUser.id, at: Date.now() }, payload || {}) };
+    try {
+        const ch = setupProfileChannel();
+        if (!ch) return;
+        if (profileChannelReady) ch.send(msg);
+        else profileChannelQueue.push(msg);
+    } catch (_) {}
+}
+
 function subscribeToRealtime() {
     if (chatSubscription) sbClient.removeChannel(chatSubscription);
     if (mailSubscription) sbClient.removeChannel(mailSubscription);
     if (callChannel) sbClient.removeChannel(callChannel);
+    setupProfileChannel();
 
     callChannel = sbClient
         .channel('public:calls')
