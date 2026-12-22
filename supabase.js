@@ -16,6 +16,10 @@ let pendingChatImage = null;
 let pendingMailImage = null;
 let directoryUsers = [];
 let userGroups = [];
+let chatThreadInfo = {};
+let chatThreadLast = {};
+let chatUnreadThreads = new Set();
+const CHAT_PINNED_CHANNELS = ['announcements', 'general', 'off-topic'];
 
 class HttpError extends Error {
     constructor(message, status) {
@@ -123,10 +127,17 @@ function resetMailAttach() {
 
 function updateAppGates() {
     const loggedIn = Boolean(currentUser && currentUser.id);
+    const msgApp = document.getElementById('app-messages');
+    if (msgApp) {
+        msgApp.classList.toggle('imsg-signed-out', !loggedIn);
+        if (!loggedIn) msgApp.classList.remove('chat-open');
+    }
     document.getElementById('chat-auth-gate').classList.toggle('hidden', loggedIn);
     document.getElementById('chat-stream').classList.toggle('hidden', !loggedIn);
     document.getElementById('chat-compose-form').classList.toggle('hidden', !loggedIn);
     document.getElementById('chat-threads-bar').classList.toggle('hidden', !loggedIn);
+    const fmtBar = document.getElementById('chat-format-bar');
+    if (fmtBar) fmtBar.classList.toggle('hidden', !loggedIn);
 
     document.getElementById('mail-auth-gate').classList.toggle('hidden', loggedIn);
     document.getElementById('mail-tabs-bar').classList.toggle('hidden', !loggedIn);
@@ -205,11 +216,21 @@ const STAFF_ROLES = ['owner', 'admin', 'mod', 'jrmod'];
 function authRedirectUrl() {
     try {
         const u = new URL(window.location.href);
-        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token'].forEach(k => u.searchParams.delete(k));
+        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token', 'reset'].forEach(k => u.searchParams.delete(k));
         u.hash = '';
         return u.toString();
     } catch (_) {
         return window.location.origin + window.location.pathname;
+    }
+}
+
+function authResetRedirectUrl() {
+    try {
+        const u = new URL(authRedirectUrl());
+        u.searchParams.set('reset', '1');
+        return u.toString();
+    } catch (_) {
+        return window.location.origin + window.location.pathname + '?reset=1';
     }
 }
 
@@ -234,6 +255,9 @@ function friendlyAuthError(err) {
     if (low.includes('rate limit') || low.includes('too many') || low.includes('over_email_send')) {
         return 'Too many emails or attempts. Wait a few minutes and try again.';
     }
+    if (low.includes('expired') || low.includes('invalid or has expired')) {
+        return 'This link is expired or was already used. Send a new reset email and open the newest link.';
+    }
     if (low.includes('unable to validate email') || low.includes('invalid email') || low.includes('email address is invalid')) {
         return 'Enter a valid email address.';
     }
@@ -244,7 +268,7 @@ function friendlyAuthError(err) {
         return 'New account sign-ups are turned off in Supabase.';
     }
     if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('load failed')) {
-        return 'Could not reach the server. Check your connection or proxy and try again.';
+        return 'Could not reach the server. Check your connection and try again.';
     }
     return msg;
 }
@@ -252,7 +276,7 @@ function friendlyAuthError(err) {
 function cleanAuthParamsFromUrl() {
     try {
         const url = new URL(window.location.href);
-        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token'].forEach(k => url.searchParams.delete(k));
+        ['code', 'token_hash', 'token', 'error', 'error_code', 'error_description', 'access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token', 'reset'].forEach(k => url.searchParams.delete(k));
         if (url.hash) {
             const hp = new URLSearchParams(url.hash.replace(/^#/, ''));
             ['access_token', 'refresh_token', 'expires_in', 'expires_at', 'token_type', 'type', 'provider_token', 'provider_refresh_token', 'error', 'error_code', 'error_description'].forEach(k => hp.delete(k));
@@ -274,8 +298,11 @@ async function completeAuthRedirect() {
         const otpType = url.searchParams.get('type');
         const hAccess = hp.get('access_token');
         const hRefresh = hp.get('refresh_token');
-        const hadAuthParams = Boolean(code || tokenHash || hAccess || hRefresh || qErr || hErr || hp.get('type'));
+        const resetParam = url.searchParams.get('reset') === '1' || otpType === 'recovery' || hp.get('type') === 'recovery';
+        const hadAuthParams = Boolean(code || tokenHash || hAccess || hRefresh || qErr || hErr || resetParam || hp.get('type'));
+        let authFailed = false;
         if (qErr || hErr) {
+            authFailed = true;
             const notice = String(qErr || hErr).replace(/\+/g, ' ');
             sessionStorage.setItem('zynkos_auth_notice', notice);
             if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
@@ -283,11 +310,13 @@ async function completeAuthRedirect() {
             try {
                 const { error } = await sbClient.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
                 if (error) {
+                    authFailed = true;
                     const notice = friendlyAuthError(error);
                     sessionStorage.setItem('zynkos_auth_notice', notice);
                     if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
                 }
             } catch (e) {
+                authFailed = true;
                 const notice = 'Could not verify this email link. Open the newest link or resend the email.';
                 sessionStorage.setItem('zynkos_auth_notice', notice);
                 if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
@@ -296,11 +325,13 @@ async function completeAuthRedirect() {
             try {
                 const { error } = await sbClient.auth.exchangeCodeForSession(code);
                 if (error) {
+                    authFailed = true;
                     const notice = friendlyAuthError(error);
                     sessionStorage.setItem('zynkos_auth_notice', notice);
                     if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
                 }
             } catch (e) {
+                authFailed = true;
                 const notice = 'Could not verify this email link. Open the newest link or resend the email.';
                 sessionStorage.setItem('zynkos_auth_notice', notice);
                 if (typeof window.setGateMessage === 'function') window.setGateMessage(notice);
@@ -308,8 +339,22 @@ async function completeAuthRedirect() {
         } else if (hAccess && hRefresh) {
             const { data: sessData } = await sbClient.auth.getSession();
             if (!sessData.session) {
-                try { await sbClient.auth.setSession({ access_token: hAccess, refresh_token: hRefresh }); } catch (_) {}
+                try { await sbClient.auth.setSession({ access_token: hAccess, refresh_token: hRefresh }); } catch (_) { authFailed = true; }
             }
+        }
+        if (!authFailed && (resetParam || hadAuthParams)) {
+            try {
+                const { data: sData } = await sbClient.auth.getSession();
+                const u = sData && sData.session && sData.session.user;
+                if (u) {
+                    let isRecovery = resetParam;
+                    if (!isRecovery && u.recovery_sent_at) {
+                        const t = new Date(u.recovery_sent_at).getTime();
+                        if (isFinite(t) && Date.now() - t < 60 * 60 * 1000) isRecovery = true;
+                    }
+                    if (isRecovery) sessionStorage.setItem('zynkos_reset_pending', '1');
+                }
+            } catch (_) {}
         }
         if (hadAuthParams) cleanAuthParamsFromUrl();
     } catch (_) {}
@@ -325,6 +370,9 @@ function enterSignedOutUi() {
     activeThread = 'ch:general';
     unreadCount = 0;
     unreadMailCount = 0;
+    chatThreadInfo = {};
+    chatThreadLast = {};
+    chatUnreadThreads = new Set();
     currentUser = null;
     localStorage.removeItem('zynkos_user');
     if (typeof unsubscribeReports === 'function') unsubscribeReports();
@@ -404,6 +452,15 @@ async function hydrateSupabaseSessionInner() {
             role,
             is_admin: Boolean(profile?.is_admin) || STAFF_ROLES.includes(role)
         };
+        try {
+            const extra = await sbClient.from('profiles').select('storage_gb, custom_badges').eq('id', session.user.id).maybeSingle();
+            if (!extra.error && extra.data) {
+                currentUser.storage_gb = extra.data.storage_gb == null ? 20 : Number(extra.data.storage_gb);
+                currentUser.custom_badges = Array.isArray(extra.data.custom_badges) ? extra.data.custom_badges : [];
+            }
+        } catch (_) {}
+        currentUser.storage_gb = Math.max(20, Number(currentUser.storage_gb) || 20);
+        if (!Array.isArray(currentUser.custom_badges)) currentUser.custom_badges = [];
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (profile?.wallpaper) {
             if (typeof window.applyWallpaperClass === 'function') {
@@ -419,9 +476,15 @@ async function hydrateSupabaseSessionInner() {
         if (typeof onProfileLoaded === 'function') onProfileLoaded();
         await loadDmDirectory();
         await loadUserGroups();
+        initChatThreads();
+        await loadConversations();
         selectChatThread('ch:general', '# general');
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
+        if (sessionStorage.getItem('zynkos_reset_pending') === '1') {
+            sessionStorage.removeItem('zynkos_reset_pending');
+            setTimeout(() => { if (typeof window.showResetPasswordScreen === 'function') window.showResetPasswordScreen(); }, 30);
+        }
     } else {
         enterSignedOutUi();
     }
@@ -551,6 +614,54 @@ window.resendVerificationEmail = async function() {
     }
 };
 
+window.requestPasswordReset = async function(identifier) {
+    if (!sbClient) throw new Error('Supabase library failed to load. Refresh the page and try again.');
+    const raw = String(identifier || '').trim();
+    if (!raw) throw new Error('Type your account email or username first.');
+    const clean = raw.toLowerCase();
+    const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
+    let email = null;
+    if (looksLikeEmail && !clean.endsWith('@zynkos.me')) {
+        email = clean;
+    } else {
+        try {
+            const { data, error } = await sbClient.rpc('zynkos_recovery_email', { p_identifier: raw });
+            if (!error && data) {
+                const found = String(data).trim().toLowerCase();
+                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(found)) email = found;
+            }
+        } catch (_) {}
+        if (!email) throw new Error('Could not find that username. Type the real email of your account, or run the latest supabase-setup.sql.');
+    }
+    const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: authResetRedirectUrl() });
+    if (error) throw error;
+    return { ok: true, email };
+};
+
+window.verifyAccountPassword = async function(password) {
+    if (!sbClient) return { ok: false, error: 'Sign-in service is not connected.' };
+    if (!currentUser) return { ok: false, error: 'Sign in first.' };
+    let email = String(currentUser.email || '').trim().toLowerCase();
+    if (!email) {
+        try {
+            const { data } = await sbClient.auth.getSession();
+            email = String((data && data.session && data.session.user && data.session.user.email) || '').trim().toLowerCase();
+        } catch (_) {}
+    }
+    if (!email) return { ok: false, error: 'This account has no email for password checks.' };
+    if (!password) return { ok: false, error: 'Type your account password first.' };
+    try {
+        const { error } = await sbClient.auth.signInWithPassword({ email, password: String(password) });
+        if (error) {
+            const msg = friendlyAuthError(error);
+            return { ok: false, error: msg.toLowerCase().includes('wrong') ? 'Wrong password. Try again.' : msg };
+        }
+        return { ok: true };
+    } catch (err) {
+        return { ok: false, error: friendlyAuthError(err) };
+    }
+};
+
 window.supabaseSignOutAction = async function() {
     if (typeof endActiveCall === 'function') {
         try { endActiveCall(false); } catch (_) {}
@@ -591,7 +702,7 @@ function formatChatText(str) {
 }
 async function deleteOwnMessage(id, groupEl) {
     if (!currentUser || !id) return;
-    if (!confirm('Delete this message?')) return;
+    if (!(await uiConfirm({ title: 'Delete Message', message: 'Delete this message?', okText: 'Delete', danger: true }))) return;
     playUiTap();
     try {
         const { error } = await sbClient.from('messages').delete().eq('id', id).eq('user_id', currentUser.id);
@@ -601,6 +712,7 @@ async function deleteOwnMessage(id, groupEl) {
 }
 
 function setThreadUnreadDot(threadKey, show) {
+    if (show) chatUnreadThreads.add(threadKey); else chatUnreadThreads.delete(threadKey);
     const dot = document.getElementById('dot-' + threadKey);
     if (dot) dot.classList.toggle('hidden', !show);
 }
@@ -734,19 +846,198 @@ async function loadDmDirectory() {
     if (typeof loadPhoneDirectory === 'function') loadPhoneDirectory();
 }
 
-function ensureThreadTab(threadKey, label) {
-    const bar = document.getElementById('chat-threads-bar');
-    const existing = bar.querySelector(`[data-thread="${threadKey}"]`);
-    if (existing) {
-        existing.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>${escapeHtml(label)}`;
-        return;
+function chatThreadKind(threadKey) {
+    if (threadKey.startsWith('ch:')) return 'channel';
+    if (threadKey.startsWith('grp:')) return 'group';
+    return 'dm';
+}
+
+function chatThreadDisplayName(threadKey) {
+    const kind = chatThreadKind(threadKey);
+    const info = chatThreadInfo[threadKey] || {};
+    if (kind === 'channel') return '# ' + threadKey.slice(3);
+    let label = info.label || '';
+    if (!label) {
+        const raw = threadKey.slice(threadKey.indexOf(':') + 1);
+        if (kind === 'dm') {
+            const u = directoryUsers.find(x => x.id === raw);
+            label = u ? (u.display_name || u.username || 'User') : 'User';
+        } else {
+            label = 'Group Chat';
+        }
     }
-    const pill = document.createElement('button');
-    pill.className = 'ch-pill';
-    pill.dataset.thread = threadKey;
-    pill.innerHTML = `<span class="unread-dot hidden" id="dot-${threadKey}"></span>${escapeHtml(label)}`;
-    pill.onclick = () => selectChatThread(threadKey, label);
-    bar.appendChild(pill);
+    return kind === 'dm' ? label.replace(/^@/, '') : label;
+}
+
+function ensureThreadTab(threadKey, label) {
+    const kind = chatThreadKind(threadKey);
+    const prev = chatThreadInfo[threadKey] || {};
+    let clean = label || prev.label || '';
+    if (kind === 'channel') clean = '# ' + threadKey.slice(3);
+    else if (kind === 'dm' && clean && !clean.startsWith('@')) clean = '@' + clean;
+    if (!clean) clean = kind === 'group' ? 'Group Chat' : kind === 'dm' ? '@User' : threadKey;
+    chatThreadInfo[threadKey] = { ...prev, label: clean, kind };
+    if (kind !== 'channel' && !chatThreadLast[threadKey]) {
+        chatThreadLast[threadKey] = { preview: kind === 'group' ? 'Group chat' : 'New conversation', ts: Date.now() };
+    }
+    renderChatThreadList();
+}
+
+function chatThreadTimeLabel(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' });
+}
+
+function updateThreadPreview(threadKey, msg, silent) {
+    if (!threadKey || !msg) return;
+    const mine = Boolean(currentUser && msg.user_id === currentUser.id);
+    let text = String(msg.content || '').replace(/\s+/g, ' ').trim();
+    if (!text && msg.image_url) text = 'Image';
+    if (!text) text = 'Message';
+    if (text.length > 88) text = text.slice(0, 88) + '\u2026';
+    const parsed = msg.created_at ? new Date(msg.created_at).getTime() : Date.now();
+    const ts = isFinite(parsed) ? parsed : Date.now();
+    const prev = chatThreadLast[threadKey];
+    if (!prev || ts >= (prev.ts || 0)) {
+        chatThreadLast[threadKey] = { preview: (mine ? 'You: ' : '') + text, ts };
+    }
+    if (!silent) renderChatThreadList();
+}
+
+function chatThreadRow(threadKey) {
+    const kind = chatThreadKind(threadKey);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'imsg-row';
+    btn.dataset.thread = threadKey;
+    const displayName = chatThreadDisplayName(threadKey);
+    btn.title = displayName;
+    let avatarHtml = '';
+    if (kind === 'channel') {
+        const ch = threadKey.slice(3);
+        const ico = ch === 'announcements' ? '<i class="fi fi-rr-megaphone"></i>' : '#';
+        avatarHtml = `<span class="imsg-avatar imsg-avatar-channel">${ico}</span>`;
+    } else if (kind === 'group') {
+        avatarHtml = '<span class="imsg-avatar imsg-avatar-group"><i class="fi fi-rr-users"></i></span>';
+    } else {
+        const peerId = threadKey.slice(3);
+        const u = directoryUsers.find(x => x.id === peerId);
+        const nm = displayName || 'User';
+        const initial = String(nm || 'U')[0].toUpperCase();
+        const frame = typeof safeFrame === 'function' ? safeFrame(u?.frame || u?.avatar_preset) : 'grad-blue';
+        avatarHtml = `<span class="imsg-avatar profile-avatar ${frame}">${escapeHtml(initial)}</span>`;
+    }
+    const last = chatThreadLast[threadKey] || {};
+    const preview = last.preview || (kind === 'channel' ? 'Public channel' : kind === 'group' ? 'Group chat' : 'New conversation');
+    const time = chatThreadTimeLabel(last.ts);
+    const unread = chatUnreadThreads.has(threadKey) ? '' : 'hidden';
+    btn.innerHTML = `${avatarHtml}<span class="imsg-row-text"><b>${escapeHtml(displayName)}</b><small>${escapeHtml(preview)}</small></span><span class="imsg-row-side"><span class="imsg-row-time">${escapeHtml(time)}</span><span class="unread-dot ${unread}" id="dot-${escapeHtml(threadKey)}"></span></span>`;
+    btn.onclick = () => selectChatThread(threadKey, displayName);
+    return btn;
+}
+
+function chatSectionLabel(title, icon) {
+    const el = document.createElement('div');
+    el.className = 'imsg-section-title';
+    el.innerHTML = (icon ? `<i class="fi ${icon}"></i>` : '') + `<span>${escapeHtml(title)}</span>`;
+    return el;
+}
+
+function renderChatThreadList() {
+    const bar = document.getElementById('chat-threads-bar');
+    if (!bar) return;
+    const scroll = bar.scrollTop;
+    bar.innerHTML = '';
+    bar.appendChild(chatSectionLabel('Pinned Channels', 'fi-rr-thumbtack'));
+    CHAT_PINNED_CHANNELS.forEach(ch => {
+        const key = `ch:${ch}`;
+        if (!chatThreadInfo[key]) chatThreadInfo[key] = { label: `# ${ch}`, kind: 'channel' };
+        bar.appendChild(chatThreadRow(key));
+    });
+    const dms = Object.keys(chatThreadInfo).filter(k => chatThreadKind(k) === 'dm').sort((a, b) => (chatThreadLast[b]?.ts || 0) - (chatThreadLast[a]?.ts || 0));
+    bar.appendChild(chatSectionLabel('Direct Messages', 'fi-rr-comment'));
+    if (dms.length) dms.forEach(k => bar.appendChild(chatThreadRow(k)));
+    else {
+        const empty = document.createElement('div');
+        empty.className = 'imsg-empty';
+        empty.textContent = 'No direct messages yet. Tap the pencil to start a chat.';
+        bar.appendChild(empty);
+    }
+    const groups = Object.keys(chatThreadInfo).filter(k => chatThreadKind(k) === 'group').sort((a, b) => (chatThreadLast[b]?.ts || 0) - (chatThreadLast[a]?.ts || 0));
+    if (groups.length) {
+        bar.appendChild(chatSectionLabel('Group Chats', 'fi-rr-users'));
+        groups.forEach(k => bar.appendChild(chatThreadRow(k)));
+    }
+    bar.scrollTop = scroll;
+    bar.querySelectorAll('.imsg-row').forEach(btn => btn.classList.toggle('active', btn.dataset.thread === activeThread));
+}
+
+function initChatThreads() {
+    CHAT_PINNED_CHANNELS.forEach(ch => {
+        const key = `ch:${ch}`;
+        chatThreadInfo[key] = { label: `# ${ch}`, kind: 'channel' };
+    });
+    renderChatThreadList();
+}
+
+function closeChatPane() {
+    const appWin = document.getElementById('app-messages');
+    if (appWin) appWin.classList.remove('chat-open');
+    playUiTap();
+}
+
+async function loadConversations() {
+    initChatThreads();
+    if (!currentUser || !currentUser.id || typeof sbClient === 'undefined' || !sbClient) return;
+    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return;
+    const me = currentUser.id;
+    const seen = new Set();
+    const handle = (m) => {
+        if (!m) return;
+        let key = null;
+        if (m.group_id) key = `grp:${m.group_id}`;
+        else if (m.channel === 'dm' || m.recipient_id) {
+            let peer = null;
+            if (m.user_id === me) peer = m.recipient_id;
+            else if (m.recipient_id === me) peer = m.user_id;
+            if (!peer || peer === me) return;
+            key = `dm:${peer}`;
+            if (!chatThreadInfo[key]) {
+                const u = directoryUsers.find(x => x.id === peer);
+                chatThreadInfo[key] = { label: u ? `@${u.display_name || u.username || 'User'}` : '@User', kind: 'dm' };
+            }
+        } else if (CHAT_PINNED_CHANNELS.includes(m.channel)) {
+            key = `ch:${m.channel}`;
+        }
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        updateThreadPreview(key, m, true);
+    };
+    try {
+        const cols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at';
+        const tasks = [
+            sbClient.from('messages').select(cols).eq('channel', 'dm').or(`user_id.eq.${me},recipient_id.eq.${me}`).order('created_at', { ascending: false }).limit(120)
+        ];
+        if (userGroups.length) {
+            tasks.push(sbClient.from('messages').select(cols).in('group_id', userGroups.map(g => g.id)).order('created_at', { ascending: false }).limit(120));
+        }
+        tasks.push(sbClient.from('messages').select(cols).in('channel', CHAT_PINNED_CHANNELS).is('recipient_id', null).is('group_id', null).order('created_at', { ascending: false }).limit(80));
+        const results = await Promise.all(tasks);
+        results.forEach(r => { if (!r.error) (r.data || []).forEach(handle); });
+    } catch (_) {}
+    renderChatThreadList();
+}
+
+function refreshMessagesApp() {
+    initChatThreads();
+    if (currentUser && currentUser.id) loadConversations();
 }
 
 async function loadUserGroups() {
@@ -791,11 +1082,46 @@ async function createNewGroupChat() {
     selectChatThread(`grp:${data.id}`, data.name);
 }
 
+function openAddGroupMembers() {
+    if (!activeThread.startsWith('grp:') || !currentUser) return;
+    const grp = userGroups.find(g => g.id === activeThread.slice(4));
+    if (!grp) return;
+    playUiTap();
+    const members = Array.isArray(grp.member_ids) ? grp.member_ids : [];
+    const others = directoryUsers.filter(u => !members.includes(u.id) && u.id !== currentUser.id);
+    const old = document.getElementById('add-members-modal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.className = 'profile-modal';
+    modal.id = 'add-members-modal';
+    modal.innerHTML = `<div class="profile-modal-card"><button class="profile-modal-close" onclick="document.getElementById('add-members-modal').remove()" aria-label="Close">×</button><div class="modal-body-pad" style="display:flex;flex-direction:column;gap:12px;"><h3 style="font-size:20px;font-weight:800;">Add People</h3><p class="dim-text">Add ZynkOS members to <b>${escapeHtml(grp.name || 'this group')}</b>.</p><div class="dm-users-list" id="add-members-list" style="max-height:220px;overflow-y:auto;">${others.length ? others.map(u => `<label class="ch-pill" style="cursor:pointer;"><input type="checkbox" value="${escapeHtml(u.id)}" style="accent-color:#0a84ff;"> @${escapeHtml(u.username || 'user')}</label>`).join('') : '<span class="mini-note">Everyone is already in this group.</span>'}</div><button class="ios-btn full" onclick="addMembersToActiveGroup()">Add to Group</button></div></div>`;
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+}
+
+async function addMembersToActiveGroup() {
+    if (!activeThread.startsWith('grp:') || !currentUser) return;
+    const groupId = activeThread.slice(4);
+    const grp = userGroups.find(g => g.id === groupId);
+    if (!grp) return;
+    const picked = Array.from(document.querySelectorAll('#add-members-list input:checked')).map(el => el.value);
+    const modal = document.getElementById('add-members-modal');
+    if (!picked.length) { triggerNotification('zMessages', 'Pick at least one person first', 'messages'); return; }
+    const nextMembers = Array.from(new Set([...(grp.member_ids || []), ...picked]));
+    playUiTap();
+    const { error } = await sbClient.from('chat_groups').update({ member_ids: nextMembers }).eq('id', groupId);
+    if (error) { triggerNotification('zMessages', 'Could not add members. Run latest SQL patch first.', 'messages'); return; }
+    grp.member_ids = nextMembers;
+    if (modal) modal.remove();
+    triggerNotification('zMessages', `Added ${picked.length} ${picked.length === 1 ? 'person' : 'people'} to ${grp.name}`, 'messages');
+    if (activeThread === `grp:${groupId}`) document.getElementById('msg-member-count').textContent = `${nextMembers.length} Group Members`;
+}
+
 async function renameActiveGroup() {
     if (!activeThread.startsWith('grp:')) return;
     const groupId = activeThread.slice(4);
     const grp = userGroups.find(g => g.id === groupId);
-    const nextName = prompt('Enter new group chat name:', grp?.name || 'Group Chat');
+    const nextName = await uiPrompt({ title: 'Rename Group', message: 'Enter a new name for this group chat.', value: grp?.name || 'Group Chat', placeholder: 'Group name', okText: 'Rename' });
     if (!nextName || !nextName.trim()) return;
 
     const cleanName = nextName.trim();
@@ -805,6 +1131,8 @@ async function renameActiveGroup() {
         ensureThreadTab(activeThread, cleanName);
         document.getElementById('msg-header-title').textContent = cleanName;
         triggerNotification('zMessages', `Renamed group to ${cleanName}`, 'messages');
+    } else {
+        triggerNotification('zMessages', 'Could not rename group. Run the latest SQL patch first.', 'messages');
     }
 }
 
@@ -842,22 +1170,33 @@ async function loadThreadMessages(threadKey) {
     if (!runQuery(false)) return;
     let { data, error } = await runQuery(false);
     if (error) ({ data, error } = await runQuery(true));
-    if (!error && data) data.slice().reverse().forEach(m => appendMessageBubble(m));
+    if (!error && data) {
+        data.slice().reverse().forEach(m => appendMessageBubble(m));
+        if (data.length) updateThreadPreview(threadKey, data[0]);
+    }
 }
 
 function selectChatThread(threadKey, label) {
     playUiTap();
     activeThread = threadKey;
     setThreadUnreadDot(threadKey, false);
+    ensureThreadTab(threadKey, label || chatThreadDisplayName(threadKey));
 
-    document.querySelectorAll('#chat-threads-bar .ch-pill').forEach(btn => {
+    const msgApp = document.getElementById('app-messages');
+    if (msgApp) msgApp.classList.add('chat-open');
+    const picker = document.getElementById('dm-picker-drawer');
+    if (picker) picker.classList.add('hidden');
+    document.querySelectorAll('#chat-threads-bar .imsg-row').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.thread === threadKey);
     });
 
-    document.getElementById('msg-header-title').textContent = label;
+    const title = chatThreadDisplayName(threadKey);
+    document.getElementById('msg-header-title').textContent = title;
     const countEl = document.getElementById('msg-member-count');
     const renameBtn = document.getElementById('rename-group-btn');
     renameBtn.classList.toggle('hidden', !threadKey.startsWith('grp:'));
+    const addBtn = document.getElementById('add-group-btn');
+    if (addBtn) addBtn.classList.toggle('hidden', !threadKey.startsWith('grp:'));
 
     if (threadKey.startsWith('ch:')) {
         countEl.textContent = `${directoryUsers.length} Channel Members`;
@@ -867,6 +1206,9 @@ function selectChatThread(threadKey, label) {
     } else {
         countEl.textContent = 'Direct Message • 2 Members';
     }
+
+    const stream = document.getElementById('chat-stream');
+    if (stream) stream.classList.toggle('is-dm', threadKey.startsWith('dm:'));
 
     const isAnnouncements = threadKey === 'ch:announcements';
     const canPostAnnouncements = currentUser && currentUser.is_admin;
@@ -881,7 +1223,7 @@ function selectChatThread(threadKey, label) {
         readonlyBar.classList.add('hidden');
     }
 
-    document.getElementById('chat-input').placeholder = `zMessage or paste link • ${label}`;
+    document.getElementById('chat-input').placeholder = `zMessage or paste link • ${title}`;
     loadThreadMessages(threadKey);
 }
 
@@ -897,6 +1239,15 @@ async function sendChatMessage(e) {
     const content = input.value.trim();
     const imageUrl = pendingChatImage;
     if (!content && !imageUrl) return;
+
+    if (content.startsWith('/')) {
+        const handled = await handleChatCommand(content);
+        if (handled) {
+            input.value = '';
+            if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
+            return;
+        }
+    }
 
     const isPublic = activeThread.startsWith('ch:');
     if (isPublic && !currentUser.is_admin) {
@@ -921,12 +1272,87 @@ async function sendChatMessage(e) {
         return;
     }
     if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
+    updateThreadPreview(activeThread, { user_id: currentUser.id, content: content || '', image_url: imageUrl, created_at: new Date().toISOString() });
     input.value = '';
     if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
     clearChatImage();
     if (typeof qEvent === 'function') qEvent('chat', 1);
     if (typeof awardXp === 'function') awardXp(5, 'Chat message');
 }
+
+function chatSystemReply(html) {
+    const stream = document.getElementById('chat-stream');
+    if (!stream) return;
+    const div = document.createElement('div');
+    div.className = 'msg-cmd';
+    div.innerHTML = html;
+    stream.appendChild(div);
+    stream.scrollTop = stream.scrollHeight;
+}
+
+async function sendRawChatMessage(text) {
+    if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
+    const payload = { user_id: currentUser.id, channel: 'general', recipient_id: null, group_id: null, content: text, image_url: null };
+    if (activeThread.startsWith('ch:')) payload.channel = activeThread.slice(3);
+    else if (activeThread.startsWith('dm:')) { payload.channel = 'dm'; payload.recipient_id = activeThread.slice(3); }
+    else if (activeThread.startsWith('grp:')) { payload.channel = 'group'; payload.group_id = activeThread.slice(4); }
+    const { error } = await sbClient.from('messages').insert(payload);
+    if (error) chatSystemReply('Message blocked by channel rules.');
+}
+
+async function handleChatCommand(raw) {
+    if (!currentUser || !currentUser.id) return false;
+    const trimmed = raw.trim();
+    const cmd = (trimmed.split(/\s+/)[0] || '').toLowerCase();
+    const rest = trimmed.slice(cmd.length).trim();
+    const role = currentUser.role || 'member';
+    const isStaff = ['owner', 'admin', 'mod', 'jrmod'].includes(role);
+    const isAdmin = ['owner', 'admin'].includes(role) || Boolean(currentUser.is_admin);
+    const help = () => {
+        const rows = [
+            ['/help', 'Show this command list'],
+            ['/me <action>', 'Send an action message'],
+            ['/shrug <text>', 'Add a shrug to your message'],
+            ['/roll [NdM]', 'Roll dice (for example /roll 2d6)'],
+            ['/8ball <question>', 'Ask the Magic 8-Ball'],
+            ['/time', 'Show the current date and time'],
+            ['/whoami', 'Show your role and level']
+        ];
+        if (isStaff) rows.push(['/announce <text>', 'Staff: post to #announcements'], ['/warn @user <reason>', 'Staff: log a warning'], ['/purge', 'Staff: clear your chat view'], ['/pin <text>', 'Staff: show a pinned staff note']);
+        if (isAdmin) rows.push(['/role @user <role>', 'Admin: set a member role'], ['/credits @user <n>', 'Admin: give Z-credits'], ['/storage @user <gb>', 'Admin: set zCloud storage']);
+        chatSystemReply(`<b>Chat commands (${escapeHtml(role)})</b><div class="cmd-help-list">${rows.map(r => `<div><code>${escapeHtml(r[0])}</code><span>${escapeHtml(r[1])}</span></div>`).join('')}</div>`);
+    };
+    const findUser = (name) => directoryUsers.find(u => (u.username || '').toLowerCase() === String(name || '').toLowerCase());
+    if (cmd === '/help') { help(); return true; }
+    if (cmd === '/me') { if (!rest) { chatSystemReply('Usage: /me <action>'); return true; } await sendRawChatMessage(`*${currentUser.display_name || currentUser.username} ${rest}*`); return true; }
+    if (cmd === '/shrug') { await sendRawChatMessage(`${rest ? rest + ' ' : ''}¯\\_(ツ)_/¯`); return true; }
+    if (cmd === '/roll') {
+        let n = 1, sides = 6;
+        const m = /^(\d{1,2})d(\d{1,4})$/i.exec(rest || '');
+        if (m) { n = Math.min(10, Number(m[1]) || 1); sides = Math.min(1000, Number(m[2]) || 6); }
+        const rolls = [];
+        for (let i = 0; i < n; i++) rolls.push(1 + Math.floor(Math.random() * sides));
+        chatSystemReply(`<b>${escapeHtml(currentUser.display_name || currentUser.username)}</b> rolled ${rolls.join(' + ')}${n > 1 ? ' = <b>' + rolls.reduce((a, b) => a + b, 0) + '</b>' : ''}`);
+        return true;
+    }
+    if (cmd === '/8ball') {
+        const answers = ['Yes.', 'No.', 'Maybe.', 'Ask again later.', 'Definitely.', 'Do not count on it.', 'Very likely.', 'Unclear.'];
+        chatSystemReply(`<b>Magic 8-Ball:</b> ${escapeHtml(rest ? answers[Math.floor(Math.random() * answers.length)] : 'Ask a question: /8ball <question>')}`);
+        return true;
+    }
+    if (cmd === '/time') { chatSystemReply(`<b>${escapeHtml(new Date().toLocaleString())}</b>`); return true; }
+    if (cmd === '/whoami') { chatSystemReply(`<b>@${escapeHtml(currentUser.username || 'user')}</b> • ${escapeHtml(role)} • Level ${typeof levelInfo === 'function' ? levelInfo(currentUser.xp || 0).level : 1}`); return true; }
+    if (cmd === '/purge') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /purge.'); return true; } document.getElementById('chat-stream').innerHTML = ''; chatSystemReply('Your chat view was cleared.'); return true; }
+    if (cmd === '/pin') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /pin.'); return true; } if (!rest) { chatSystemReply('Usage: /pin <text>'); return true; } chatSystemReply(`<b>Pinned by ${escapeHtml(currentUser.display_name || currentUser.username)}:</b> ${escapeHtml(rest)}`); return true; }
+    if (cmd === '/warn') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /warn.'); return true; } const wm = /^@?([a-z0-9_]+)\s+(.+)$/i.exec(rest); if (!wm) { chatSystemReply('Usage: /warn @user <reason>'); return true; } const target = findUser(wm[1]); if (typeof logActivity === 'function') logActivity('mod', `Warned @${wm[1]}: ${wm[2]}`); chatSystemReply(`<b>Warning sent</b> to @${escapeHtml(target ? target.username : wm[1])}: ${escapeHtml(wm[2])}`); return true; }
+    if (cmd === '/announce') { if (!isStaff) { chatSystemReply('You need Moderator or higher to use /announce.'); return true; } if (!rest) { chatSystemReply('Usage: /announce <text>'); return true; } const { error } = await sbClient.from('messages').insert({ user_id: currentUser.id, channel: 'announcements', recipient_id: null, group_id: null, content: rest, image_url: null }); chatSystemReply(error ? 'Could not post to #announcements. Only Admins and the Founder can post there.' : 'Announcement posted to #announcements.'); return true; }
+    if (cmd === '/role') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /role.'); return true; } const m = /^@?([a-z0-9_]+)\s+([a-z]+)$/i.exec(rest); const roles = ['admin', 'mod', 'jrmod', 'beta', 'member']; if (!m || !roles.includes(m[2].toLowerCase())) { chatSystemReply('Usage: /role @user admin|mod|jrmod|beta|member'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('set_user_role', { p_target: target.id, p_role: m[2].toLowerCase() }); chatSystemReply(error ? 'Could not change the role: ' + escapeHtml(error.message || 'error') : `Role for @${escapeHtml(m[1])} set to ${escapeHtml(m[2].toLowerCase())}.`); return true; }
+    if (cmd === '/credits') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /credits.'); return true; } const m = /^@?([a-z0-9_]+)\s+(-?\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /credits @user <amount>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('owner_give_rewards', { p_target: target.id, p_xp: 0, p_credits: parseInt(m[2], 10) }); chatSystemReply(error ? 'Could not give credits: ' + escapeHtml(error.message || 'error') : `Gave ${escapeHtml(m[2])} Z-credits to @${escapeHtml(m[1])}.`); return true; }
+    if (cmd === '/storage') { if (!isAdmin) { chatSystemReply('You need Admin or Founder to use /storage.'); return true; } const m = /^@?([a-z0-9_]+)\s+(\d+)$/i.exec(rest); if (!m) { chatSystemReply('Usage: /storage @user <gb>'); return true; } const target = findUser(m[1]); if (!target) { chatSystemReply('User not found in the directory.'); return true; } const { error } = await sbClient.rpc('owner_set_storage', { p_target: target.id, p_gb: Math.max(20, parseInt(m[2], 10)) }); chatSystemReply(error ? 'Could not set storage. Run the latest SQL patch first.' : `Storage for @${escapeHtml(m[1])} set to ${escapeHtml(m[2])} GB.`); return true; }
+    chatSystemReply(`Unknown command ${escapeHtml(cmd)}. Type /help for the list.`);
+    return true;
+}
+
 function toggleMailCompose() {
     playUiTap();
     const composeView = document.getElementById('mail-compose-view');
@@ -1062,21 +1488,307 @@ let localCallStream = null;
 let peerConn = null;
 let activeCallPeerId = null;
 let pendingCallCandidates = [];
+let callState = 'idle';
+let callWithVideo = false;
+let callPeerName = '';
+let callStartedAt = 0;
+let callTimerInt = null;
+let pendingIncomingOffer = null;
+let pendingIncomingFrom = null;
+let pendingIncomingName = '';
+let pendingIncomingVideo = false;
+let callRingTimer = null;
+let callAudioCtx = null;
+let phoneActiveTab = 'pad';
+let callRecents = [];
+try { callRecents = JSON.parse(localStorage.getItem('zynkos_call_recents') || '[]') || []; } catch (_) { callRecents = []; }
+
+function ensureCallAudio() {
+    try {
+        if (!callAudioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) callAudioCtx = new Ctx();
+        }
+        if (callAudioCtx && callAudioCtx.state === 'suspended') callAudioCtx.resume();
+    } catch (_) {}
+    return callAudioCtx;
+}
+
+document.addEventListener('pointerdown', () => { if (!callAudioCtx) ensureCallAudio(); else if (callAudioCtx.state === 'suspended') callAudioCtx.resume(); }, { passive: true });
+
+function playRingPulse(kind) {
+    if (!soundEnabled) return;
+    const ctx = ensureCallAudio();
+    if (!ctx) return;
+    const vol = (typeof masterVolume === 'number' ? masterVolume : 0.8) * 0.14;
+    if (vol <= 0) return;
+    const now = ctx.currentTime;
+    const note = (freq, start, dur, type) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.03);
+    };
+    if (kind === 'incoming') {
+        for (let i = 0; i < 4; i++) { note(880, now + i * 0.24, 0.2, 'triangle'); note(1174.66, now + i * 0.24 + 0.02, 0.18, 'sine'); }
+        note(659.25, now + 1.1, 0.3, 'triangle');
+        note(880, now + 1.3, 0.42, 'triangle');
+    } else {
+        note(440, now, 0.5, 'sine');
+        note(480, now + 0.05, 0.5, 'sine');
+    }
+}
+
+function startRing(kind) {
+    stopRing();
+    if (kind === 'incoming' && typeof navigator !== 'undefined' && navigator.vibrate) {
+        try { navigator.vibrate([400, 200, 400]); } catch (_) {}
+    }
+    playRingPulse(kind);
+    callRingTimer = setInterval(() => playRingPulse(kind), kind === 'incoming' ? 2000 : 3000);
+}
+
+function stopRing() {
+    if (callRingTimer) { clearInterval(callRingTimer); callRingTimer = null; }
+}
+
+function formatCallTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(r).padStart(2, '0');
+}
+
+function startCallTimer() {
+    stopCallTimer();
+    callStartedAt = Date.now();
+    const tick = () => {
+        const t = formatCallTime((Date.now() - callStartedAt) / 1000);
+        const d = document.getElementById('call-duration');
+        if (d) d.textContent = t;
+        const di = document.getElementById('di-call-timer');
+        if (di) di.textContent = t;
+    };
+    tick();
+    callTimerInt = setInterval(tick, 500);
+}
+
+function stopCallTimer() {
+    if (callTimerInt) { clearInterval(callTimerInt); callTimerInt = null; }
+}
+
+function pushCallRecent(name, video, direction) {
+    callRecents.unshift({ name: name || 'Call', video: Boolean(video), direction: direction || 'outgoing', at: Date.now() });
+    callRecents = callRecents.slice(0, 30);
+    try { localStorage.setItem('zynkos_call_recents', JSON.stringify(callRecents)); } catch (_) {}
+    renderPhoneRecents();
+}
+
+function phoneSetNumber(num) {
+    const numStr = String(num || '');
+    const inp = document.getElementById('dial-number-input');
+    if (inp) inp.value = numStr;
+    const disp = document.getElementById('dial-number-display');
+    if (disp) {
+        disp.textContent = numStr || 'Enter a number';
+        disp.classList.toggle('empty', !numStr);
+    }
+}
+
+function phoneKey(digit) {
+    playUiTap();
+    const inp = document.getElementById('dial-number-input');
+    const cur = inp ? inp.value : '';
+    if (cur.length >= 18) return;
+    phoneSetNumber(cur + digit);
+}
+
+function phoneKeyDelete() {
+    playUiTap();
+    const inp = document.getElementById('dial-number-input');
+    const cur = inp ? inp.value : '';
+    phoneSetNumber(cur.slice(0, -1));
+}
+
+function phoneShowTab(tab) {
+    playUiTap();
+    phoneActiveTab = tab === 'contacts' ? 'contacts' : tab === 'recents' ? 'recents' : 'pad';
+    const pad = document.getElementById('phone-pad-view');
+    const con = document.getElementById('phone-contacts-view');
+    const rec = document.getElementById('phone-recents-view');
+    if (pad) pad.classList.toggle('hidden', phoneActiveTab !== 'pad');
+    if (con) con.classList.toggle('hidden', phoneActiveTab !== 'contacts');
+    if (rec) rec.classList.toggle('hidden', phoneActiveTab !== 'recents');
+    ['pad', 'contacts', 'recents'].forEach(t => {
+        const b = document.getElementById('phone-tab-' + t);
+        if (b) b.classList.toggle('active', t === phoneActiveTab);
+    });
+    if (phoneActiveTab === 'recents') renderPhoneRecents();
+}
+
+function renderPhoneRecents() {
+    const list = document.getElementById('phone-recents-list');
+    if (!list) return;
+    if (!callRecents.length) {
+        list.innerHTML = '<div class="list-row dim"><span>No recent calls</span></div>';
+        return;
+    }
+    list.innerHTML = callRecents.map(r => {
+        const when = new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const icon = r.direction === 'missed' ? 'fi-rr-phone-slash' : (r.video ? 'fi-rr-video-camera' : 'fi-rr-phone-call');
+        const color = r.direction === 'missed' ? '#ff453a' : '#34d399';
+        return `<div class="list-row dim" style="justify-content:space-between;"><span class="row-left"><i class="fi ${icon}" style="color:${color};"></i><span>${escapeHtml(r.name || 'Call')}<br><span class="mini-note">${r.direction === 'missed' ? 'Missed' : r.direction === 'incoming' ? 'Incoming' : 'Outgoing'} • ${escapeHtml(r.video ? 'FaceTime' : 'Voice')} • ${escapeHtml(when)}</span></span></span></div>`;
+    }).join('');
+}
+
+function updateCallUI() {
+    const active = callState === 'outgoing' || callState === 'connecting' || callState === 'connected';
+    const idle = document.getElementById('phone-idle-view');
+    const scr = document.getElementById('phone-active-view');
+    const tabs = document.getElementById('phone-tabs');
+    if (idle) idle.classList.toggle('hidden', active);
+    if (tabs) tabs.classList.toggle('hidden', active);
+    if (scr) scr.classList.toggle('hidden', !active);
+    const media = document.getElementById('call-media');
+    if (media) media.classList.toggle('video-on', Boolean(callWithVideo));
+    const name = callPeerName || 'Call';
+    const lbl = document.getElementById('call-peer-label');
+    if (lbl) lbl.textContent = name;
+    const av = document.getElementById('call-peer-avatar');
+    if (av) av.textContent = name.trim() ? name.trim()[0].toUpperCase() : '?';
+    const status = document.getElementById('call-status-text');
+    if (status) status.textContent = callState === 'outgoing' ? 'Ringing…' : callState === 'connecting' ? 'Connecting…' : callState === 'connected' ? (callWithVideo ? 'FaceTime Video' : 'ZynkOS Voice Call') : 'Calling…';
+    const dur = document.getElementById('call-duration');
+    if (dur) dur.classList.toggle('hidden', callState !== 'connected');
+    const flip = document.getElementById('call-flip-btn');
+    if (flip) flip.style.display = callWithVideo ? '' : 'none';
+    const header = document.getElementById('phone-header-title');
+    if (header) header.textContent = active ? (callWithVideo ? 'FaceTime' : 'Call') : 'Phone';
+}
+
+function syncPhoneAppView() {
+    loadPhoneDirectory();
+    updateCallUI();
+    if (phoneActiveTab === 'recents') renderPhoneRecents();
+}
+
+function minimizeCall() {
+    closeApp();
+    if (callState === 'outgoing' || callState === 'connecting' || callState === 'connected') collapseCallToIsland();
+}
+
+function collapseCallToIsland() {
+    const islandEl = document.getElementById('dynamic-island');
+    if (!islandEl) return;
+    islandEl.classList.remove('notif-open', 'music-open', 'call-open');
+    restoreCallIsland();
+}
+
+function restoreCallIsland() {
+    const islandEl = document.getElementById('dynamic-island');
+    if (!islandEl) return;
+    if (callState === 'idle' || callState === 'incoming') {
+        islandEl.classList.remove('call-open');
+        if (typeof updateIdlePillState === 'function') updateIdlePillState();
+        return;
+    }
+    islandEl.classList.remove('notif-open', 'music-open');
+    islandEl.classList.add('live-pill');
+    const pill = document.getElementById('di-call-pill');
+    if (pill) pill.classList.remove('hidden');
+    const nm = document.getElementById('di-call-name');
+    if (nm) nm.textContent = callPeerName || 'Call';
+    const kicker = document.getElementById('di-call-kicker');
+    if (kicker) kicker.textContent = callState === 'connected' ? (callWithVideo ? 'FACETIME' : 'ZYNKOS CALL') : 'CALLING…';
+    const sub = document.getElementById('di-call-sub');
+    if (sub) sub.textContent = 'Tap the island to open the call screen';
+    const di = document.getElementById('di-call-timer');
+    if (di) di.textContent = callState === 'connected' ? formatCallTime((Date.now() - callStartedAt) / 1000) : 'Ringing';
+    ['di-lens', 'di-mini-art', 'di-mini-eq', 'di-timer-pill'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
+}
+
+function expandCallFromIsland() {
+    const islandEl = document.getElementById('dynamic-island');
+    if (islandEl) islandEl.classList.remove('call-open');
+    if (typeof notifTimeout !== 'undefined') clearTimeout(notifTimeout);
+    openApp('phone');
+    updateCallUI();
+}
+
+function markCallConnected() {
+    if (callState === 'connected') return;
+    callState = 'connected';
+    stopRing();
+    startCallTimer();
+    updateCallUI();
+    restoreCallIsland();
+}
+
+async function getCallMedia(withVideo) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: 'user' } : false });
+    localCallStream = stream;
+    const lv = document.getElementById('local-call-video');
+    if (lv) { lv.srcObject = stream; lv.style.transform = 'scaleX(-1)'; }
+    return stream;
+}
+
+function showIncomingCall() {
+    const ov = document.getElementById('incoming-call-overlay');
+    if (!ov) return;
+    const nm = document.getElementById('incoming-call-name');
+    if (nm) nm.textContent = pendingIncomingName || 'ZynkOS User';
+    const sub = document.getElementById('incoming-call-sub');
+    if (sub) sub.textContent = pendingIncomingVideo ? 'Incoming FaceTime video call' : 'Incoming ZynkOS voice call';
+    const kick = document.getElementById('incoming-call-kicker');
+    if (kick) kick.textContent = pendingIncomingVideo ? 'FACETIME' : 'ZYNKOS CALL';
+    const av = document.getElementById('incoming-call-avatar');
+    if (av) av.textContent = (pendingIncomingName || '?').trim()[0].toUpperCase();
+    ov.classList.remove('hidden');
+    startRing('incoming');
+    restoreCallIsland();
+}
+
+function hideIncomingCall() {
+    const ov = document.getElementById('incoming-call-overlay');
+    if (ov) ov.classList.add('hidden');
+}
 
 function loadPhoneDirectory() {
     const list = document.getElementById('phone-contacts-list');
-    if (!list) return;
+    const full = document.getElementById('phone-contacts-full');
     const others = directoryUsers.filter(u => currentUser && u.id !== currentUser.id);
-    if (!others.length) {
-        list.innerHTML = '<div class="list-row dim"><span>No other users online yet</span></div>';
-        return;
-    }
-    list.innerHTML = others.map(u => `
-        <button class="list-row" onclick="document.getElementById('dial-number-input').value='${escapeHtml(u.phone_number || '')}'">
-            <span>${escapeHtml(u.display_name || u.username)}</span>
-            <span style="color:#60a5fa;font-weight:600;">${escapeHtml(u.phone_number || 'No Number')}</span>
-        </button>
-    `).join('');
+    const empty = '<div class="list-row dim"><span>No other users online yet</span></div>';
+    const rowHtml = (u) => {
+        const name = escapeHtml(u.display_name || u.username || 'User');
+        const num = escapeHtml(u.phone_number || 'No Number');
+        const uid = escapeHtml(u.id);
+        const frame = typeof safeFrame === 'function' ? safeFrame(u.frame || u.avatar_preset) : 'grad-blue';
+        return `<div class="list-row phone-contact-row" style="justify-content:space-between;gap:8px;">
+            <span class="row-left" style="gap:10px;"><span class="profile-avatar ${frame}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name.trim()[0] || '?'))}</span><span><b>${name}</b><br><span class="mini-note">${num}</span></span></span>
+            <span style="display:flex;gap:6px;"><button class="ios-circle-btn" style="width:36px;height:36px;background:linear-gradient(180deg,#34d399,#16a34a)" title="Voice call" onclick="callFromContact('${uid}', false)"><i class="fi fi-rr-phone-call"></i></button><button class="ios-circle-btn" style="width:36px;height:36px;background:linear-gradient(180deg,#38bdf8,#2563eb)" title="FaceTime video call" onclick="callFromContact('${uid}', true)"><i class="fi fi-rr-video-camera"></i></button></span>
+        </div>`;
+    };
+    if (list) list.innerHTML = others.length ? others.map(rowHtml).join('') : empty;
+    if (full) full.innerHTML = others.length ? others.map(u => `<button class="list-row" onclick="phoneSetNumber('${escapeHtml(u.phone_number || '')}'); phoneShowTab('pad');"><span>${escapeHtml(u.display_name || u.username)}</span><span style="color:#60a5fa;font-weight:600;">${escapeHtml(u.phone_number || 'No Number')}</span></button>`).join('') : empty;
+    if (phoneActiveTab === 'recents') renderPhoneRecents();
+}
+
+function callFromContact(userId, withVideo) {
+    const u = directoryUsers.find(x => x.id === userId);
+    if (!u) return;
+    phoneSetNumber(u.phone_number || '');
+    startZynkCall(withVideo);
 }
 
 async function createPeerConnection(peerId) {
@@ -1084,8 +1796,12 @@ async function createPeerConnection(peerId) {
     peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     localCallStream.getTracks().forEach(track => peerConn.addTrack(track, localCallStream));
     peerConn.ontrack = (ev) => {
-        document.getElementById('remote-call-video').srcObject = ev.streams[0];
-        document.getElementById('call-status-text').textContent = 'Connected';
+        const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+        const rv = document.getElementById('remote-call-video');
+        if (rv) rv.srcObject = stream;
+        const ra = document.getElementById('remote-call-audio');
+        if (ra) ra.srcObject = stream;
+        if (callState === 'connecting') markCallConnected();
     };
     peerConn.onicecandidate = (ev) => {
         if (ev.candidate && callChannel) {
@@ -1104,31 +1820,42 @@ async function flushPendingCandidates() {
 
 async function startZynkCall(withVideo) {
     if (!currentUser) { triggerNotification('Phone', 'Sign in to ZynkOS ID first', 'settings'); return; }
+    if (callState !== 'idle') { triggerNotification('Phone', 'You are already in a call', 'phone'); return; }
     const num = document.getElementById('dial-number-input').value.trim();
-    const target = directoryUsers.find(u => u.phone_number === num && u.id !== currentUser.id);
-    if (!target) { triggerNotification('Phone', 'Number not found in ZynkOS Directory', 'phone'); return; }
+    let target = directoryUsers.find(u => u.phone_number === num && u.id !== currentUser.id);
+    if (!target && num) {
+        const digits = num.replace(/\D/g, '').replace(/^1/, '');
+        target = directoryUsers.find(u => u.id !== currentUser.id && String(u.phone_number || '').replace(/\D/g, '') === digits && digits.length > 0);
+    }
+    if (!target) { triggerNotification('Phone', num ? 'Number not found in the ZynkOS Directory' : 'Enter a number or pick a contact', 'phone'); return; }
     if (!callChannel) { triggerNotification('Phone', 'Cloud sync is off. Turn it on in Settings', 'phone'); return; }
-    if (activeCallPeerId || localCallStream) endActiveCall(true);
 
     playUiTap();
+    callState = 'outgoing';
+    callWithVideo = Boolean(withVideo);
+    callPeerName = target.display_name || target.username || 'ZynkOS User';
     activeCallPeerId = target.id;
-    document.getElementById('phone-idle-view').classList.add('hidden');
-    document.getElementById('phone-active-view').classList.remove('hidden');
-    document.getElementById('call-peer-label').textContent = target.display_name || target.username;
-    document.getElementById('call-status-text').textContent = 'Requesting mic & camera...';
+    pendingCallCandidates = [];
+    updateCallUI();
+    if (callAudioCtx && callAudioCtx.state === 'suspended') callAudioCtx.resume();
+    const ownsPhoneView = !document.getElementById('app-phone').classList.contains('hidden');
+    if (!ownsPhoneView) openApp('phone');
+    updateCallUI();
+    startRing('outgoing');
+    restoreCallIsland();
 
     try {
-        localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
-        document.getElementById('local-call-video').srcObject = localCallStream;
+        await getCallMedia(callWithVideo);
+        updateCallUI();
         await createPeerConnection(target.id);
         const offer = await peerConn.createOffer();
         await peerConn.setLocalDescription(offer);
         callChannel.send({
             type: 'broadcast',
             event: 'signal',
-            payload: { to: target.id, from: currentUser.id, fromName: currentUser.display_name || currentUser.username, withVideo, offer }
+            payload: { to: target.id, from: currentUser.id, fromName: callPeerName, withVideo: Boolean(withVideo), offer }
         });
-        document.getElementById('call-status-text').textContent = 'Ringing...';
+        pushCallRecent(callPeerName, withVideo, 'outgoing');
     } catch (e) {
         triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
         endActiveCall(true);
@@ -1139,74 +1866,171 @@ function toggleCallMute() {
     if (!localCallStream) return;
     playUiTap();
     const track = localCallStream.getAudioTracks()[0];
-    if (track) { track.enabled = !track.enabled; document.getElementById('call-mute-btn').textContent = track.enabled ? 'Mute' : 'Unmuted'; }
+    if (track) {
+        track.enabled = !track.enabled;
+        const b = document.getElementById('call-mute-btn');
+        if (b) {
+            b.classList.toggle('off', !track.enabled);
+            const sp = b.querySelector('span');
+            if (sp) sp.textContent = track.enabled ? 'Mute' : 'Unmuted';
+        }
+    }
 }
 
 function toggleCallCam() {
     if (!localCallStream) return;
     playUiTap();
     const track = localCallStream.getVideoTracks()[0];
-    if (track) { track.enabled = !track.enabled; document.getElementById('call-cam-btn').textContent = track.enabled ? 'Cam' : 'Cam Off'; }
+    if (track) {
+        track.enabled = !track.enabled;
+        const b = document.getElementById('call-cam-btn');
+        if (b) {
+            b.classList.toggle('off', !track.enabled);
+            const sp = b.querySelector('span');
+            if (sp) sp.textContent = track.enabled ? 'Camera' : 'Cam Off';
+        }
+    }
+}
+
+async function flipCallCamera() {
+    if (!localCallStream || !callWithVideo) return;
+    playUiTap();
+    const track = localCallStream.getVideoTracks()[0];
+    if (!track) return;
+    try {
+        const cur = track.getSettings ? track.getSettings().facingMode : 'user';
+        const next = cur === 'environment' ? 'user' : 'environment';
+        await track.applyConstraints({ facingMode: next });
+        const lv = document.getElementById('local-call-video');
+        if (lv) lv.style.transform = next === 'user' ? 'scaleX(-1)' : 'none';
+    } catch (_) {}
 }
 
 function endActiveCall(notifyPeer = true) {
-    if (notifyPeer && activeCallPeerId && callChannel && currentUser) {
-        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: activeCallPeerId, from: currentUser.id, hangup: true } });
+    const peerId = activeCallPeerId;
+    const wasActive = callState !== 'idle';
+    if (notifyPeer && peerId && callChannel && currentUser) {
+        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: peerId, from: currentUser.id, hangup: true } });
     }
-    if (peerConn) { peerConn.close(); peerConn = null; }
-    if (localCallStream) { localCallStream.getTracks().forEach(t => t.stop()); localCallStream = null; }
+    if (peerConn) { try { peerConn.close(); } catch (_) {} peerConn = null; }
+    if (localCallStream) { localCallStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} }); localCallStream = null; }
     pendingCallCandidates = [];
+    pendingIncomingOffer = null;
+    pendingIncomingFrom = null;
     activeCallPeerId = null;
-    document.getElementById('phone-active-view').classList.add('hidden');
-    document.getElementById('phone-idle-view').classList.remove('hidden');
-    document.getElementById('remote-call-video').srcObject = null;
-    document.getElementById('local-call-video').srcObject = null;
-    document.getElementById('call-mute-btn').textContent = 'Mute';
-    document.getElementById('call-cam-btn').textContent = 'Cam';
+    callState = 'idle';
+    callPeerName = '';
+    callWithVideo = false;
+    callStartedAt = 0;
+    stopRing();
+    stopCallTimer();
+    hideIncomingCall();
+    ['remote-call-video', 'local-call-video', 'remote-call-audio'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.srcObject = null;
+    });
+    const mute = document.getElementById('call-mute-btn');
+    if (mute) { mute.classList.remove('off'); const s = mute.querySelector('span'); if (s) s.textContent = 'Mute'; }
+    const cam = document.getElementById('call-cam-btn');
+    if (cam) { cam.classList.remove('off'); const s = cam.querySelector('span'); if (s) s.textContent = 'Camera'; }
+    updateCallUI();
+    const islandEl = document.getElementById('dynamic-island');
+    if (islandEl) islandEl.classList.remove('call-open');
+    if (typeof updateIdlePillState === 'function') updateIdlePillState();
+    return wasActive;
+}
+
+function declineIncomingCall() {
+    playUiTap();
+    if (callState !== 'incoming') { hideIncomingCall(); return; }
+    const from = pendingIncomingFrom;
+    if (from && callChannel && currentUser) callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, decline: true } });
+    pushCallRecent(pendingIncomingName || 'Declined Call', pendingIncomingVideo, 'missed');
+    endActiveCall(false);
+}
+
+async function acceptIncomingCall() {
+    if (callState !== 'incoming' || !pendingIncomingOffer) { hideIncomingCall(); return; }
+    playUiTap();
+    hideIncomingCall();
+    stopRing();
+    callState = 'connecting';
+    callWithVideo = pendingIncomingVideo;
+    const from = pendingIncomingFrom;
+    const offer = pendingIncomingOffer;
+    callPeerName = pendingIncomingName || 'ZynkOS User';
+    activeCallPeerId = from;
+    updateCallUI();
+    openApp('phone');
+    updateCallUI();
+    try {
+        await getCallMedia(callWithVideo);
+        await createPeerConnection(from);
+        await peerConn.setRemoteDescription(new RTCSessionDescription(offer));
+        await flushPendingCandidates();
+        const answer = await peerConn.createAnswer();
+        await peerConn.setLocalDescription(answer);
+        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, answer } });
+        pushCallRecent(callPeerName, callWithVideo, 'incoming');
+        restoreCallIsland();
+    } catch (e) {
+        triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
+        if (from && callChannel && currentUser) callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, hangup: true } });
+        endActiveCall(false);
+    }
 }
 
 async function handleIncomingCallSignal(payload) {
     if (!currentUser || payload.to !== currentUser.id) return;
 
     if (payload.hangup) {
-        if (activeCallPeerId === payload.from) {
+        if (activeCallPeerId === payload.from || callState === 'incoming') {
             triggerNotification('Phone', 'Call ended', 'phone');
+            if (callState === 'incoming') pushCallRecent(pendingIncomingName || 'Missed Call', pendingIncomingVideo, 'missed');
+            endActiveCall(false);
+        }
+        return;
+    }
+
+    if (payload.decline) {
+        if (activeCallPeerId === payload.from && (callState === 'outgoing' || callState === 'connecting')) {
+            triggerNotification('Phone', `${callPeerName || 'The person'} declined the call`, 'phone');
+            endActiveCall(false);
+        }
+        return;
+    }
+
+    if (payload.busy) {
+        if (activeCallPeerId === payload.from && callState === 'outgoing') {
+            triggerNotification('Phone', 'The person is on another call', 'phone');
             endActiveCall(false);
         }
         return;
     }
 
     if (payload.offer) {
-        if (activeCallPeerId) {
-            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, hangup: true } });
+        if (callState !== 'idle') {
+            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, busy: true } });
             return;
         }
-        openApp('phone');
+        pendingIncomingOffer = payload.offer;
+        pendingIncomingFrom = payload.from;
+        pendingIncomingName = payload.fromName || 'ZynkOS User';
+        pendingIncomingVideo = Boolean(payload.withVideo);
+        callState = 'incoming';
+        callPeerName = pendingIncomingName;
+        callWithVideo = pendingIncomingVideo;
         activeCallPeerId = payload.from;
-        document.getElementById('phone-idle-view').classList.add('hidden');
-        document.getElementById('phone-active-view').classList.remove('hidden');
-        document.getElementById('call-peer-label').textContent = payload.fromName || 'Incoming Call';
-        document.getElementById('call-status-text').textContent = 'Connecting incoming call...';
-        triggerNotification(payload.fromName || 'Incoming Call', payload.withVideo ? 'Video Call' : 'Voice Call', 'phone');
+        showIncomingCall();
+        triggerNotification(pendingIncomingName, pendingIncomingVideo ? 'Incoming FaceTime video call' : 'Incoming ZynkOS voice call', 'phone');
+        return;
+    }
 
-        try {
-            localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(payload.withVideo) });
-            document.getElementById('local-call-video').srcObject = localCallStream;
-            await createPeerConnection(payload.from);
-            await peerConn.setRemoteDescription(new RTCSessionDescription(payload.offer));
-            await flushPendingCandidates();
-            const answer = await peerConn.createAnswer();
-            await peerConn.setLocalDescription(answer);
-            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, answer } });
-            document.getElementById('call-status-text').textContent = 'Connected';
-        } catch (e) {
-            endActiveCall(true);
-        }
-    } else if (payload.answer && peerConn) {
+    if (payload.answer && peerConn) {
         if (payload.from !== activeCallPeerId) return;
         await peerConn.setRemoteDescription(new RTCSessionDescription(payload.answer));
         await flushPendingCandidates();
-        document.getElementById('call-status-text').textContent = 'Connected';
+        markCallConnected();
     } else if (payload.candidate) {
         if (!peerConn || payload.from !== activeCallPeerId) return;
         if (peerConn.remoteDescription) {
@@ -1259,11 +2083,21 @@ function subscribeToRealtime() {
             let threadKey = `ch:${newMsg.channel}`;
             if (isGrp) {
                 threadKey = `grp:${newMsg.group_id}`;
+                const grp = userGroups.find(g => g.id === newMsg.group_id);
+                ensureThreadTab(threadKey, grp ? grp.name : 'Group Chat');
             } else if (isDm && currentUser) {
                 const peerId = newMsg.user_id === currentUser.id ? newMsg.recipient_id : newMsg.user_id;
                 threadKey = `dm:${peerId}`;
-                if (newMsg.user_id !== currentUser.id) ensureThreadTab(threadKey, `@${senderLabel}`);
+                if (!chatThreadInfo[threadKey]) {
+                    const peer = directoryUsers.find(x => x.id === peerId);
+                    const peerLabel = peer ? (peer.display_name || peer.username || 'User') : (newMsg.user_id === currentUser.id ? 'User' : senderLabel);
+                    ensureThreadTab(threadKey, `@${peerLabel}`);
+                }
+            } else if (newMsg.channel) {
+                ensureThreadTab(threadKey, `# ${newMsg.channel}`);
             }
+
+            updateThreadPreview(threadKey, newMsg);
 
             if (threadKey === activeThread) {
                 appendMessageBubble(newMsg);
@@ -1309,6 +2143,9 @@ if (!authEventsBound) {
     sbClient.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
             if (currentUser) setTimeout(() => enterSignedOutUi(), 0);
+        } else if (event === 'PASSWORD_RECOVERY') {
+            sessionStorage.removeItem('zynkos_reset_pending');
+            setTimeout(() => { if (typeof window.showResetPasswordScreen === 'function') window.showResetPasswordScreen(); }, 0);
         } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') && session && session.user) {
             if (!currentUser || currentUser.id !== session.user.id) {
                 setTimeout(() => { hydrateSupabaseSession(); }, 0);
