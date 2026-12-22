@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zynkos-shell-v16';
+const CACHE_NAME = 'zynkos-shell-v17';
 const SHELL_FILES = ['./', './index.html', './style.css', './cosmetics.css', './app.js', './progression.js', './arcade.js', './zapps.js', './animalcrossingwildworld.html', './twoplayergames.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
