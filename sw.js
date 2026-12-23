@@ -1,5 +1,5 @@
-const CACHE_NAME = 'zynkos-shell-v17';
-const SHELL_FILES = ['./', './index.html', './style.css', './cosmetics.css', './app.js', './progression.js', './arcade.js', './zapps.js', './animalcrossingwildworld.html', './twoplayergames.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'zynkos-shell-v18';
+const SHELL_FILES = ['./', './index.html', './style.css', './cosmetics.css', './app.js', './progression.js', './arcade.js', './supabase.js', './vendor/supabase.js', './zapps.js', './animalcrossingwildworld.html', './twoplayergames.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -31,5 +31,21 @@ self.addEventListener('fetch', (event) => {
                 return res;
             })
             .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    const app = (event.notification && event.notification.data && event.notification.data.app) || 'messages';
+    event.notification.close();
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+            for (const client of list) {
+                if ('focus' in client) {
+                    try { client.postMessage({ type: 'zynkos-notif-click', app }); } catch (_) {}
+                    return client.focus();
+                }
+            }
+            if (self.clients.openWindow) return self.clients.openWindow('./');
+        })
     );
 });
