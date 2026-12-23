@@ -1,4 +1,3 @@
-
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
