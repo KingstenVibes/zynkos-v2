@@ -1359,6 +1359,85 @@ async function sendRawChatMessage(text) {
     if (error) chatSystemReply('Message blocked by channel rules.');
 }
 
+function chatCommandDefs() {
+    const role = (typeof currentUser !== 'undefined' && currentUser && currentUser.role) || 'member';
+    const isStaff = ['owner', 'admin', 'mod', 'jrmod'].includes(role);
+    const isAdmin = ['owner', 'admin'].includes(role) || Boolean(currentUser && currentUser.is_admin);
+    const rows = [
+        { cmd: '/help', usage: '/help', desc: 'Show this command list' },
+        { cmd: '/me', usage: '/me <action>', desc: 'Send an action message' },
+        { cmd: '/shrug', usage: '/shrug <text>', desc: 'Add a shrug to your message' },
+        { cmd: '/roll', usage: '/roll [NdM]', desc: 'Roll dice (for example /roll 2d6)' },
+        { cmd: '/8ball', usage: '/8ball <question>', desc: 'Ask the Magic 8-Ball' },
+        { cmd: '/time', usage: '/time', desc: 'Show the current date and time' },
+        { cmd: '/whoami', usage: '/whoami', desc: 'Show your role and level' }
+    ];
+    if (isStaff) rows.push(
+        { cmd: '/announce', usage: '/announce <text>', desc: 'Staff: post to #announcements' },
+        { cmd: '/warn', usage: '/warn @user <reason>', desc: 'Staff: log a warning' },
+        { cmd: '/purge', usage: '/purge', desc: 'Staff: clear your chat view' },
+        { cmd: '/pin', usage: '/pin <text>', desc: 'Staff: show a pinned staff note' }
+    );
+    if (isAdmin) rows.push(
+        { cmd: '/role', usage: '/role @user <role>', desc: 'Admin: set a member role' },
+        { cmd: '/credits', usage: '/credits @user <n>', desc: 'Admin: give Z-credits' },
+        { cmd: '/storage', usage: '/storage @user <gb>', desc: 'Admin: set zCloud storage' }
+    );
+    return rows;
+}
+window.chatCommandDefs = chatCommandDefs;
+
+let slashMenuItems = [];
+let slashMenuIndex = 0;
+
+function hideChatSlashMenu() {
+    const menu = document.getElementById('chat-slash-menu');
+    if (menu) menu.classList.add('hidden');
+    slashMenuItems = [];
+    slashMenuIndex = 0;
+}
+
+function updateChatSlashMenu() {
+    const input = document.getElementById('chat-input');
+    const menu = document.getElementById('chat-slash-menu');
+    if (!input || !menu) return;
+    if (!currentUser || !currentUser.id) { hideChatSlashMenu(); return; }
+    const m = /^\/([a-z0-9]*)$/i.exec(input.value);
+    if (!m) { hideChatSlashMenu(); return; }
+    const typed = m[1].toLowerCase();
+    const items = chatCommandDefs().filter(c => c.cmd.slice(1).startsWith(typed));
+    if (!items.length) { hideChatSlashMenu(); return; }
+    const sameList = items.length === slashMenuItems.length && items.every((c, i) => slashMenuItems[i] && slashMenuItems[i].cmd === c.cmd);
+    if (!sameList) { slashMenuItems = items; slashMenuIndex = 0; }
+    if (slashMenuIndex >= slashMenuItems.length) slashMenuIndex = 0;
+    menu.innerHTML = `<div class="slash-menu-head"><i class="fi fi-rr-command"></i> COMMANDS YOU CAN USE</div>` + slashMenuItems.map((c, i) => `<button type="button" class="slash-item ${i === slashMenuIndex ? 'active' : ''}" onmousedown="event.preventDefault(); pickChatSlash(${i})"><code>${escapeHtml(c.usage)}</code><span>${escapeHtml(c.desc)}</span></button>`).join('');
+    menu.classList.remove('hidden');
+}
+
+function pickChatSlash(i) {
+    const item = slashMenuItems[i];
+    const input = document.getElementById('chat-input');
+    if (!item || !input) return;
+    input.value = item.usage + ' ';
+    input.focus();
+    hideChatSlashMenu();
+    if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
+    if (typeof playUiTap === 'function') playUiTap();
+}
+
+function handleChatSlashKey(e) {
+    const menu = document.getElementById('chat-slash-menu');
+    if (!menu || menu.classList.contains('hidden') || !slashMenuItems.length) return false;
+    if (e.key === 'ArrowDown') { e.preventDefault(); slashMenuIndex = (slashMenuIndex + 1) % slashMenuItems.length; updateChatSlashMenu(); return true; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); slashMenuIndex = (slashMenuIndex - 1 + slashMenuItems.length) % slashMenuItems.length; updateChatSlashMenu(); return true; }
+    if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); pickChatSlash(slashMenuIndex); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); hideChatSlashMenu(); return true; }
+    return false;
+}
+window.updateChatSlashMenu = updateChatSlashMenu;
+window.handleChatSlashKey = handleChatSlashKey;
+window.pickChatSlash = pickChatSlash;
+
 async function handleChatCommand(raw) {
     if (!currentUser || !currentUser.id) return false;
     const trimmed = raw.trim();
@@ -1368,18 +1447,8 @@ async function handleChatCommand(raw) {
     const isStaff = ['owner', 'admin', 'mod', 'jrmod'].includes(role);
     const isAdmin = ['owner', 'admin'].includes(role) || Boolean(currentUser.is_admin);
     const help = () => {
-        const rows = [
-            ['/help', 'Show this command list'],
-            ['/me <action>', 'Send an action message'],
-            ['/shrug <text>', 'Add a shrug to your message'],
-            ['/roll [NdM]', 'Roll dice (for example /roll 2d6)'],
-            ['/8ball <question>', 'Ask the Magic 8-Ball'],
-            ['/time', 'Show the current date and time'],
-            ['/whoami', 'Show your role and level']
-        ];
-        if (isStaff) rows.push(['/announce <text>', 'Staff: post to #announcements'], ['/warn @user <reason>', 'Staff: log a warning'], ['/purge', 'Staff: clear your chat view'], ['/pin <text>', 'Staff: show a pinned staff note']);
-        if (isAdmin) rows.push(['/role @user <role>', 'Admin: set a member role'], ['/credits @user <n>', 'Admin: give Z-credits'], ['/storage @user <gb>', 'Admin: set zCloud storage']);
-        chatSystemReply(`<b>Chat commands (${escapeHtml(role)})</b><div class="cmd-help-list">${rows.map(r => `<div><code>${escapeHtml(r[0])}</code><span>${escapeHtml(r[1])}</span></div>`).join('')}</div>`);
+        const rows = chatCommandDefs();
+        chatSystemReply(`<b>Chat commands (${escapeHtml(role)})</b><div class="cmd-help-list">${rows.map(r => `<div><code>${escapeHtml(r.usage)}</code><span>${escapeHtml(r.desc)}</span></div>`).join('')}</div>`);
     };
     const findUser = (name) => directoryUsers.find(u => (u.username || '').toLowerCase() === String(name || '').toLowerCase());
     if (cmd === '/help') { help(); return true; }
@@ -2254,4 +2323,6 @@ if (!authEventsBound) {
 }
 hydrateSupabaseSession();
 
+
 /* SQL Editor; Query Update 
+/* commit
