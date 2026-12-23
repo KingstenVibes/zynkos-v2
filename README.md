@@ -2,7 +2,7 @@
 
 KingstenVibes: Main Developer with apps, Panels, Browser, Message/Call
 
-quazyyyyyx: Official Game Developer
+quazyyyyyx: Official Game Developer, FPS
 
 AlexMercer12: Main Developer with Dynamic Island + Notifications + Camera Zoom + Store Design
 
