@@ -1915,8 +1915,12 @@ function recordRound(def, pts, won, level) {
     }
     let credits = 0, xp = 0;
     if (user && !alreadyPaid) {
-        user.z_credits = (Number(user.z_credits) || 0) + 5;
-        credits = 5;
+        if (typeof addZCredits === 'function') {
+            credits = addZCredits(5);
+        } else {
+            user.z_credits = (Number(user.z_credits) || 0) + 5;
+            credits = 5;
+        }
         if (typeof persistProfile === 'function') persistProfile();
         if (typeof updateBalanceLabels === 'function') updateBalanceLabels();
         if (Math.random() < 0.1) { xp = 25; if (typeof awardXp === 'function') awardXp(xp, 'Arcade win'); }
