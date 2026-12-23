@@ -6029,5 +6029,3 @@ function reportBrokenLink(section, label) {
     setInterval(syncCover, 350);
     syncCover();
 })();
-/* Linked back to the rest of the codeeee
-*/
