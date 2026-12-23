@@ -1746,7 +1746,8 @@
     </div>
 
     <script src="vendor/supabase.js"></script>
-    <script>if (!window.supabase) document.write('<script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><\/script>');</script>
+    <script>if (!window.supabase || typeof window.supabase.createClient !== 'function') document.write('<script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><\/script>');</script>
+    <script>if (!window.supabase || typeof window.supabase.createClient !== 'function') document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"><\/script>');</script>
     <script src="app.js"></script>
     <script src="progression.js"></script>
     <script src="arcade.js"></script>
