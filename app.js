@@ -6264,3 +6264,4 @@ window.toggleDeviceNotifs = async function() {
     }
     if (typeof renderNotifSettings === 'function') renderNotifSettings();
 };
+
