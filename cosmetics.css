@@ -1876,4 +1876,3 @@ body.wall-react-sunset .wallpaper-layer, .wp-preview.wp-react-sunset { backgroun
 .wp-glass-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .wp-glass-actions .shop-btn { width: auto; padding: 6px 9px; font-size: 10.5px; }
 .shop-item { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(165deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05)); }
-
