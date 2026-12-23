@@ -977,6 +977,7 @@ function stopArcadeGame() {
 }
 
 const appMetaMap = {
+    dashboard: { name: 'Dashboard', grad: 'dash-grad', svg: '<path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>' },
     profile: { name: 'ZynkID', grad: 'id-grad', svg: '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>' },
     admin: { name: 'Admin Panel', grad: 'admin-grad', svg: '<path d="M12 2L4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3zm-1 14l-3.5-3.5 1.4-1.4L11 13.2l4.6-4.6 1.4 1.4L11 16z"/>' },
     reports: { name: 'Staff Desk', grad: 'report-grad', svg: '<path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/>' },
@@ -1045,8 +1046,8 @@ function filterAppLibrary(query) {
 }
 filterAppLibrary('');
 
-const STORE_APP_IDS = ['files', 'cosmetics', 'messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
-const STORE_SUBS = { files: 'zCloud Drive, Photos, Apps and Recents', cosmetics: 'Frames, colors and paid animated wallpapers', messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice calls, FaceTime and keypad', browser: 'DuckDuckGo search, AI overview and in-app pages', arcade: '26 games, including Zynk: Core Protocol, the official ZynkOS game', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes like iOS Notes', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos or Files', beta: 'Beta Tester feedback lab' };
+const STORE_APP_IDS = ['dashboard', 'files', 'cosmetics', 'messages', 'mail', 'phone', 'browser', 'arcade', 'profile', 'weather', 'notes', 'calculator', 'calendar', 'clock', 'music', 'camera', 'photos', 'voicememos', 'terminal', 'sketch', 'beta'];
+const STORE_SUBS = { dashboard: 'Daily rewards, streaks, boosts and announcements', files: 'zCloud Drive, Photos, Apps and Recents', cosmetics: 'Frames, colors and paid animated wallpapers', messages: 'Chat, DMs and group rooms', mail: 'Your @zynkos.me inbox', phone: 'Voice calls, FaceTime and keypad', browser: 'DuckDuckGo search, AI overview and in-app pages', arcade: '26 games, including Zynk: Core Protocol, the official ZynkOS game', profile: 'Level, quests and shop', weather: 'Live local forecast', notes: 'Quick notes like iOS Notes', calculator: 'Fast calculator with history', calendar: 'Events and reminders', clock: 'World clock, timer, stopwatch', music: 'Lo-Fi radio and real Pixabay ambient tracks', camera: 'Photos, video and cinematic', photos: 'Your gallery on this device', voicememos: 'Record voice notes', terminal: 'ZynkOS commands', sketch: 'Draw and save to Photos or Files', beta: 'Beta Tester feedback lab' };
 let storeTab = 'today';
 let storeQuery = '';
 
@@ -1257,6 +1258,7 @@ function openApp(appId) {
         if (appId === 'photos') renderPhotosGallery();
         if (appId === 'calculator') requestAnimationFrame(fitCalcDisplay);
         if (appId === 'camera') camUpdateThumb();
+        if (appId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
         if (appId === 'profile' && typeof renderProfileApp === 'function') renderProfileApp();
         if (appId === 'admin' && typeof renderAdminApp === 'function') renderAdminApp();
         if (appId === 'reports') {
@@ -1279,6 +1281,7 @@ function openApp(appId) {
         if (appId === 'notes' && typeof openNotesApp === 'function') openNotesApp();
         if (appId === 'camera' && !camStream) startCameraStream();
         if (appId === 'browser' && typeof browserAppOpen === 'function') browserAppOpen();
+        if (typeof onPresenceContextChange === 'function') onPresenceContextChange();
     }
 }
 
@@ -1301,6 +1304,8 @@ function openSettingsSub(subId) {
         if (subId === 'notifications' && typeof renderNotifSettings === 'function') renderNotifSettings();
         if (subId === 'storage' && typeof renderStorageSettings === 'function') renderStorageSettings();
         if (subId === 'about' && typeof renderAboutDevice === 'function') renderAboutDevice();
+        if (subId === 'credits' && typeof renderCreditsPage === 'function') renderCreditsPage(true);
+        if (typeof onPresenceContextChange === 'function') onPresenceContextChange();
     }
 }
 
@@ -1319,6 +1324,7 @@ function closeApp() {
             activeWin.classList.remove('closing');
         }, 220);
     }
+    setTimeout(() => { if (typeof onPresenceContextChange === 'function') onPresenceContextChange(); }, 400);
 }
 
 function openAppSwitcher() {
@@ -6191,6 +6197,7 @@ if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.ready.then(function(r) { zynkSwRegistration = r; }).catch(function() {}); } catch (_) {}
     try {
         navigator.serviceWorker.addEventListener('message', function(ev) {
+            if (ev.data && ev.data.type === 'zynkos-release-applied') return;
             if (!ev.data || ev.data.type !== 'zynkos-notif-click') return;
             window.focus();
             if (!document.body.classList.contains('auth-locked') && typeof openApp === 'function') openApp(ev.data.app || 'messages');
