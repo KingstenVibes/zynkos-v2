@@ -15,7 +15,25 @@
     <link rel="stylesheet" href="cosmetics.css">
     <link rel="stylesheet" href="vendor/uicons/css/regular/rounded.css">
 </head>
-<body class="wall-plum auth-locked" style="background:#0f0a18;color:#ffffff;">
+<body class="wall-plum auth-locked booting" style="background:#0f0a18;color:#ffffff;">
+    <div class="boot-screen" id="boot-screen" role="status" aria-live="polite">
+        <div class="boot-logo">
+            <svg viewBox="0 0 240 160" width="86" height="58" fill="#ffffff" aria-hidden="true">
+                <rect x="34" y="46" width="28" height="9" rx="4.5"/>
+                <circle cx="22" cy="50.5" r="4.5"/>
+                <rect x="24" y="64" width="38" height="9" rx="4.5"/>
+                <rect x="38" y="82" width="24" height="9" rx="4.5"/>
+                <circle cx="16" cy="86.5" r="4.5"/>
+                <rect x="26" y="100" width="36" height="9" rx="4.5"/>
+                <circle cx="14" cy="104.5" r="4.5"/>
+                <path d="M74 28h88c7 0 11 8 6 14l-58 68h58c6 0 10 5 10 11s-4 11-10 11H76c-7 0-11-8-6-14l58-68H74c-6 0-10-5-10-11s4-11 10-11z"/>
+                <path d="M168 54l24 26-24 26c-4 4-10 4-14 0s-4-10 0-14l11-12-11-12c-4-4-4-10 0-14s10-4 14 0z"/>
+            </svg>
+        </div>
+        <div class="boot-name">ZynkOS</div>
+        <div class="boot-spinner" aria-hidden="true"></div>
+        <div class="boot-sub" id="boot-sub">Checking your session…</div>
+    </div>
     <div class="screen-cover" id="screen-cover" aria-hidden="true">
         <div class="screen-cover-inner">
             <svg viewBox="0 0 240 160" width="84" height="56" fill="#ffffff" aria-hidden="true">
@@ -163,10 +181,11 @@
         <div class="fps-pill hidden" id="fps-pill">60 FPS</div>
         <button class="sb-right cc-trigger" id="cc-pull-zone" onclick="toggleControlCenter()" aria-label="Control Center">
             <svg class="sb-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2V10h-2v10zm4 0h2V7h-2v13zm4 0h2V4h-2v16z"/></svg>
-            <svg class="sb-icon wifi-svg" id="sb-wifi-icon" viewBox="0 0 24 24" fill="currentColor">
-                <path class="wifi-arc-1" d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2z"/>
-                <path class="wifi-arc-2" d="M7.1 15.7l1.4 1.4C9.4 16.4 10.6 16 12 16s2.6.4 3.5 1.1l1.4-1.4C15.6 14.6 13.9 14 12 14s-3.6.6-4.9 1.7z"/>
-                <path class="wifi-arc-3" d="M1.5 10l1.4 1.4C5.3 9.3 8.5 8 12 8s6.7 1.3 9.1 3.4L22.5 10C19.7 7.5 16 6 12 6S4.3 7.5 1.5 10z"/>
+            <svg class="sb-icon wifi-svg" id="sb-wifi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path class="wifi-arc-1" d="M12 19.4h.01"/>
+                <path class="wifi-arc-2" d="M8.6 15.9a4.9 4.9 0 0 1 6.8 0"/>
+                <path class="wifi-arc-3" d="M5.6 12.8a9.2 9.2 0 0 1 12.8 0"/>
+                <path class="wifi-arc-4" d="M2.8 9.9a13.2 13.2 0 0 1 18.4 0"/>
             </svg>
             <span class="bat-pct" id="bat-pct">100%</span>
             <div class="battery-pill">
@@ -193,6 +212,9 @@
                     </button>
                     <button class="cc-round" id="cc-lpm" onclick="toggleLowPowerMode()" aria-label="Low Power Mode" title="Low Power Mode">
                         <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+                    </button>
+                    <button class="cc-round" id="cc-fullscreen" onclick="toggleFullscreen()" aria-label="Fullscreen" title="Fullscreen">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
                     </button>
                     <button class="cc-round" onclick="toggleControlCenter(false); lockSystemNow();" aria-label="Lock Screen" title="Lock Screen">
                         <svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3-9H9V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2z"/></svg>
@@ -521,10 +543,15 @@
                     <button type="button" class="chat-fmt-btn" title="Quote" onclick="chatFormat('> ','','line')">&gt;</button>
                 </div>
                 <div class="chat-compose-wrap">
+                    <div class="chat-reply-bar hidden" id="chat-reply-bar">
+                        <span class="chat-reply-text" id="chat-reply-text"></span>
+                        <button type="button" class="ios-link-btn" onclick="cancelChatReply()">Cancel</button>
+                    </div>
                     <div class="chat-slash-menu hidden" id="chat-slash-menu" role="listbox" aria-label="Chat commands"></div>
                     <form class="chat-compose-bar" id="chat-compose-form" onsubmit="sendChatMessage(event)">
                         <input type="file" accept="image/*" id="chat-file-input" class="hidden" onchange="handleChatImagePick(event)">
                         <button type="button" class="chat-attach-btn" onclick="document.getElementById('chat-file-input').click()" aria-label="Attach Image">+</button>
+                        <button type="button" class="chat-attach-btn" onclick="openEmojiPicker('composer')" aria-label="Emoji" title="Emoji">☺</button>
                         <textarea class="chat-input" id="chat-input" rows="1" placeholder="Message • Shift+Enter = new line • / for commands" autocomplete="off" oninput="autoGrowChatInput()" onkeydown="handleChatKey(event)"></textarea>
                         <button type="submit" class="chat-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(-90 12 12)"/></svg></button>
                     </form>
@@ -849,6 +876,18 @@
                 <div class="dim-text" id="weather-wind-hum">Tap Enable Location to allow weather for your area</div>
                 <button class="ios-btn" id="weather-enable-btn" onclick="requestLiveWeather(true)">Enable Location</button>
             </div>
+            <div class="weather-section hidden" id="weather-hourly-wrap">
+                <div class="weather-sec-title">HOURLY FORECAST</div>
+                <div class="weather-hourly" id="weather-hourly"></div>
+            </div>
+            <div class="weather-section hidden" id="weather-daily-wrap">
+                <div class="weather-sec-title">7-DAY FORECAST</div>
+                <div class="weather-daily" id="weather-daily"></div>
+            </div>
+            <div class="weather-section hidden" id="weather-details-wrap">
+                <div class="weather-sec-title">DETAILS</div>
+                <div class="weather-details" id="weather-details"></div>
+            </div>
         </div>
     </section>
 
@@ -1020,6 +1059,7 @@
             <div class="files-toolbar">
                 <div class="files-search-wrap"><i class="fi fi-rr-search"></i><input class="ios-input" id="files-search" placeholder="Search" oninput="filesSetSearch(this.value)" autocomplete="off"></div>
                 <button class="ios-btn secondary" onclick="filesUpload()"><i class="fi fi-rr-upload"></i> Upload</button>
+                <button class="ios-btn secondary" onclick="syncZCloudNow(true)" title="Sync zCloud Drive"><i class="fi fi-rr-cloud"></i> Sync</button>
                 <input type="file" id="files-upload-input" class="hidden" onchange="filesHandleUpload(event)">
             </div>
             <div class="files-crumbs" id="files-crumbs"></div>
@@ -1463,6 +1503,14 @@
             <div class="glass-card" style="margin-bottom:18px;">
                 <input type="range" min="25" max="100" value="100" id="set-brightness-range" class="cc-range" oninput="setScreenBrightness(this.value)">
             </div>
+            <div class="settings-group-title">SCREEN</div>
+            <div class="glass-list" style="margin-bottom:18px;">
+                <button class="list-row" onclick="toggleFullscreen()">
+                    <span class="row-left"><span class="set-icon blue"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></span>Fullscreen</span>
+                    <span id="fullscreen-status-lbl" style="font-weight:600;">Off</span>
+                </button>
+                <div class="list-row dim"><span>Phone tip</span><span>Add ZynkOS to your home screen to hide the browser</span></div>
+            </div>
             <div class="settings-group-title">3D PAPER-CUT ZYNKOS WALLPAPERS</div>
             <div class="glass-list">
                 <button class="list-row" onclick="setWallpaper('wall-plum')"><span>Velvet Plum Cutout</span><span class="swatch plum"></span></button>
@@ -1679,6 +1727,17 @@
                 <button class="incoming-btn decline" onclick="declineIncomingCall()"><i class="fi fi-rr-phone-slash"></i><span>Decline</span></button>
                 <button class="incoming-btn accept" onclick="acceptIncomingCall()"><i class="fi fi-rr-phone-call"></i><span>Accept</span></button>
             </div>
+        </div>
+    </div>
+
+    <div class="profile-modal hidden" id="emoji-picker-modal">
+        <div class="profile-modal-card emoji-picker-card">
+            <div class="emoji-picker-head">
+                <input type="text" class="ios-input" id="emoji-search" placeholder="Search all emojis" oninput="renderEmojiGrid()" autocomplete="off">
+                <button class="profile-modal-close" onclick="closeEmojiPicker()" aria-label="Close emoji picker">×</button>
+            </div>
+            <div class="emoji-cat-row" id="emoji-cats"></div>
+            <div class="emoji-grid" id="emoji-grid"></div>
         </div>
     </div>
 
