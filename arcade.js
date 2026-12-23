@@ -40,17 +40,17 @@ const ZYNK_LOGO = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" a
 
 const GAMES = [
     {
-        id: 'zynk-core-protocol', name: 'Zynk: Core Protocol', icon: 'fi-rr-hexagon', tint: '#6366f1', cat: 'action', levels: 10, official: true, logo: ZYNK_LOGO,
+        id: 'zynk-core-protocol', name: 'Zynk: Core Protocol', icon: 'fi-rr-hexagon', tint: '#6366f1', cat: 'action', levels: 15, official: true, logo: ZYNK_LOGO,
         desc: 'The official ZynkOS game. Pilot the Zynk core, purge corruption packets and break the Kernel Warden across 10 sectors.',
         how: 'Drag, swipe or use arrows or WASD to move the core. It fires on its own and locks on to the nearest threat. Collect glowing data shards. Do not let corruption touch the core. Every 5th sector ends with a Kernel Warden boss.',
         goal: 'purge the corruption',
         mount(api) {
             const { c, g } = makeCanvas(api);
             const LV = api.level || 1;
-            const NAMES = ['Boot Sector', 'Kernel Ring', 'Memory Lane', 'Packet Storm', 'Warden I: Firewall', 'Cache Run', 'Thread Maze', 'Signal Drift', 'Root Access', 'Warden II: The Core'];
+            const NAMES = ['Boot Sector', 'Kernel Ring', 'Memory Lane', 'Packet Storm', 'Warden I: Firewall', 'Cache Run', 'Thread Maze', 'Signal Drift', 'Root Access', 'Warden II: The Core', 'Cold Boot', 'Zero Page', 'Watchdog', 'Overclock', 'Warden III: Kernel Zero'];
             const SECTOR = NAMES[LV - 1] || 'Boot Sector';
-            const BOSS = LV === 5 || LV === 10;
-            const NEED = BOSS ? (LV === 5 ? 30 : 52) : 10 + (LV - 1) * 3;
+            const BOSS = LV === 5 || LV === 10 || LV === 15;
+            const NEED = BOSS ? (LV === 5 ? 30 : LV === 10 ? 52 : 72) : 10 + (LV - 1) * 3;
             const S = { x: W / 2, y: H - 96, tx: W / 2, ty: H - 96, keys: {}, t: 0, started: false, over: false, purged: 0, score: 0, hp: 3, inv: 0, fire: 0, spawn: 0.5, enemies: [], bullets: [], shards: [], parts: [], boss: null, flash: 0, drag: false };
             const start = () => {
                 if (S.started || S.over) return;
@@ -225,7 +225,7 @@ const GAMES = [
                     g.fillStyle = 'rgba(255,255,255,.62)'; g.font = '700 10px -apple-system, sans-serif';
                     g.fillText('OFFICIAL ZYNKOS GAME', W / 2, 264);
                     g.fillStyle = 'rgba(255,255,255,.82)'; g.font = '600 12px -apple-system, sans-serif';
-                    g.fillText('Sector ' + LV + ' / 10 • ' + SECTOR, W / 2, 306);
+                    g.fillText('Sector ' + LV + ' / ' + (api.levelMax || 15) + ' • ' + SECTOR, W / 2, 306);
                     g.fillStyle = '#c7d2fe'; g.font = '700 13px -apple-system, sans-serif';
                     g.fillText('Tap or press Space to launch the core', W / 2, 336);
                     g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 11px -apple-system, sans-serif';
@@ -318,7 +318,7 @@ const GAMES = [
         }
     },
     {
-        id: 'volt-dove', name: 'Volt Dove', icon: 'fi-rr-dove', tint: '#38bdf8', cat: 'action', levels: 10,
+        id: 'volt-dove', name: 'Volt Dove', icon: 'fi-rr-dove', tint: '#38bdf8', cat: 'action', levels: 15,
         desc: 'Fly a glowing dove through energy gates. 10 levels. Each level adds gates, narrows the gaps and raises the speed.',
         how: 'Tap the screen or press Space to start. Hold to rise and release to fall. The first 5 gates are slow. After gate 5 the current speeds up. Higher levels add more gates, narrower gaps and more speed.',
         goal: 'pass the gates',
@@ -401,7 +401,7 @@ const GAMES = [
         }
     },
     {
-        id: 'nova-siege', name: 'Nova Siege', icon: 'fi-rr-space-shuttle', tint: '#a78bfa', cat: 'action', levels: 10,
+        id: 'nova-siege', name: 'Nova Siege', icon: 'fi-rr-space-shuttle', tint: '#a78bfa', cat: 'action', levels: 15,
         desc: 'Slide your ship and blast drones. 10 levels. Each level raises the target score and sends faster drones.',
         how: 'Drag the screen or use the arrow keys to move. The ship fires by itself. Do not let a drone touch the hull. Each level adds points to score and faster drones.',
         goal: 'reach the target score',
@@ -461,7 +461,7 @@ const GAMES = [
         }
     },
     {
-        id: 'prism-tower', name: 'Prism Tower', icon: 'fi-rr-cube', cat: 'action', tint: '#f472b6', levels: 10,
+        id: 'prism-tower', name: 'Prism Tower', icon: 'fi-rr-cube', cat: 'action', tint: '#f472b6', levels: 15,
         desc: 'Drop the sliding prism on the tower. 10 levels. Each level adds more blocks and raises the slide speed.',
         how: 'Tap the screen, press Space or use the pad to drop the moving block. Any part that hangs outside the block below is cut off. The block gets faster as the tower grows.',
         goal: 'build the tower',
@@ -512,7 +512,7 @@ const GAMES = [
         }
     },
     {
-        id: 'glow-serpent', name: 'Glow Serpent', icon: 'fi-rr-snake', cat: 'action', tint: '#34d399', levels: 10,
+        id: 'glow-serpent', name: 'Glow Serpent', icon: 'fi-rr-snake', cat: 'action', tint: '#34d399', levels: 15,
         desc: 'Eat the glowing orbs. 10 levels. Each level needs more orbs and makes the snake move faster.',
         how: 'Swipe, use the arrow keys or use the pad to turn. Eat each orb to grow. Do not hit the walls or your own tail. Higher levels make the snake move faster.',
         goal: 'eat the orbs',
@@ -629,7 +629,7 @@ const GAMES = [
         }
     },
     {
-        id: 'meteor-dodge', name: 'Meteor Dodge', icon: 'fi-rr-meteor', cat: 'action', tint: '#fb7185', levels: 10,
+        id: 'meteor-dodge', name: 'Meteor Dodge', icon: 'fi-rr-meteor', cat: 'action', tint: '#fb7185', levels: 15,
         desc: 'Catch falling stars and dodge meteors. 10 levels. Each level needs more stars and sends faster meteors.',
         how: 'Drag the screen or use the arrow keys to move. Touch a star to collect it. One meteor hit ends the run. Higher levels spawn stars and meteors faster.',
         goal: 'catch the stars',
@@ -682,7 +682,7 @@ const GAMES = [
         }
     },
     {
-        id: 'paddle-pulse', name: 'Paddle Pulse', icon: 'fi-rr-block-brick', cat: 'action', tint: '#22d3ee', levels: 10,
+        id: 'paddle-pulse', name: 'Paddle Pulse', icon: 'fi-rr-block-brick', cat: 'action', tint: '#22d3ee', levels: 15,
         desc: 'Bounce the orb and clear every brick. 10 levels. Each level adds a brick row and speeds up the orb.',
         how: 'Drag the screen or use the arrow keys to move the paddle. Tap or press Space to launch the orb. One missed orb ends the run. Higher levels add brick rows and orb speed.',
         goal: 'clear every brick',
@@ -739,7 +739,7 @@ const GAMES = [
         }
     },
     {
-        id: 'sky-hopper', name: 'Sky Hopper', icon: 'fi-rr-rabbit', cat: 'action', tint: '#facc15', levels: 10,
+        id: 'sky-hopper', name: 'Sky Hopper', icon: 'fi-rr-rabbit', cat: 'action', tint: '#facc15', levels: 15,
         desc: 'Jump over crystal spikes. 10 levels. Each level needs more jumps and raises the speed.',
         how: 'Tap the screen or press Space to jump. Do not touch a spike. Higher levels add more spikes and raise the speed.',
         goal: 'clear the spikes',
@@ -786,7 +786,7 @@ const GAMES = [
         }
     },
     {
-        id: 'color-rush', name: 'Color Rush', icon: 'fi-rr-palette', cat: 'puzzle', tint: '#f472b6', levels: 10,
+        id: 'color-rush', name: 'Color Rush', icon: 'fi-rr-palette', cat: 'puzzle', tint: '#f472b6', levels: 15,
         desc: 'Pick the INK color of the word, not the word itself. 10 levels. Each level needs more correct picks with more colors.',
         how: 'Read the word and tap the button with the color of the ink, not the color the word names. Three wrong picks end the round. Higher levels add more colors and less time.',
         goal: 'match the ink colors',
@@ -820,7 +820,7 @@ const GAMES = [
         }
     },
     {
-        id: 'reflex-grid', name: 'Reflex Grid', icon: 'fi-rr-bolt', cat: 'puzzle', tint: '#fde047', levels: 10,
+        id: 'reflex-grid', name: 'Reflex Grid', icon: 'fi-rr-bolt', cat: 'puzzle', tint: '#fde047', levels: 15,
         desc: 'Tap each lit tile fast. 10 levels. Each level needs more hits in less time.',
         how: 'Tap the tile that lights up. A new tile lights up after each hit. The run ends when the timer reaches zero. Higher levels need more hits in less time.',
         goal: 'hit the lit tiles',
@@ -852,7 +852,7 @@ const GAMES = [
         }
     },
     {
-        id: 'digit-dash', name: 'Digit Dash', icon: 'fi-rr-calculator', cat: 'puzzle', tint: '#60a5fa', levels: 10,
+        id: 'digit-dash', name: 'Digit Dash', icon: 'fi-rr-calculator', cat: 'puzzle', tint: '#60a5fa', levels: 15,
         desc: 'Solve quick math questions. 10 levels. Each level needs more right answers and adds bigger numbers.',
         how: 'Pick the correct answer to each sum. Three wrong answers end the run. Higher levels add multiplication and bigger numbers.',
         goal: 'solve the sums',
@@ -894,7 +894,7 @@ const GAMES = [
         }
     },
     {
-        id: 'aim-arc', name: 'Aim Arc', icon: 'fi-rr-bullseye', cat: 'puzzle', tint: '#fb923c', levels: 10,
+        id: 'aim-arc', name: 'Aim Arc', icon: 'fi-rr-bullseye', cat: 'puzzle', tint: '#fb923c', levels: 15,
         desc: 'Tap the glowing targets. 10 levels. Each level needs more hits and gives targets less time.',
         how: 'Tap each target before it moves away. A target that vanishes counts as a miss. Three misses end the round. Higher levels give targets less time on screen.',
         goal: 'hit the targets',
@@ -928,7 +928,7 @@ const GAMES = [
         }
     },
     {
-        id: 'echo-pairs', name: 'Echo Pairs', icon: 'fi-rr-game-board-alt', cat: 'puzzle', tint: '#c084fc', levels: 10,
+        id: 'echo-pairs', name: 'Echo Pairs', icon: 'fi-rr-game-board-alt', cat: 'puzzle', tint: '#c084fc', levels: 15,
         desc: 'Flip cards and match every pair. 10 levels. Higher levels add more pairs and less time.',
         how: 'Tap two cards to turn them over. If the icons match, the pair stays open. If not, both cards turn back. Find every pair before the timer reaches zero.',
         goal: 'match every pair',
@@ -978,7 +978,7 @@ const GAMES = [
         }
     },
     {
-        id: 'glyph-trap', name: 'Glyph Trap', icon: 'fi-rr-text', cat: 'puzzle', tint: '#f97316', levels: 10,
+        id: 'glyph-trap', name: 'Glyph Trap', icon: 'fi-rr-text', cat: 'puzzle', tint: '#f97316', levels: 15,
         desc: 'Guess the hidden word from its hint. 10 levels. Higher levels add more words and fewer misses.',
         how: 'Read the hint and tap letters to reveal the word. Each wrong letter uses one miss. The round ends when the misses run out. Higher levels add more words and fewer misses.',
         goal: 'guess the words',
@@ -1037,7 +1037,7 @@ const GAMES = [
         }
     },
     {
-        id: 'minefield-zero', name: 'Minefield Zero', icon: 'fi-rr-bomb', cat: 'puzzle', tint: '#94a3b8', levels: 10,
+        id: 'minefield-zero', name: 'Minefield Zero', icon: 'fi-rr-bomb', cat: 'puzzle', tint: '#94a3b8', levels: 15,
         desc: 'Open every safe cell on the 8x8 field. 10 levels. Each level hides more mines, from 10 up to 28.',
         how: 'Tap a cell to open it. The first tap is always safe. Numbers show how many mines touch that cell. Use Flag mode to mark a mine. One mine ends the game.',
         goal: 'clear the field',
@@ -1087,7 +1087,7 @@ const GAMES = [
         }
     },
     {
-        id: 'triple-grid', name: 'Triple Grid', icon: 'fi-rr-grid', cat: 'board', tint: '#2dd4bf', levels: 10,
+        id: 'triple-grid', name: 'Triple Grid', icon: 'fi-rr-grid', cat: 'board', tint: '#2dd4bf', levels: 15,
         desc: 'Play tic-tac-toe against the Arcade CPU. 10 levels. Each level needs one more round passed without a CPU win.',
         how: 'Tap a square to place X. The CPU is O. A win or a draw passes the round. A CPU win ends the level. Pass every round to clear the level.',
         goal: 'pass the rounds',
@@ -1146,7 +1146,7 @@ const GAMES = [
         }
     },
     {
-        id: 'lumen-flip', name: 'Lumen Flip', icon: 'fi-rr-bulb', cat: 'puzzle', tint: '#fbbf24', levels: 10,
+        id: 'lumen-flip', name: 'Lumen Flip', icon: 'fi-rr-bulb', cat: 'puzzle', tint: '#fbbf24', levels: 15,
         desc: 'Tap lamps to flip them and their neighbors. 10 levels. Higher levels grow the grid from 4x4 up to 6x6 and scramble it more.',
         how: 'Tap a lamp to flip it and the lamps above, below, left and right of it. Turn every lamp off to win. Higher levels scramble the board more and grow the grid.',
         goal: 'turn every lamp off',
@@ -1182,7 +1182,7 @@ const GAMES = [
         }
     },
     {
-        id: 'line-forge', name: 'Line Forge', icon: 'fi-rr-circle', cat: 'board', tint: '#f87171', levels: 10,
+        id: 'line-forge', name: 'Line Forge', icon: 'fi-rr-circle', cat: 'board', tint: '#f87171', levels: 15,
         desc: 'Drop discs and connect four before the Arcade CPU. 10 levels. Higher levels make the CPU think deeper and plan more moves.',
         how: 'Tap a column to drop your red disc. The CPU plays yellow. Connect four in a row to win. A draw on a full board also passes. A CPU win ends the level.',
         goal: 'connect 4',
@@ -1247,7 +1247,7 @@ const GAMES = [
         }
     },
     {
-        id: 'crown-gambit', name: 'Crown Gambit', icon: 'fi-rr-chess-knight', cat: 'board', tint: '#eab308', levels: 10,
+        id: 'crown-gambit', name: 'Crown Gambit', icon: 'fi-rr-chess-knight', cat: 'board', tint: '#eab308', levels: 15,
         desc: 'Play chess against the Arcade AI. 10 levels. Higher levels give the AI a deeper search. Checkmate wins. A stalemate draw passes.',
         how: 'Tap a white piece, then tap a green square to move. The AI plays black. Checkmate the AI king to win. A stalemate also passes. A loss ends the level.',
         goal: 'checkmate or draw',
@@ -1380,7 +1380,7 @@ const GAMES = [
         }
     },
     {
-        id: 'royal-jump', name: 'Royal Jump', icon: 'fi-rr-chess-board', cat: 'board', tint: '#fb7185', levels: 10,
+        id: 'royal-jump', name: 'Royal Jump', icon: 'fi-rr-chess-board', cat: 'board', tint: '#fb7185', levels: 15,
         desc: 'Win checkers against the Arcade AI. 10 levels. Higher levels make the AI avoid traps and plan jump chains. Captures are mandatory.',
         how: 'Tap a red piece, then tap a green square to move. Each jump captures a black piece. Captures are mandatory. Take every AI piece to win. A loss ends the level.',
         goal: 'take every piece',
@@ -1499,7 +1499,7 @@ const GAMES = [
         }
     },
     {
-        id: 'chroma-wilds', name: 'Chroma Wilds', icon: 'fi-rr-card-heart', cat: 'board', tint: '#a855f7', levels: 10,
+        id: 'chroma-wilds', name: 'Chroma Wilds', icon: 'fi-rr-card-heart', cat: 'board', tint: '#a855f7', levels: 15,
         desc: 'An UNO-style card duel. Empty your hand before the Arcade AI. 10 levels. Higher levels give the AI fewer starting cards and sharper plays.',
         how: 'Tap a card that matches the top card by color or symbol. Tap Draw a card if you cannot play. Wild cards let you pick a color. Play your last card to win. If the AI goes out first, you lose.',
         goal: 'empty your hand first',
@@ -1644,7 +1644,7 @@ const GAMES = [
         }
     },
     {
-        id: 'signal-stack', name: 'Signal Stack', icon: 'fi-rr-signal-alt', cat: 'puzzle', tint: '#38bdf8', levels: 10,
+        id: 'signal-stack', name: 'Signal Stack', icon: 'fi-rr-signal-alt', cat: 'puzzle', tint: '#38bdf8', levels: 15,
         desc: 'Watch the glowing pads, then tap the same pattern. 10 levels. Each level adds a step and raises the speed.',
         how: 'Watch each pad light up and learn the pattern. Then tap the pads in the same order. One wrong tap ends the level. Each level adds one more step to the pattern.',
         goal: 'repeat the pattern',
@@ -1697,7 +1697,7 @@ const GAMES = [
         }
     },
     {
-        id: 'tower-guard', name: 'Tower Guard', icon: 'fi-rr-tower-control', cat: 'action', tint: '#a3e635', levels: 10,
+        id: 'tower-guard', name: 'Tower Guard', icon: 'fi-rr-tower-control', cat: 'action', tint: '#a3e635', levels: 15,
         desc: 'Slide your shield and block falling comets. 10 levels. Each level needs more blocks and sends faster comets.',
         how: 'Drag the screen or use the arrow keys to slide the shield. Block every comet with the shield. A comet that hits the ground costs one shield charge. Three hits and the tower falls.',
         goal: 'block the comets',
@@ -1799,7 +1799,7 @@ function renderLobby() {
             <div>
                 <div class="za-hero-kicker">ZYNKARCADE</div>
                 <div class="za-hero-title">${GAMES.length} games</div>
-                <div class="za-hero-sub">Levels in every game. Pass a round: always +5 Z-credits. 10% chance of +25 XP.</div>
+                <div class="za-hero-sub">15 levels in most games. First clear of a level pays +5 Z-credits and a 10% chance of +25 XP. Replays pay nothing.</div>
             </div>
             <div class="za-hero-stats">
                 <div><b>${localWins()}</b><span>Rounds won</span></div>
@@ -1880,25 +1880,54 @@ function stopActive() {
     if (a.observer) { try { a.observer.disconnect(); } catch (_) {} }
 }
 
-function recordRound(def, pts, won) {
+function paidLevels(id) {
+    try {
+        const a = JSON.parse(localStorage.getItem('zynkos_za_paid_' + id) || '[]');
+        return Array.isArray(a) ? a : [];
+    } catch (_) { return []; }
+}
+function markPaidLevel(id, level) {
+    const a = paidLevels(id);
+    if (a.includes(level)) return;
+    a.push(level);
+    try { localStorage.setItem('zynkos_za_paid_' + id, JSON.stringify(a)); } catch (_) {}
+}
+function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+function recordRound(def, pts, won, level) {
     const user = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser : null;
-    if (user && typeof qEvent === 'function') qEvent('arcade', 1);
     if (!won) return null;
     const best = Math.max(localBest(def.id), pts);
     try { localStorage.setItem('zynkos_za_best_' + def.id, String(best)); localStorage.setItem('zynkos_za_wins', String(localWins() + 1)); } catch (_) {}
     bumpLocalBoard(def.id, pts);
+    const max = maxLevelOf(def);
+    const lv = max ? (Number(level) || 1) : 0;
+    const dayKey = 'zynkos_za_paid_day_' + def.id;
+    let alreadyPaid = false;
+    if (max) alreadyPaid = paidLevels(def.id).includes(lv);
+    else {
+        let day = '';
+        try { day = localStorage.getItem(dayKey) || ''; } catch (_) {}
+        alreadyPaid = day === todayKey();
+    }
     let credits = 0, xp = 0;
-    if (user) {
+    if (user && !alreadyPaid) {
         user.z_credits = (Number(user.z_credits) || 0) + 5;
         credits = 5;
         if (typeof persistProfile === 'function') persistProfile();
         if (typeof updateBalanceLabels === 'function') updateBalanceLabels();
         if (Math.random() < 0.1) { xp = 25; if (typeof awardXp === 'function') awardXp(xp, 'Arcade win'); }
-        if (typeof sbClient !== 'undefined' && sbClient) {
-            try { sbClient.rpc('arcade_submit_score', { p_game: def.id, p_score: Math.round(pts), p_round_won: true }).then(() => {}, () => {}); } catch (_) {}
-        }
+        if (typeof qEvent === 'function') qEvent('arcade', 1);
+        if (max) markPaidLevel(def.id, lv);
+        else { try { localStorage.setItem(dayKey, todayKey()); } catch (_) {} }
     }
-    return { credits, xp, best };
+    if (user && typeof sbClient !== 'undefined' && sbClient) {
+        try { sbClient.rpc('arcade_submit_score', { p_game: def.id, p_score: Math.round(pts), p_round_won: true }).then(() => {}, () => {}); } catch (_) {}
+    }
+    return { credits, xp, best, repeat: alreadyPaid, level: lv };
 }
 
 function showOverlay(def, won, pts, reward, level) {
@@ -1911,12 +1940,15 @@ function showOverlay(def, won, pts, reward, level) {
     const box = el('div', 'za-overlay');
     const lines = [];
     if (won) {
-        if (reward && reward.credits) lines.push(`<div class="za-reward">+${reward.credits} Z-credits</div>`);
-        if (reward && reward.xp) lines.push(`<div class="za-reward xp">Lucky roll: +${reward.xp} XP (10% chance)</div>`);
-        else if (reward && reward.credits) lines.push('<div class="za-reward muted">No XP this time. The XP roll has a 10% chance each round.</div>');
-        if (!reward || !reward.credits) lines.push('<div class="za-reward muted">Sign in to earn Z-credits and XP.</div>');
+        if (reward && reward.repeat) lines.push('<div class="za-reward muted">Already cleared. Replays do not pay again. Try the next level!</div>');
+        else if (reward && reward.credits) {
+            lines.push(`<div class="za-reward">+${reward.credits} Z-credits</div>`);
+            if (reward.xp) lines.push(`<div class="za-reward xp">Lucky roll: +${reward.xp} XP (10% chance)</div>`);
+            else lines.push('<div class="za-reward muted">No XP this time. The XP roll has a 10% chance each clear.</div>');
+        }
+        else if (!reward) lines.push('<div class="za-reward muted">Sign in to earn Z-credits and XP on your first clear.</div>');
     } else {
-        lines.push('<div class="za-reward muted">No reward this time. Pass the round to earn +5 Z-credits.</div>');
+        lines.push('<div class="za-reward muted">No reward this time. Pass the level to earn +5 Z-credits.</div>');
     }
     const title = won ? (allDone ? '<i class="fi fi-rr-crown"></i> All Levels Cleared!' : max ? `<i class="fi fi-rr-confetti"></i> Level ${lv} Passed!` : '<i class="fi fi-rr-confetti"></i> Round Passed!') : '<i class="fi fi-rr-skull"></i> Round Over';
     const btns = [];
@@ -1941,7 +1973,7 @@ function finishRound(won, pts) {
     runCleanups(a);
     const def = a.def;
     const lv = a.level || 0;
-    const reward = recordRound(def, pts, won);
+    const reward = recordRound(def, pts, won, lv);
     if (won && lv && lv <= maxLevelOf(def)) unlockLevel(def.id, lv);
     updateWidget();
     showOverlay(def, won, pts, reward, lv);
