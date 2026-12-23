@@ -252,6 +252,8 @@
 
     <div class="island-anchor">
         <div class="dynamic-island" id="dynamic-island">
+            <div class="di-glare"></div>
+            <div class="di-sensor"></div>
             <div class="di-idle" id="di-idle">
                 <div class="di-idle-left">
                     <div class="di-mini-art hidden" id="di-mini-art">
@@ -349,6 +351,10 @@
                 </div>
 
                 <div class="app-grid" id="home-grid-1">
+                    <button class="app-item" onclick="openApp('dashboard')">
+                        <div class="app-squircle dash-grad"><svg viewBox="0 0 24 24" fill="white"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg></div>
+                        <span class="app-label">Dashboard</span>
+                    </button>
                     <button class="app-item" onclick="openApp('messages')">
                         <div class="app-squircle msg-grad"><span class="badge hidden" id="msg-badge">0</span><svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
                         <span class="app-label">zMessages</span>
@@ -1026,6 +1032,15 @@
             </div>
         </div>
     </section>
+    <section class="app-window hidden" id="app-dashboard">
+        <div class="app-header">
+            <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
+            <h2>Dashboard</h2>
+            <button class="back-btn" onclick="renderDashboard(true)">Refresh</button>
+        </div>
+        <div class="app-body dashboard-body" id="dashboard-root"></div>
+    </section>
+
     <section class="app-window hidden" id="app-profile">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
@@ -1327,6 +1342,10 @@
                     <span class="row-left"><span class="set-icon red"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2z"/></svg></span>Passcode & Privacy</span>
                     <span class="row-arrow"><span id="passcode-status-lbl">Off</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg></span>
                 </button>
+                <button class="list-row" onclick="openSettingsSub('credits')">
+                    <span class="row-left"><span class="set-icon pink"><i class="fi fi-rr-star" style="color:#fff;"></i></span>Credits</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
                 <button class="list-row" onclick="openSettingsSub('legal')">
                     <span class="row-left"><span class="set-icon indigo"><svg viewBox="0 0 24 24" fill="white" width="16" height="16"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></span>Privacy Policy & Terms</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
@@ -1608,6 +1627,15 @@
         </div>
     </section>
 
+    <section class="app-window hidden" id="app-settings-credits">
+        <div class="app-header">
+            <button class="back-btn" onclick="openApp('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Settings</span></button>
+            <h2>Credits</h2>
+            <button class="back-btn" onclick="renderCreditsPage(true)">Refresh</button>
+        </div>
+        <div class="app-body" id="credits-root"></div>
+    </section>
+
     <section class="app-window hidden" id="app-admin">
         <div class="app-header">
             <button class="back-btn" onclick="closeApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="15 18 9 12 15 6"/></svg><span>Home</span></button>
@@ -1618,6 +1646,10 @@
             <button class="tab-btn active" id="admin-tab-overview" onclick="switchAdminTab('overview')">Overview</button>
             <button class="tab-btn" id="admin-tab-users" onclick="switchAdminTab('users')">Users</button>
             <button class="tab-btn" id="admin-tab-updatelog" onclick="switchAdminTab('updatelog')">Update Log</button>
+            <button class="tab-btn" id="admin-tab-release" onclick="switchAdminTab('release')">Release</button>
+            <button class="tab-btn" id="admin-tab-settings" onclick="switchAdminTab('settings')">Site Settings</button>
+            <button class="tab-btn" id="admin-tab-credits" onclick="switchAdminTab('credits')">Credits</button>
+            <button class="tab-btn" id="admin-tab-audit" onclick="switchAdminTab('audit')">Audit Log</button>
         </div>
         <div class="app-body" id="admin-view-overview">
             <div id="admin-overview-root"></div>
@@ -1627,6 +1659,18 @@
         </div>
         <div class="app-body hidden" id="admin-view-updatelog">
             <div id="admin-updatelog-root"></div>
+        </div>
+        <div class="app-body hidden" id="admin-view-release">
+            <div id="admin-release-root"></div>
+        </div>
+        <div class="app-body hidden" id="admin-view-settings">
+            <div id="admin-settings-root"></div>
+        </div>
+        <div class="app-body hidden" id="admin-view-credits">
+            <div id="admin-credits-root"></div>
+        </div>
+        <div class="app-body hidden" id="admin-view-audit">
+            <div id="admin-audit-root"></div>
         </div>
     </section>
 
@@ -1694,6 +1738,22 @@
         <div class="profile-modal-card">
             <button class="profile-modal-close" onclick="closeProfileModal()" aria-label="Close Profile">×</button>
             <div id="profile-modal-body"></div>
+        </div>
+    </div>
+
+    <div class="daily-fx hidden" id="daily-claim-fx" onclick="dismissDailyClaimFx()">
+        <div class="dfx-rays"></div>
+        <div class="dfx-ring"></div>
+        <div class="dfx-ring r2"></div>
+        <div class="dfx-ring r3"></div>
+        <div class="dfx-particles" id="dfx-particles"></div>
+        <div class="dfx-card" onclick="event.stopPropagation()">
+            <div class="dfx-kicker" id="dfx-kicker">DAILY REWARD</div>
+            <div class="dfx-gift" id="dfx-gift">🎁</div>
+            <div class="dfx-title" id="dfx-title">+100 Z-credits</div>
+            <div class="dfx-sub" id="dfx-sub">Day 1 streak</div>
+            <div class="dfx-lines" id="dfx-lines"></div>
+            <button class="ios-btn" onclick="dismissDailyClaimFx()">Awesome</button>
         </div>
     </div>
 
@@ -1773,9 +1833,20 @@
             <div class="modal-body-pad changelog-body">
                 <span class="beta-tag">BETA v0.2</span>
                 <h3 style="font-size:21px;font-weight:800;margin-top:8px;">What changed today</h3>
-                <div class="mini-note" id="changelog-version-note">Updated December 22, 2026 • ZynkOS 2.8.0</div>
+                <div class="mini-note" id="changelog-version-note">Updated December 23, 2026 • ZynkOS 3.0.0</div>
                 <ul class="changelog-list" id="changelog-custom-list"></ul>
                 <ul class="changelog-list" id="changelog-static-list">
+                    <li><i class="fi fi-rr-apps"></i> <b>ZynkOS 3.0.0 • Dashboard is here, and everyone starts there now.</b> When you log in or open ZynkOS, the first thing you see is the Dashboard. It shows your level and XP, Z-credits, streak, active boosts and the latest #announcements. I put a Dashboard icon on the Home Screen and in the App Store too, so you can always jump back to it.</li>
+                    <li><i class="fi fi-rr-gift"></i> <b>Daily rewards with real streaks.</b> Claim a reward every day. The 7-day track gets bigger each day and loops back around after day 7 while your streak keeps counting. Claiming plays a full-screen glass effect with rings, particles and a chime. Your best streak and total days claimed are saved on your account.</li>
+                    <li><i class="fi fi-rr-flame"></i> <b>Streak milestones pay out on their own.</b> Hit 3, 7, 14, 30, 60 or 100 days and you get bonus Z-credits and XP right away, with the bonus shown in the claim effect. Miss a day and the streak breaks, unless a Streak Freeze covers it. If it does break, the Dashboard shows how many days you lost.</li>
+                    <li><i class="fi fi-rr-bolt"></i> <b>Consumables are in the Shop now.</b> New Consumables tab with four power-ups: XP Boost gives 2× XP for 30 minutes, Z-Credit Boost gives 2× Z-credits for 30 minutes, Streak Freeze saves one missed day automatically, and Streak Restore brings back your last broken streak. Use boosts and restore from the Dashboard. Using another boost adds more time. Boosts work on quests, daily rewards, level-ups, arcade wins and chat XP.</li>
+                    <li><i class="fi fi-rr-rocket"></i> <b>Update releases are here.</b> From now on, pushing files to GitHub will not change the live site for everyone right away. In Admin Panel &gt; Release, when all files are ready, I hit Release Update. It bumps the version, posts the update log, and everyone signed in gets a glass popup and a banner that says Refresh to Update. One tap and they get the new build. No more half-updated crashes.</li>
+                    <li><i class="fi fi-rr-shield"></i> <b>Audit Log and Site Settings in the Admin Panel.</b> The audit log shows what staff and I do (rewards, items, roles, badges, storage, settings, releases). Site Settings lets me switch public channels, DMs and the Cosmetics Shop on or off for everyone. The update log tools are still there, and I will keep adding to it.</li>
+                    <li><i class="fi fi-rr-star"></i> <b>Credits page in Settings.</b> Everyone can see the people behind ZynkOS now. I can add people from Admin Panel &gt; Credits with a photo, a name, what they did, and a link to their profile. Tap the linked profile to open it right away.</li>
+                    <li><i class="fi fi-rr-palette"></i> <b>Cosmetics Shop got a big revamp.</b> It looks like an item shop now, with rarities (Common up to Mythic), sets, bundles and featured picks. New Graffiti set in ZynkOS colors and a new Kingdom set. Bundles save you Z-credits and unlock every piece in one tap. All new items are high tier, nothing cheap.</li>
+                    <li><i class="fi fi-rr-cloud"></i> <b>More storage, clearer labels.</b> zCloud now shows 1 TB and 2 TB properly instead of 1024 GB or 2000 GB. New 3 TB, 5 TB and 10 TB plans are in Settings &gt; zCloud.</li>
+                    <li><i class="fi fi-rr-mobile"></i> <b>The Dynamic Island looks more real.</b> Deeper black, a soft glass glare, a tiny camera sensor dot and a tighter rim. It still expands for music, calls, notifications and confirm boxes the same way.</li>
+                    <li><i class="fi fi-rr-badge-check"></i> <b>Badges and rewards are fixed.</b> Badges show up on profiles right away without refreshing. Giving XP and Z-credits now saves even if the other person is online and moving around.</li>
                     <li><i class="fi fi-rr-star"></i> <b>ZynkOS 2.8.0 • Zynk: Core Protocol</b> is here. It is the official ZynkOS game and the new main game in ZynkArcade. Pilot the Zynk core, purge corruption packets across 10 sectors, collect data shards and face the Kernel Warden on sector 5 and sector 10. It has a custom logo, custom art, custom sounds and its own title screen. Arcade games now have 10 levels each, up from 3 or 4. The whole site has a new frosted glass style, including the privacy cover. New: Privacy Cover switch in Settings &gt; Display. Turn it off and the cover still protects the screen, but it stays invisible. Founders can now add update log entries and change the ZynkOS version shown on the site from Admin Panel &gt; Update Log.</li>
                     <li><i class="fi fi-rr-browser"></i> <b>ZynkBrowser</b> opens pages inside the app and links stay in-app. DuckDuckGo search shows results, Images, News and the Search Assist AI overview. Tabs, history and past searches stay saved. New: bookmarks, zoom, private tabs, copy link, save page, a new-tab page in glass style and keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+D, Ctrl+W). New in 2.7.1: find in Reader View (Ctrl+F), address bar suggestions from history, and confirm boxes inside the island with green Confirm and red Deny. Web pages cannot open native popups. New in 2.7.2: zMessages now looks like iMessage, with channels pinned on top and direct messages sorted by the newest chat. You can report a message to staff. Founder storage and badge changes now save. Staff, Founder and Beta apps are hidden from other users.</li>
                     <li><i class="fi fi-rr-browser"></i> <b>Sign-in screen</b>: the ZynkOS logo replaces the plain letter Z.</li>
