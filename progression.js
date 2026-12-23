@@ -3110,3 +3110,4 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     refreshOwnIdentityUI();
 }
 /* Alex12: Tried to make it look closely to vortex
+*/
