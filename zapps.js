@@ -1,5 +1,45 @@
-const ZYNKOS_VERSION = '2.8.0';
+const ZYNKOS_VERSION = '3.0.0';
 let zynkosCurrentVersion = ZYNKOS_VERSION;
+const ZYNKOS_RELEASE_SEEN_KEY = 'zynkos_release_seen';
+const ZYNKOS_RELEASE_PENDING_KEY = 'zynkos_release_pending';
+let zynkosSiteRelease = null;
+const ZYNKOS_SITE_SETTINGS_DEFAULT = { channels: { announcements: true, general: true, 'off-topic': true }, dms: true, shop: true, mail: true };
+let zynkosSiteSettings = JSON.parse(JSON.stringify(ZYNKOS_SITE_SETTINGS_DEFAULT));
+function normalizeSiteSettings(raw) {
+    const out = JSON.parse(JSON.stringify(ZYNKOS_SITE_SETTINGS_DEFAULT));
+    if (raw && typeof raw === 'object') {
+        if (raw.channels && typeof raw.channels === 'object') {
+            Object.keys(out.channels).forEach(k => { if (k in raw.channels) out.channels[k] = raw.channels[k] !== false; });
+        }
+        ['dms', 'shop', 'mail'].forEach(k => { if (k in raw) out[k] = raw[k] !== false; });
+    }
+    return out;
+}
+function applySiteSettings(raw) {
+    zynkosSiteSettings = normalizeSiteSettings(raw);
+    window.ZYNKOS_SITE_SETTINGS = zynkosSiteSettings;
+    try { localStorage.setItem('zynkos_site_settings', JSON.stringify(zynkosSiteSettings)); } catch (_) {}
+    try {
+        if (typeof renderChatThreadList === 'function') renderChatThreadList();
+        if (typeof renderShopIfOpen === 'function') renderShopIfOpen();
+    } catch (_) {}
+}
+function isSiteChannelEnabled(ch) {
+    const c = zynkosSiteSettings.channels || {};
+    return c[ch] !== false;
+}
+function isSiteFeatureEnabled(key) {
+    if (key === 'dms') return zynkosSiteSettings.dms !== false;
+    if (key === 'shop') return zynkosSiteSettings.shop !== false;
+    if (key === 'mail') return zynkosSiteSettings.mail !== false;
+    return true;
+}
+window.isSiteChannelEnabled = isSiteChannelEnabled;
+window.isSiteFeatureEnabled = isSiteFeatureEnabled;
+try {
+    const cachedSettings = localStorage.getItem('zynkos_site_settings');
+    if (cachedSettings) zynkosSiteSettings = normalizeSiteSettings(JSON.parse(cachedSettings));
+} catch (_) {}
 let zynkosCustomLog = [];
 const zynkosDefaultIcons = ['fi-rr-sparkles', 'fi-rr-star', 'fi-rr-rocket-lunch', 'fi-rr-bolt', 'fi-rr-palette', 'fi-rr-shield-check', 'fi-rr-gamepad', 'fi-rr-browser', 'fi-rr-bug', 'fi-rr-gift'];
 const osGB = 1024 * 1024 * 1024;
@@ -159,7 +199,7 @@ function applySiteVersion(v) {
     const note = document.getElementById('changelog-version-note');
     if (note) {
         const top = zynkosCustomLog.find(e => e.version === clean) || zynkosCustomLog[0];
-        note.textContent = 'Updated ' + (top && top.date ? top.date : 'December 22, 2026') + ' • ZynkOS ' + clean;
+        note.textContent = 'Updated ' + (top && top.date ? top.date : 'December 23, 2026') + ' • ZynkOS ' + clean;
     }
 }
 
@@ -221,6 +261,15 @@ window.ZynkUpdates = {
                     if (data.site_version) {
                         applySiteVersion(String(data.site_version));
                         try { localStorage.setItem('zynkos_site_version', zynkosCurrentVersion); } catch (_) {}
+                    }
+                    if (data.site_release) {
+                        try {
+                            const rel = JSON.parse(String(data.site_release));
+                            if (rel && typeof rel === 'object' && rel.id) { zynkosSiteRelease = rel; handleReleaseState(rel); }
+                        } catch (_) {}
+                    }
+                    if (data.site_settings) {
+                        try { applySiteSettings(JSON.parse(String(data.site_settings))); } catch (_) {}
                     }
                     if (!entriesFromTable && data.update_log) {
                         try {
@@ -309,8 +358,155 @@ window.ZynkUpdates = {
         if (r.ok) shared = true;
         else if (!shared) errMsg = r.error || errMsg;
         return { ok: true, shared: shared, message: shared ? '' : (errMsg || 'Could not remove the entry.') };
+    },
+    get release() { return zynkosSiteRelease; },
+    get settings() { return zynkosSiteSettings; },
+    async saveSettings(next) {
+        const clean = normalizeSiteSettings(Object.assign({}, zynkosSiteSettings, next || {}));
+        const r = await this.saveConfig('site_settings', JSON.stringify(clean));
+        if (!r.ok) return { ok: false, message: (r.error || 'Could not save settings.') + ' Run the latest supabase-setup.sql in Supabase and try again.' };
+        applySiteSettings(clean);
+        return { ok: true, settings: clean };
+    },
+    async notifyRelease(info) {
+        try { if (typeof sendSiteReleaseBroadcast === 'function') sendSiteReleaseBroadcast(info); } catch (_) {}
+    },
+    async releaseUpdate(opts) {
+        const o = opts || {};
+        const clean = String(o.version || '').trim().replace(/^v/i, '');
+        if (!/^[0-9]{1,3}(\.[0-9]{1,3}){1,3}$/.test(clean)) return { ok: false, message: 'Use a version like 2.9.1 or 3.0.0.' };
+        const title = String(o.title || '').trim().slice(0, 80) || ('ZynkOS ' + clean + ' is out');
+        const notes = String(o.notes || '').trim().slice(0, 900);
+        const info = {
+            id: clean + '-' + Date.now(),
+            version: clean,
+            title: title,
+            notes: notes || 'Refresh to load the newest ZynkOS build.',
+            at: new Date().toISOString()
+        };
+        const savedRelease = await this.saveConfig('site_release', JSON.stringify(info));
+        if (!savedRelease.ok) return { ok: false, message: (savedRelease.error || 'Could not save the release.') + ' Run the latest supabase-setup.sql in Supabase and try again.' };
+        const verRes = await this.setVersion(clean);
+        if (!verRes.ok) return { ok: false, message: verRes.message || 'Could not set the version.' };
+        zynkosSiteRelease = info;
+        try { localStorage.setItem(ZYNKOS_RELEASE_SEEN_KEY, info.id); } catch (_) {}
+        try { localStorage.removeItem(ZYNKOS_RELEASE_PENDING_KEY); } catch (_) {}
+        if (o.logEntry !== false) {
+            try { await this.addEntry({ title: title, text: notes || title, version: clean, icon: o.icon || 'fi-rr-rocket' }); } catch (_) {}
+        }
+        try { if (typeof sendSiteReleaseBroadcast === 'function') sendSiteReleaseBroadcast(info); } catch (_) {}
+        return { ok: true, release: info };
     }
 };
+
+function handleReleaseState(info) {
+    if (!info || !info.id) return;
+    let seen = '';
+    try { seen = localStorage.getItem(ZYNKOS_RELEASE_SEEN_KEY) || ''; } catch (_) {}
+    if (!seen) {
+        try { localStorage.setItem(ZYNKOS_RELEASE_SEEN_KEY, info.id); } catch (_) {}
+        return;
+    }
+    if (seen !== info.id) {
+        try { localStorage.setItem(ZYNKOS_RELEASE_PENDING_KEY, JSON.stringify(info)); } catch (_) {}
+        showUpdateBanner(info);
+    }
+}
+
+function handleSiteReleaseBroadcast(payload) {
+    const info = payload && typeof payload === 'object' ? payload : null;
+    if (!info || !info.id) return;
+    if (currentUser && info.by && currentUser.id === info.by) return;
+    zynkosSiteRelease = info;
+    let seen = '';
+    try { seen = localStorage.getItem(ZYNKOS_RELEASE_SEEN_KEY) || ''; } catch (_) {}
+    if (seen === info.id) return;
+    try { localStorage.setItem(ZYNKOS_RELEASE_PENDING_KEY, JSON.stringify(info)); } catch (_) {}
+    showUpdateBanner(info);
+}
+window.handleSiteReleaseBroadcast = handleSiteReleaseBroadcast;
+window.handleReleaseState = handleReleaseState;
+
+function showUpdateBanner(info) {
+    const d = info || {};
+    try {
+        if (typeof triggerNotification === 'function') triggerNotification('Update Available', `ZynkOS ${d.version || ''} is ready. Tap Refresh to Update.`, 'settings', true);
+    } catch (_) {}
+    let bar = document.getElementById('zynkos-update-banner');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'zynkos-update-banner';
+        bar.className = 'update-banner';
+        document.body.appendChild(bar);
+    }
+    bar.innerHTML = `<div class="update-banner-ico"><i class="fi fi-rr-rocket"></i></div>
+        <div class="update-banner-text"><b>ZynkOS ${escapeHtml(d.version || zynkosCurrentVersion)} is ready</b><span>${escapeHtml(d.title || 'A new update is live.')}</span></div>
+        <button class="ios-btn update-banner-btn" onclick="applySiteRelease()">Refresh to Update</button>`;
+    bar.classList.remove('hidden');
+}
+window.showUpdateBanner = showUpdateBanner;
+
+async function applySiteRelease() {
+    playUiTap();
+    let pending = null;
+    try { pending = JSON.parse(localStorage.getItem(ZYNKOS_RELEASE_PENDING_KEY) || 'null'); } catch (_) {}
+    if (!pending || !pending.id) pending = zynkosSiteRelease;
+    if (pending && pending.id) { try { localStorage.setItem(ZYNKOS_RELEASE_SEEN_KEY, pending.id); } catch (_) {} }
+    try { localStorage.removeItem(ZYNKOS_RELEASE_PENDING_KEY); } catch (_) {}
+    try {
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            await new Promise((resolve) => {
+                let done = false;
+                const finish = () => { if (done) return; done = true; resolve(); };
+                const timer = setTimeout(finish, 2200);
+                try {
+                    const ch = new MessageChannel();
+                    ch.port1.onmessage = () => { clearTimeout(timer); finish(); };
+                    navigator.serviceWorker.controller.postMessage({ type: 'zynkos-apply-release', version: pending ? pending.version : zynkosCurrentVersion }, [ch.port2]);
+                } catch (_) { clearTimeout(timer); finish(); }
+            });
+        }
+    } catch (_) {}
+    try { sessionStorage.setItem('zynkos_just_updated', String(Date.now())); } catch (_) {}
+    window.location.reload();
+}
+window.applySiteRelease = applySiteRelease;
+
+async function renderCreditsPage(force) {
+    const root = document.getElementById('credits-root');
+    if (!root) return;
+    if (!force && root.dataset.loaded === '1') return;
+    root.dataset.loaded = '1';
+    root.innerHTML = '<div class="mini-note">Loading credits...</div>';
+    let rows = [];
+    try {
+        if (typeof sbClient !== 'undefined' && sbClient) {
+            const { data, error } = await sbClient.from('site_credits').select('id, name, role_text, description, image_url, profile_user_id, profile_username, sort_order').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+            if (!error && Array.isArray(data)) rows = data;
+        }
+    } catch (_) {}
+    if (!rows.length) {
+        rows = [
+            { name: 'KingstenVibes', role_text: 'Founder & Main Developer', description: 'Built most of the apps, the panels, the browser, and messages and calls. Runs ZynkOS.' },
+            { name: 'quazyyyyyx', role_text: 'Official Game Developer', description: 'Built FPS and helped with the arcade.' },
+            { name: 'AlexMercer12', role_text: 'Main Developer', description: 'Built the Dynamic Island, notifications, camera zoom and the store design.' },
+            { name: 'entraptadoeztechnology', role_text: 'Helper', description: 'The best helper anyone could ask for.' }
+        ];
+    }
+    const cards = rows.map(c => {
+        const initial = String(c.name || '?').trim().charAt(0).toUpperCase() || '?';
+        const name = escapeHtml(c.name || 'Team Member');
+        const role = escapeHtml(c.role_text || 'Contributor');
+        const desc = escapeHtml(c.description || '');
+        const img = c.image_url ? `<img class="credit-img" src="${escapeHtml(c.image_url)}" alt="${name}">` : `<div class="credit-img credit-img-fallback">${escapeHtml(initial)}</div>`;
+        const linked = c.profile_user_id ? `<button class="ios-btn secondary credit-profile-btn" onclick="closeApp(); openUserProfile('${escapeHtml(String(c.profile_user_id))}')"><i class="fi fi-rr-user"></i> View @${escapeHtml(c.profile_username || 'profile')}</button>` : '';
+        return `<div class="credit-card">${img}<div class="credit-body"><div class="credit-name">${name}</div><div class="credit-role">${role}</div><div class="credit-desc">${desc}</div>${linked}</div></div>`;
+    }).join('');
+    root.innerHTML = `<div class="credits-hero"><div class="shop-hero-kicker">THANK YOU</div><div class="credits-title">The people behind ZynkOS</div><p class="credits-sub">ZynkOS is a small team project. These people make it happen.</p></div>
+        <div class="credits-list">${cards}</div>
+        <div class="shop-foot-note">Made with care by the ZynkOS team.</div>`;
+}
+window.renderCreditsPage = renderCreditsPage;
 
 let osDialogResolve = null;
 function uiDialogOpen(opts) {
@@ -448,8 +644,22 @@ const OS_STORAGE_TIERS = [
     { gb: 250, price: 120000, label: '250 GB', note: 'Creator size' },
     { gb: 500, price: 300000, label: '500 GB', note: 'Half a terabyte' },
     { gb: 1024, price: 750000, label: '1 TB', note: 'One terabyte' },
-    { gb: 2048, price: 1500000, label: '2 TB', note: 'Maximum plan' }
+    { gb: 2048, price: 1500000, label: '2 TB', note: 'Two terabytes' },
+    { gb: 3072, price: 2200000, label: '3 TB', note: 'Power user plan' },
+    { gb: 5120, price: 3500000, label: '5 TB', note: 'Studio plan' },
+    { gb: 10240, price: 6000000, label: '10 TB', note: 'Mega plan' }
 ];
+
+function formatStorageSize(gb) {
+    const n = Math.max(0, Number(gb) || 0);
+    if (n >= 1024) {
+        const tb = n / 1024;
+        const txt = Math.abs(tb - Math.round(tb)) < 0.01 ? String(Math.round(tb)) : tb.toFixed(tb < 10 ? 1 : 0);
+        return txt.replace(/\.0$/, '') + ' TB';
+    }
+    return Math.round(n) + ' GB';
+}
+window.formatStorageSize = formatStorageSize;
 
 function getStorageLimitGB() {
     const fromUser = (typeof currentUser !== 'undefined' && currentUser && currentUser.storage_gb) ? Number(currentUser.storage_gb) : 0;
@@ -604,7 +814,7 @@ function renderStorageSummary() {
     const sum = document.getElementById('set-storage-summary');
     if (!sum) return;
     const u = computeStorageUsage();
-    sum.textContent = `${(u.totalBytes / osGB).toFixed(1)} / ${getStorageLimitGB()} GB`;
+    sum.textContent = `${(u.totalBytes / osGB).toFixed(1)} / ${formatStorageSize(getStorageLimitGB())}`;
 }
 function renderStorageSettings() {
     const root = document.getElementById('storage-root');
@@ -630,7 +840,7 @@ function renderStorageSettings() {
     }).join('');
     root.innerHTML = `
         <div class="storage-hero">
-            <div class="storage-hero-top"><div><div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:.6px;">ZCLOUD STORAGE</div><b>${osFormatGB(u.totalBytes)}</b><span> of ${curGB} GB used</span></div><span class="zynk-mail-pill"><i class="fi fi-rr-cloud"></i> ${pct}%</span></div>
+            <div class="storage-hero-top"><div><div class="dim-text" style="font-size:11px;font-weight:700;letter-spacing:.6px;">ZCLOUD STORAGE</div><b>${osFormatGB(u.totalBytes)}</b><span> of ${formatStorageSize(curGB)} used</span></div><span class="zynk-mail-pill"><i class="fi fi-rr-cloud"></i> ${pct}%</span></div>
             <div class="storage-bar">${u.cats.map(c => `<div class="storage-seg" style="width:${Math.max(2, Math.min(100, (c.bytes / u.limitBytes) * 100))}%;background:${c.color};"></div>`).join('')}</div>
             <div class="storage-legend">${u.cats.map(c => `<span><i class="storage-dot" style="background:${c.color};"></i>${escapeHtml(c.name)} ${osFormatSize(c.bytes)}</span>`).join('')}</div>
         </div>
@@ -653,9 +863,9 @@ async function buyStorageTier(gb) {
     const tier = OS_STORAGE_TIERS.find(t => t.gb === Number(gb));
     if (!tier) return;
     const cur = getStorageLimitGB();
-    if (tier.gb <= cur) { triggerNotification('zCloud', `You already have ${cur} GB or more`, 'settings'); return; }
+    if (tier.gb <= cur) { triggerNotification('zCloud', `You already have ${formatStorageSize(cur)} or more`, 'settings'); return; }
     if ((currentUser.z_credits || 0) < tier.price) { triggerNotification('zCloud', `You need ${tier.price.toLocaleString()} Z-credits for ${tier.label}`, 'settings'); return; }
-    const ok = await uiConfirm({ title: 'Upgrade zCloud', message: `Spend ${tier.price.toLocaleString()} Z-credits to raise your storage from ${cur} GB to ${tier.label}?`, okText: 'Buy ' + tier.label });
+    const ok = await uiConfirm({ title: 'Upgrade zCloud', message: `Spend ${tier.price.toLocaleString()} Z-credits to raise your storage from ${formatStorageSize(cur)} to ${tier.label}?`, okText: 'Buy ' + tier.label });
     if (!ok) return;
     playUiTap();
     let saved = false;
