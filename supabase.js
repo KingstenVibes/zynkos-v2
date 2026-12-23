@@ -5,7 +5,6 @@ let sbClient = (window.supabase && typeof window.supabase.createClient === 'func
 if (!sbClient) { console.error('ZynkOS: Supabase client library did not load yet. Trying other sources.'); }
 
 const SUPABASE_LIB_URLS = [
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
     'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
     'https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js'
 ];
@@ -49,6 +48,8 @@ let activeMailBox = 'inbox';
 let chatSubscription = null;
 let mailSubscription = null;
 let callChannel = null;
+let callChannelReady = false;
+const callSignalQueue = [];
 let profileEventsChannel = null;
 let profileChannelReady = false;
 let profileChannelQueue = [];
@@ -61,6 +62,11 @@ let directoryUsers = [];
 let userGroups = [];
 let chatThreadInfo = {};
 let chatThreadLast = {};
+let chatChannelReady = false;
+const chatBroadcastQueue = [];
+const seenMessageIds = new Set();
+let chatPollTimer = null;
+let chatPollBusy = false;
 let chatUnreadThreads = new Set();
 const CHAT_PINNED_CHANNELS = ['announcements', 'general', 'off-topic'];
 
@@ -411,6 +417,11 @@ function enterSignedOutUi() {
     chatSubscription = null;
     mailSubscription = null;
     callChannel = null;
+    chatChannelReady = false;
+    chatBroadcastQueue.length = 0;
+    callChannelReady = false;
+    callSignalQueue.length = 0;
+    seenMessageIds.clear();
     profileEventsChannel = null;
     profileChannelReady = false;
     profileChannelQueue = [];
@@ -428,6 +439,7 @@ function enterSignedOutUi() {
     if (typeof updateAppGates === 'function') updateAppGates();
     if (typeof updatePrivilegedEntries === 'function') updatePrivilegedEntries();
     if (typeof setAuthGate === 'function') setAuthGate(true);
+    if (typeof window.finishBoot === 'function') window.finishBoot();
 }
 
 async function hydrateSupabaseSessionInner() {
@@ -551,6 +563,7 @@ async function hydrateSupabaseSessionInner() {
         selectChatThread('ch:general', '# general');
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
+        if (typeof pullFilesFromCloud === 'function') { try { pullFilesFromCloud(); } catch (_) {} }
         if (sessionStorage.getItem('zynkos_reset_pending') === '1') {
             sessionStorage.removeItem('zynkos_reset_pending');
             setTimeout(() => { if (typeof window.showResetPasswordScreen === 'function') window.showResetPasswordScreen(); }, 30);
@@ -572,7 +585,7 @@ async function hydrateSupabaseSession() {
                 enterSignedOutUi();
             }
         })
-        .finally(() => { hydratePromise = null; });
+        .finally(() => { hydratePromise = null; if (typeof window.finishBoot === 'function') window.finishBoot(); });
     return hydratePromise;
 }
 
@@ -803,8 +816,203 @@ async function deleteOwnMessage(id, groupEl) {
         const { error } = await sbClient.from('messages').delete().eq('id', id).eq('user_id', currentUser.id);
         if (error) { triggerNotification('zMessages', 'Could not delete the message.', 'messages'); return; }
         if (groupEl && groupEl.parentNode) groupEl.remove();
+        seenMessageIds.delete(id);
+        sendChatBroadcast('chat-delete', { id: id });
     } catch (_) { triggerNotification('zMessages', 'Could not delete the message.', 'messages'); }
 }
+
+let chatReplyTarget = null;
+function startChatReply(msgId) {
+    const group = document.querySelector('.msg-group[data-msg-id="' + msgId + '"]');
+    if (!group || !group._msg) return;
+    const msg = group._msg;
+    const isMine = currentUser && msg.user_id === currentUser.id;
+    const p = msg.profiles || {};
+    const name = isMine ? 'You' : (p.display_name || p.username || 'User');
+    chatReplyTarget = { id: msg.id, user_id: msg.user_id, senderName: name, excerpt: (msg.content || '[image]').slice(0, 90) };
+    const bar = document.getElementById('chat-reply-bar');
+    const txt = document.getElementById('chat-reply-text');
+    if (txt) txt.textContent = 'Replying to ' + name + ': ' + chatReplyTarget.excerpt;
+    if (bar) bar.classList.remove('hidden');
+    const inp = document.getElementById('chat-input');
+    if (inp) inp.focus();
+}
+function cancelChatReply() {
+    chatReplyTarget = null;
+    const bar = document.getElementById('chat-reply-bar');
+    if (bar) bar.classList.add('hidden');
+}
+function pingMessageUser(userId, name, excerpt) {
+    if (!currentUser || !userId || userId === currentUser.id) return;
+    playUiTap();
+    sendChatBroadcast('ping', {
+        to: userId,
+        from: currentUser.id,
+        fromName: currentUser.display_name || currentUser.username || 'Someone',
+        excerpt: String(excerpt || '').slice(0, 120),
+        at: Date.now()
+    });
+    triggerNotification('Ping sent', 'You pinged ' + (name || 'this user') + '.', 'messages');
+}
+function renderReactionBar(group, msg) {
+    const reactions = (msg.reactions && typeof msg.reactions === 'object') ? msg.reactions : {};
+    const entries = Object.keys(reactions).filter(k => Array.isArray(reactions[k]) && reactions[k].length);
+    let bar = group.querySelector('.msg-reactions');
+    if (!entries.length) { if (bar) bar.remove(); return; }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'msg-reactions';
+        const col = group.querySelector('.msg-col');
+        if (!col) return;
+        col.appendChild(bar);
+    }
+    bar.innerHTML = entries.map(e => {
+        const list = reactions[e];
+        const mine = currentUser && list.indexOf(currentUser.id) >= 0;
+        return `<button type="button" class="msg-reaction-chip ${mine ? 'mine' : ''}" data-emoji="${escapeHtml(e)}">${escapeHtml(e)} <span>${list.length}</span></button>`;
+    }).join('');
+    bar.querySelectorAll('.msg-reaction-chip').forEach(btn => {
+        btn.onclick = () => toggleMessageReaction(msg.id, btn.dataset.emoji);
+    });
+}
+async function toggleMessageReaction(msgId, emoji) {
+    if (!currentUser || !currentUser.id || !msgId || !emoji) return;
+    const group = document.querySelector('.msg-group[data-msg-id="' + msgId + '"]');
+    if (!group || !group._msg) return;
+    const msg = group._msg;
+    const reactions = Object.assign({}, (msg.reactions && typeof msg.reactions === 'object') ? msg.reactions : {});
+    const list = Array.isArray(reactions[emoji]) ? reactions[emoji].slice() : [];
+    const idx = list.indexOf(currentUser.id);
+    if (idx >= 0) list.splice(idx, 1); else list.push(currentUser.id);
+    if (list.length) reactions[emoji] = list; else delete reactions[emoji];
+    msg.reactions = reactions;
+    renderReactionBar(group, msg);
+    let ok = false;
+    try {
+        const { error } = await sbClient.from('messages').update({ reactions: reactions }).eq('id', msgId);
+        ok = !error;
+    } catch (_) {}
+    if (!ok) {
+        triggerNotification('zMessages', 'Reactions need the latest supabase-setup.sql patch.', 'messages');
+        return;
+    }
+    sendChatBroadcast('chat-update', { id: msgId, reactions: reactions });
+}
+function applyMessageUpdate(payload) {
+    if (!payload || !payload.id) return;
+    const group = document.querySelector('.msg-group[data-msg-id="' + payload.id + '"]');
+    if (!group || !group._msg) return;
+    if (payload.reactions && typeof payload.reactions === 'object') {
+        group._msg.reactions = payload.reactions;
+        renderReactionBar(group, group._msg);
+    }
+}
+let emojiData = null;
+let emojiLoadPromise = null;
+let emojiActiveCat = 0;
+let emojiPickerTarget = null;
+const EMOJI_FALLBACK = [
+    { name: 'Smileys & Emotion', emojis: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','💩','🤡','👹','👺','👻','👽','👾','🤖'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Gestures & People', emojis: ['👍','👎','👌','🤌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👋','🤚','🖐️','✋','🖖','👏','🙌','🤲','🤝','🙏','💪','🦾','🖕','✍️','💅','👀','👁️','👄','👅','👂','👃','🧠','🫀','👤','👥','🗣️','👶','🧒','👦','👧','🧑','👨','👩','🧓','👴','👵','🙈','🙉','🙊','👑','🎩','🎓','💍','💼','🧢','🪖'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Animals & Nature', emojis: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙉','🐔','🐧','🐦','🐤','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🐛','🦋','🐌','🐞','🐜','🪰','🪲','🪳','🦂','🕷️','🕸️','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐅','🐆','🦓','🦍','🦧','🐘','🦛','🦏','🐪','🐫','🦒','🦘','🐃','🐂','🐄','🐎','🐖','🐏','🐑','🦙','🐐','🦌','🐕','🐩','🦮','🐈','🪶','🐓','🦃','🦤','🦚','🦜','🦢','🦩','🕊️','🐇','🦝','🦨','🦡','🦫','🦦','🦥','🐁','🐀','🐿️','🦔','🌵','🎄','🌲','🌳','🌴','🪵','🌱','🌿','☘️','🍀','🎍','🎋','🍃','🍂','🍁','🍄','🐚','🪨','🌾','💐','🌷','🌹','🥀','🌺','🌸','🌼','🌻','🌞','🌝','🌚','🌙','⭐','🌟','✨','⚡','🔥','💥','☄️','🌈','☀️','⛅','☁️','🌧️','⛈️','🌨️','❄️','☃️','⛄','🌊','💧','💦'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Food & Drink', emojis: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🫑','🌽','🥕','🫒','🧄','🧅','🥔','🍠','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🦴','🌭','🍔','🍟','🍕','🫓','🥪','🥙','🧆','🌮','🌯','🫔','🥗','🥘','🫕','🍝','🍜','🍲','🍛','🍣','🍱','🥟','🦪','🍤','🍙','🍚','🍘','🍥','🥠','🥮','🍢','🍡','🍧','🍨','🍦','🥧','🧁','🍰','🎂','🍮','🍭','🍬','🍫','🍿','🍩','🍪','🌰','🥜','🍯','🥛','🍼','☕','🫖','🍵','🧃','🥤','🧋','🍶','🍺','🍻','🥂','🍷','🥃','🍸','🍹','🧉','🍾'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Travel & Places', emojis: ['🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🛵','🏍️','🛺','🚲','🛴','🛹','🚨','🚔','🚍','🚘','🚖','🚡','🚠','🚟','🚃','🚋','🚞','🚝','🚄','🚅','🚈','🚂','🚆','🚇','🚊','🚉','✈️','🛫','🛬','🛩️','💺','🛰️','🚀','🛸','🚁','🛶','⛵','🚤','🛥️','🛳️','⛴️','🚢','⚓','🏝️','🏖️','🏜️','🌋','⛰️','🏔️','🗻','🏕️','⛺','🏠','🏡','🏘️','🏚️','🏗️','🏭','🏢','🏬','🏣','🏤','🏥','🏦','🏨','🏪','🏫','🏩','💒','🏛️','⛪','🕌','🕍','🛕','🕋','⛲','⛩️','🛤️','🛣️','🗾','🎑','🏞️','🌅','🌄','🌠','🎇','🎆','🌇','🌆','🏙️','🌃','🌌','🌉','🌁'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Activities & Objects', emojis: ['⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🥏','🎱','🪀','🏓','🏸','🏒','🏑','🥍','🏏','🪃','🥅','⛳','🪁','🏹','🎣','🤿','🥊','🥋','🎽','🛹','🛼','🛷','⛸️','🥌','🎿','⛷️','🏂','🪂','🏋️','🤼','🤸','⛹️','🤺','🤾','🏌️','🏇','🧘','🏄','🏊','🤽','🚣','🧗','🚵','🚴','🏆','🥇','🥈','🥉','🏅','🎖️','🎗️','🎫','🎟️','🎪','🤹','🎭','🩰','🎨','🎬','🎤','🎧','🎼','🎹','🥁','🪘','🎷','🎺','🎸','🪕','🎻','🎲','♟️','🎯','🎳','🎮','🎰','🧩','💻','🖥️','🖨️','⌨️','🖱️','🖲️','💽','💾','💿','📀','📱','📲','☎️','📞','📟','📠','🔋','🔌','💡','🔦','🕯️','🪔','🧯','🛢️','💸','💵','💴','💶','💷','🪙','💰','💳','💎','⚖️','🪜','🧰','🪛','🔧','🔨','⚒️','🛠️','⛏️','🪚','🔩','⚙️','🪤','🧱','⛓️','🧲','🔫','💣','🧨','🪓','🔪','🗡️','⚔️','🛡️'].map(e => ({ emoji: e, name: '' })) },
+    { name: 'Symbols', emojis: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','🕎','☯️','☦️','🛐','⛎','♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓','🆔','⚛️','🉑','☢️','☣️','📴','📳','🈶','🈚','🈸','🈺','🈷️','✴️','🆚','💮','🉐','㊙️','㊗️','🈴','🈵','🈹','🈲','🅰️','🅱️','🆎','🆑','🅾️','🆘','❌','⭕','🛑','⛔','📛','🚫','💯','💢','♨️','🚷','🚯','🚳','🚱','🔞','📵','🚭','❗','❕','❓','❔','‼️','⁉️','🔅','🔆','〽️','⚠️','🚸','🔱','⚜️','🔰','♻️','✅','🈯','💹','❇️','✳️','❎','🌐','💠','Ⓜ️','🌀','💤','🏧','🚾','♿','🅿️','🛗','🈳','🈂️','🛂','🛃','🛄','🛅','🚹','🚺','🚼','🚻','🚮','🎦','📶','🈁','🔣','ℹ️','🔤','🔡','🔠','🆖','🆗','🆙','🆒','🆕','🆓','0️⃣','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟','🔢','#️⃣','*️⃣','⏏️','▶️','⏸️','⏯️','⏹️','⏺️','⏭️','⏮️','⏩','⏪','⏫','⏬','◀️','🔼','🔽','➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','↪️','↩️','⤴️','⤵️','🔀','🔁','🔂','🔄','🔃'].map(e => ({ emoji: e, name: '' })) }
+];
+async function loadEmojiData() {
+    if (emojiData) return emojiData;
+    if (emojiLoadPromise) return emojiLoadPromise;
+    emojiLoadPromise = (async () => {
+        const urls = [
+            'https://fastly.jsdelivr.net/npm/unicode-emoji-json@0.8.0/data-by-group.json',
+            'https://unpkg.com/unicode-emoji-json@0.8.0/data-by-group.json'
+        ];
+        for (const url of urls) {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) continue;
+                const json = await res.json();
+                if (Array.isArray(json) && json.length) {
+                    emojiData = json.map(g => ({ name: g.name || 'Emoji', emojis: (g.emojis || []).filter(e => e && e.emoji).map(e => ({ emoji: e.emoji, name: e.name || '' })) })).filter(g => g.emojis.length);
+                    if (emojiData.length) return emojiData;
+                }
+            } catch (_) {}
+        }
+        emojiData = EMOJI_FALLBACK;
+        return emojiData;
+    })();
+    return emojiLoadPromise;
+}
+function renderEmojiCats() {
+    const cats = document.getElementById('emoji-cats');
+    if (!cats || !emojiData) return;
+    cats.innerHTML = emojiData.map((g, i) => `<button type="button" class="emoji-cat-btn ${i === emojiActiveCat ? 'active' : ''}" data-cat="${i}">${escapeHtml(g.name)}</button>`).join('');
+    cats.querySelectorAll('.emoji-cat-btn').forEach(btn => {
+        btn.onclick = () => { emojiActiveCat = Number(btn.dataset.cat) || 0; renderEmojiCats(); renderEmojiGrid(); };
+    });
+}
+function renderEmojiGrid() {
+    const grid = document.getElementById('emoji-grid');
+    if (!grid || !emojiData) return;
+    const q = (document.getElementById('emoji-search')?.value || '').trim().toLowerCase();
+    let items = [];
+    if (q) {
+        emojiData.forEach(g => g.emojis.forEach(e => {
+            if ((e.name || '').toLowerCase().includes(q) || e.emoji === q) items.push(e);
+        }));
+    } else {
+        const g = emojiData[emojiActiveCat] || emojiData[0];
+        items = g ? g.emojis : [];
+    }
+    if (!items.length) { grid.innerHTML = '<div class="emoji-empty">No emoji matches that search.</div>'; return; }
+    grid.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    items.forEach(e => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'emoji-cell';
+        b.textContent = e.emoji;
+        b.title = e.name || e.emoji;
+        b.onclick = () => pickEmoji(e.emoji);
+        frag.appendChild(b);
+    });
+    grid.appendChild(frag);
+}
+async function openEmojiPicker(mode, msgId) {
+    playUiTap();
+    emojiPickerTarget = mode === 'react' ? { type: 'react', msgId: msgId } : { type: 'composer' };
+    const modal = document.getElementById('emoji-picker-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    const search = document.getElementById('emoji-search');
+    if (search) search.value = '';
+    emojiActiveCat = 0;
+    const cats = document.getElementById('emoji-cats');
+    if (cats) cats.innerHTML = '';
+    const grid = document.getElementById('emoji-grid');
+    if (grid) grid.innerHTML = '<div class="emoji-empty">Loading all emojis…</div>';
+    await loadEmojiData();
+    renderEmojiCats();
+    renderEmojiGrid();
+    if (search) search.focus();
+}
+function closeEmojiPicker() {
+    const modal = document.getElementById('emoji-picker-modal');
+    if (modal) modal.classList.add('hidden');
+    emojiPickerTarget = null;
+}
+function pickEmoji(emoji) {
+    const target = emojiPickerTarget;
+    closeEmojiPicker();
+    if (!target) return;
+    if (target.type === 'react') { toggleMessageReaction(target.msgId, emoji); return; }
+    const inp = document.getElementById('chat-input');
+    if (inp) { inp.value += emoji; inp.focus(); if (typeof autoGrowChatInput === 'function') autoGrowChatInput(); }
+}
+window.openEmojiPicker = openEmojiPicker;
+window.closeEmojiPicker = closeEmojiPicker;
+window.cancelChatReply = cancelChatReply;
 
 function setThreadUnreadDot(threadKey, show) {
     if (show) chatUnreadThreads.add(threadKey); else chatUnreadThreads.delete(threadKey);
@@ -812,8 +1020,17 @@ function setThreadUnreadDot(threadKey, show) {
     if (dot) dot.classList.toggle('hidden', !show);
 }
 
+function sendChatBroadcast(event, payload) {
+    if (!chatSubscription) return;
+    const msg = { type: 'broadcast', event: event, payload: payload };
+    if (!chatChannelReady) { chatBroadcastQueue.push(msg); return; }
+    try { chatSubscription.send(msg); } catch (_) {}
+}
+
 function appendMessageBubble(msg) {
     const stream = document.getElementById('chat-stream');
+    if (!stream || !msg) return null;
+    if (msg.id && stream.querySelector('.msg-group[data-msg-id="' + msg.id + '"]')) return null;
     const isMine = currentUser && msg.user_id === currentUser.id;
     const p = (isMine && currentUser) ? currentUser : (msg.profiles || {});
     const senderName = p.display_name || p.username || 'User';
@@ -827,10 +1044,14 @@ function appendMessageBubble(msg) {
     const lvChip = typeof levelChipHtml === 'function' ? levelChipHtml(p.xp || 0) : '';
     const initial = String(senderName)[0].toUpperCase();
     const uid = escapeHtml(msg.user_id);
+    const reply = (msg.reply_to && typeof msg.reply_to === 'object') ? msg.reply_to : null;
+    const replyHtml = reply ? `<div class="msg-reply-quote"><b>↩ ${escapeHtml(reply.name || 'Reply')}</b><span>${escapeHtml(String(reply.excerpt || '').slice(0, 140))}</span></div>` : '';
+    const actHtml = msg.id ? `<span class="msg-actions">${!isMine ? '<button type="button" class="msg-act-btn msg-ping-btn" title="Ping this user">Ping</button>' : ''}<button type="button" class="msg-act-btn msg-reply-btn" title="Reply to this message">Reply</button><button type="button" class="msg-act-btn msg-react-btn" title="React with an emoji">React</button></span>` : '';
 
     const group = document.createElement('div');
     group.className = `msg-group ${isMine ? 'mine' : 'theirs'}`;
     if (msg.id) group.dataset.msgId = msg.id;
+    group._msg = msg;
     group.innerHTML = `
         <div class="msg-row">
             <div class="msg-avatar profile-avatar ${frame}" onclick="openUserProfile('${uid}')" style="cursor:pointer;" title="View profile">${escapeHtml(initial)}</div>
@@ -839,8 +1060,8 @@ function appendMessageBubble(msg) {
                     ${!isMine ? `<span class="msg-sender ${nc}" onclick="openUserProfile('${uid}')">${escapeHtml(senderName)}</span>` : ''}
                     ${roleChip}${lvChip}
                 </div>
-                <div class="msg-bubble">${textHtml}${imgHtml}</div>
-                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message"><i class="fi fi-rr-flag"></i> Report</button>' : ''}${(isMine && msg.id) ? ' <button class="msg-report-btn msg-del-btn" title="Delete message">Delete</button>' : ''}</div>
+                <div class="msg-bubble">${replyHtml}${textHtml}${imgHtml}</div>
+                <div class="msg-time">${timeStr}${(!isMine && msg.id) ? ' <button class="msg-report-btn" title="Report message" aria-label="Report message"><i class="fi fi-rr-flag"></i> Report</button>' : ''}${(isMine && msg.id) ? ' <button class="msg-report-btn msg-del-btn" title="Delete message">Delete</button>' : ''}${actHtml}</div>
             </div>
         </div>
     `;
@@ -862,9 +1083,17 @@ function appendMessageBubble(msg) {
                 });
             };
         }
+        const pingBtn = group.querySelector('.msg-ping-btn');
+        if (pingBtn) pingBtn.onclick = () => pingMessageUser(msg.user_id, senderName, msg.content || '[image]');
     }
+    const replyBtn = group.querySelector('.msg-reply-btn');
+    if (replyBtn) replyBtn.onclick = () => startChatReply(msg.id);
+    const reactBtn = group.querySelector('.msg-react-btn');
+    if (reactBtn) reactBtn.onclick = () => openEmojiPicker('react', msg.id);
+    renderReactionBar(group, msg);
     stream.appendChild(group);
     stream.scrollTop = stream.scrollHeight;
+    return group;
 }
 
 function toggleDmPicker() {
@@ -1238,7 +1467,7 @@ async function loadThreadMessages(threadKey) {
 
     const cols = (legacy) => legacy
         ? 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)'
-        : 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
+        : 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
 
     const runQuery = (legacy) => {
         const baseQuery = () => sbClient
@@ -1274,6 +1503,7 @@ async function loadThreadMessages(threadKey) {
 function selectChatThread(threadKey, label) {
     playUiTap();
     activeThread = threadKey;
+    if (typeof cancelChatReply === 'function') cancelChatReply();
     setThreadUnreadDot(threadKey, false);
     ensureThreadTab(threadKey, label || chatThreadDisplayName(threadKey));
 
@@ -1365,18 +1595,59 @@ async function sendChatMessage(e) {
     else if (activeThread.startsWith('dm:')) { payload.channel = 'dm'; payload.recipient_id = activeThread.slice(3); }
     else if (activeThread.startsWith('grp:')) { payload.channel = 'group'; payload.group_id = activeThread.slice(4); }
 
-    const { error } = await sbClient.from('messages').insert(payload);
+    const error = await insertChatMessage(payload);
     if (error) {
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
     if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
-    updateThreadPreview(activeThread, { user_id: currentUser.id, content: content || '', image_url: imageUrl, created_at: new Date().toISOString() });
     input.value = '';
     if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
     clearChatImage();
+    cancelChatReply();
     if (typeof qEvent === 'function') qEvent('chat', 1);
     if (typeof awardXp === 'function') awardXp(5, 'Chat message');
+}
+
+async function insertChatMessage(payload) {
+    let row = payload;
+    if (chatReplyTarget) {
+        row = Object.assign({}, payload, { reply_to: { id: chatReplyTarget.id, user_id: chatReplyTarget.user_id, name: chatReplyTarget.senderName, excerpt: chatReplyTarget.excerpt } });
+    }
+    let { data: inserted, error } = await sbClient.from('messages').insert(row).select('id, created_at').single();
+    if (error) {
+        const fallback = Object.assign({}, payload);
+        const retry = await sbClient.from('messages').insert(fallback).select('id, created_at').single();
+        inserted = retry.data;
+        error = retry.error;
+        row = fallback;
+    }
+    if (error) return error;
+    const msg = {
+        id: inserted && inserted.id,
+        user_id: payload.user_id,
+        channel: payload.channel,
+        recipient_id: payload.recipient_id,
+        group_id: payload.group_id,
+        content: payload.content || '',
+        image_url: payload.image_url || null,
+        created_at: (inserted && inserted.created_at) || new Date().toISOString(),
+        reply_to: row.reply_to || null,
+        reactions: {},
+        profiles: {
+            username: currentUser.username,
+            display_name: currentUser.display_name,
+            avatar_preset: currentUser.avatar_preset,
+            frame: currentUser.frame,
+            name_color: currentUser.name_color,
+            text_color: currentUser.text_color,
+            role: currentUser.role,
+            xp: currentUser.xp
+        }
+    };
+    handleIncomingChatMessage(msg, true);
+    sendChatBroadcast('chat', { message: msg });
+    return null;
 }
 
 function chatSystemReply(html) {
@@ -1399,7 +1670,7 @@ async function sendRawChatMessage(text) {
     if (activeThread.startsWith('ch:')) payload.channel = activeThread.slice(3);
     else if (activeThread.startsWith('dm:')) { payload.channel = 'dm'; payload.recipient_id = activeThread.slice(3); }
     else if (activeThread.startsWith('grp:')) { payload.channel = 'group'; payload.group_id = activeThread.slice(4); }
-    const { error } = await sbClient.from('messages').insert(payload);
+    const error = await insertChatMessage(payload);
     if (error) chatSystemReply('Message blocked by channel rules.');
 }
 
@@ -1967,21 +2238,71 @@ function callFromContact(userId, withVideo) {
     startZynkCall(withVideo);
 }
 
+function sendCallSignal(payload) {
+    if (!callChannel || !currentUser) return;
+    const msg = { type: 'broadcast', event: 'signal', payload: payload };
+    if (!callChannelReady) { callSignalQueue.push(msg); return; }
+    try { callChannel.send(msg); } catch (_) { callSignalQueue.push(msg); }
+}
+
+function waitForIceGathering(pc) {
+    return new Promise((resolve) => {
+        if (!pc || pc.iceGatheringState === 'complete') { resolve(); return; }
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            try { pc.removeEventListener('icegatheringstatechange', onState); } catch (_) {}
+            resolve();
+        };
+        const onState = () => { if (pc.iceGatheringState === 'complete') finish(); };
+        try { pc.addEventListener('icegatheringstatechange', onState); } catch (_) {}
+        setTimeout(finish, 2500);
+    });
+}
+
 async function createPeerConnection(peerId) {
-    pendingCallCandidates = [];
-    peerConn = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    peerConn = new RTCPeerConnection({ iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+    ] });
     localCallStream.getTracks().forEach(track => peerConn.addTrack(track, localCallStream));
     peerConn.ontrack = (ev) => {
         const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
         const rv = document.getElementById('remote-call-video');
-        if (rv) rv.srcObject = stream;
+        if (rv) {
+            if (rv.srcObject !== stream) rv.srcObject = stream;
+            rv.muted = true;
+            const pr = rv.play();
+            if (pr && pr.catch) pr.catch(() => {});
+        }
         const ra = document.getElementById('remote-call-audio');
-        if (ra) ra.srcObject = stream;
-        if (callState === 'connecting') markCallConnected();
+        if (ra) {
+            if (ra.srcObject !== stream) ra.srcObject = stream;
+            ra.muted = false;
+            const pa = ra.play();
+            if (pa && pa.catch) pa.catch(() => {});
+        }
+        if (callState === 'connecting' || callState === 'outgoing') markCallConnected();
     };
     peerConn.onicecandidate = (ev) => {
         if (ev.candidate && callChannel) {
-            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: peerId, from: currentUser.id, candidate: ev.candidate } });
+            sendCallSignal({ to: peerId, from: currentUser.id, candidate: ev.candidate });
+        }
+    };
+    peerConn.onconnectionstatechange = () => {
+        if (!peerConn) return;
+        if (peerConn.connectionState === 'connected') {
+            if (callState === 'connecting' || callState === 'outgoing') markCallConnected();
+        } else if (peerConn.connectionState === 'failed') {
+            triggerNotification('Phone', 'The call could not connect. Try again.', 'phone');
+        }
+    };
+    peerConn.oniceconnectionstatechange = () => {
+        if (!peerConn) return;
+        if (peerConn.iceConnectionState === 'connected' || peerConn.iceConnectionState === 'completed') {
+            if (callState === 'connecting' || callState === 'outgoing') markCallConnected();
         }
     };
 }
@@ -2026,11 +2347,8 @@ async function startZynkCall(withVideo) {
         await createPeerConnection(target.id);
         const offer = await peerConn.createOffer();
         await peerConn.setLocalDescription(offer);
-        callChannel.send({
-            type: 'broadcast',
-            event: 'signal',
-            payload: { to: target.id, from: currentUser.id, fromName: callPeerName, withVideo: Boolean(withVideo), offer }
-        });
+        await waitForIceGathering(peerConn);
+        sendCallSignal({ to: target.id, from: currentUser.id, fromName: callPeerName, withVideo: Boolean(withVideo), offer: peerConn.localDescription || offer });
         pushCallRecent(callPeerName, withVideo, 'outgoing');
     } catch (e) {
         triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
@@ -2086,7 +2404,7 @@ function endActiveCall(notifyPeer = true) {
     const peerId = activeCallPeerId;
     const wasActive = callState !== 'idle';
     if (notifyPeer && peerId && callChannel && currentUser) {
-        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: peerId, from: currentUser.id, hangup: true } });
+                sendCallSignal({ to: peerId, from: currentUser.id, hangup: true });
     }
     if (peerConn) { try { peerConn.close(); } catch (_) {} peerConn = null; }
     if (localCallStream) { localCallStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} }); localCallStream = null; }
@@ -2120,7 +2438,7 @@ function declineIncomingCall() {
     playUiTap();
     if (callState !== 'incoming') { hideIncomingCall(); return; }
     const from = pendingIncomingFrom;
-    if (from && callChannel && currentUser) callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, decline: true } });
+    if (from && callChannel && currentUser) sendCallSignal({ to: from, from: currentUser.id, decline: true });
     pushCallRecent(pendingIncomingName || 'Declined Call', pendingIncomingVideo, 'missed');
     endActiveCall(false);
 }
@@ -2146,12 +2464,13 @@ async function acceptIncomingCall() {
         await flushPendingCandidates();
         const answer = await peerConn.createAnswer();
         await peerConn.setLocalDescription(answer);
-        callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, answer } });
+        await waitForIceGathering(peerConn);
+        sendCallSignal({ to: from, from: currentUser.id, answer: peerConn.localDescription || answer });
         pushCallRecent(callPeerName, callWithVideo, 'incoming');
         restoreCallIsland();
     } catch (e) {
         triggerNotification('Phone', 'Microphone or camera permission denied', 'phone');
-        if (from && callChannel && currentUser) callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: from, from: currentUser.id, hangup: true } });
+        if (from && callChannel && currentUser) sendCallSignal({ to: from, from: currentUser.id, hangup: true });
         endActiveCall(false);
     }
 }
@@ -2186,19 +2505,20 @@ async function handleIncomingCallSignal(payload) {
 
     if (payload.offer) {
         if (callState !== 'idle') {
-            callChannel.send({ type: 'broadcast', event: 'signal', payload: { to: payload.from, from: currentUser.id, busy: true } });
+            sendCallSignal({ to: payload.from, from: currentUser.id, busy: true });
             return;
         }
         pendingIncomingOffer = payload.offer;
         pendingIncomingFrom = payload.from;
         pendingIncomingName = payload.fromName || 'ZynkOS User';
         pendingIncomingVideo = Boolean(payload.withVideo);
+        pendingCallCandidates = [];
         callState = 'incoming';
         callPeerName = pendingIncomingName;
         callWithVideo = pendingIncomingVideo;
         activeCallPeerId = payload.from;
         showIncomingCall();
-        triggerNotification(pendingIncomingName, pendingIncomingVideo ? 'Incoming FaceTime video call' : 'Incoming ZynkOS voice call', 'phone');
+        triggerNotification(pendingIncomingName, pendingIncomingVideo ? 'Incoming FaceTime video call' : 'Incoming ZynkOS voice call', 'phone', true);
         return;
     }
 
@@ -2208,8 +2528,8 @@ async function handleIncomingCallSignal(payload) {
         await flushPendingCandidates();
         markCallConnected();
     } else if (payload.candidate) {
-        if (!peerConn || payload.from !== activeCallPeerId) return;
-        if (peerConn.remoteDescription) {
+        if (payload.from !== activeCallPeerId && payload.from !== pendingIncomingFrom) return;
+        if (peerConn && peerConn.remoteDescription) {
             try { await peerConn.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (_) {}
         } else {
             pendingCallCandidates.push(payload.candidate);
@@ -2252,19 +2572,158 @@ function sendProfileEvent(targetId, payload) {
     } catch (_) {}
 }
 
+async function handleIncomingChatMessage(newMsg, localEcho) {
+    if (!newMsg || !currentUser || !currentUser.id) return;
+    if (!localEcho && !zynkCloudConnected) return;
+    const isDm = Boolean(newMsg.recipient_id);
+    const isGrp = Boolean(newMsg.group_id);
+    const isOwn = newMsg.user_id === currentUser.id;
+
+    if (isDm && !isOwn && newMsg.recipient_id !== currentUser.id) return;
+    if (isGrp && !userGroups.some(g => g.id === newMsg.group_id)) return;
+
+    let profile = newMsg.profiles || null;
+    if (!profile && !isOwn) {
+        try {
+            const modern = await sbClient.from('profiles').select('username, display_name, avatar_preset, frame, name_color, text_color, role, xp').eq('id', newMsg.user_id).maybeSingle();
+            profile = modern.data || null;
+            if (!profile) {
+                const legacy = await sbClient.from('profiles').select('username, display_name').eq('id', newMsg.user_id).maybeSingle();
+                profile = legacy.data || null;
+            }
+        } catch (_) {}
+    }
+    newMsg.profiles = profile || { username: 'User' };
+    const senderLabel = newMsg.profiles.display_name || newMsg.profiles.username || 'User';
+
+    let threadKey = `ch:${newMsg.channel}`;
+    if (isGrp) {
+        threadKey = `grp:${newMsg.group_id}`;
+        const grp = userGroups.find(g => g.id === newMsg.group_id);
+        ensureThreadTab(threadKey, grp ? grp.name : 'Group Chat');
+    } else if (isDm) {
+        const peerId = isOwn ? newMsg.recipient_id : newMsg.user_id;
+        threadKey = `dm:${peerId}`;
+        if (!chatThreadInfo[threadKey]) {
+            const peer = directoryUsers.find(x => x.id === peerId);
+            const peerLabel = peer ? (peer.display_name || peer.username || 'User') : (isOwn ? 'User' : senderLabel);
+            ensureThreadTab(threadKey, `@${peerLabel}`);
+        }
+    } else if (newMsg.channel) {
+        ensureThreadTab(threadKey, `# ${newMsg.channel}`);
+    }
+
+    updateThreadPreview(threadKey, newMsg);
+
+    if (threadKey === activeThread) {
+        appendMessageBubble(newMsg);
+    } else if (!isOwn) {
+        setThreadUnreadDot(threadKey, true);
+    }
+
+    if (isOwn) return;
+    const msgAppOpen = !document.getElementById('app-messages').classList.contains('hidden');
+    const isReplyToMe = newMsg.reply_to && typeof newMsg.reply_to === 'object' && newMsg.reply_to.user_id === currentUser.id;
+    if (!msgAppOpen || threadKey !== activeThread) {
+        unreadCount++;
+        const badge = document.getElementById('msg-badge');
+        if (badge) {
+            badge.textContent = unreadCount;
+            badge.classList.remove('hidden');
+        }
+        if (isReplyToMe) triggerNotification(`${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
+        else triggerNotification(senderLabel, newMsg.content || 'Sent an image', 'messages');
+    } else if (isReplyToMe) {
+        triggerNotification(`${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
+    }
+}
+
+function chatPollQuery(cols, key) {
+    const base = () => sbClient.from('messages').select(cols).order('created_at', { ascending: false }).limit(25);
+    if (key.startsWith('ch:')) return base().eq('channel', key.slice(3)).is('recipient_id', null).is('group_id', null);
+    if (key.startsWith('dm:')) {
+        const peerId = key.slice(3);
+        return base().or(`and(user_id.eq.${currentUser.id},recipient_id.eq.${peerId}),and(user_id.eq.${peerId},recipient_id.eq.${currentUser.id})`);
+    }
+    if (key.startsWith('grp:')) return base().eq('group_id', key.slice(4));
+    return null;
+}
+
+async function pollActiveThread() {
+    if (chatPollBusy || !currentUser || !currentUser.id) return;
+    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return;
+    if (typeof sbClient === 'undefined' || !sbClient) return;
+    const win = document.getElementById('app-messages');
+    if (!win || win.classList.contains('hidden') || !win.classList.contains('chat-open')) return;
+    const key = activeThread;
+    if (!key) return;
+    chatPollBusy = true;
+    try {
+        const modernCols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
+        const legacyCols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)';
+        let q = chatPollQuery(modernCols, key);
+        if (!q) return;
+        let { data, error } = await q;
+        if (error) {
+            q = chatPollQuery(legacyCols, key);
+            if (!q) return;
+            ({ data, error } = await q);
+        }
+        if (error || !data || activeThread !== key) return;
+        data.slice().reverse().forEach(m => { appendMessageBubble(m); });
+    } catch (_) {} finally { chatPollBusy = false; }
+}
+
+function startChatPolling() {
+    if (chatPollTimer) clearInterval(chatPollTimer);
+    chatPollTimer = setInterval(pollActiveThread, 3500);
+}
+
 function subscribeToRealtime() {
     if (chatSubscription) sbClient.removeChannel(chatSubscription);
     if (mailSubscription) sbClient.removeChannel(mailSubscription);
     if (callChannel) sbClient.removeChannel(callChannel);
+    chatChannelReady = false;
+    chatBroadcastQueue.length = 0;
+    callChannelReady = false;
+    callSignalQueue.length = 0;
     setupProfileChannel();
 
     callChannel = sbClient
         .channel('public:calls')
         .on('broadcast', { event: 'signal' }, ({ payload }) => handleIncomingCallSignal(payload))
-        .subscribe();
+        .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                callChannelReady = true;
+                const q = callSignalQueue.splice(0);
+                q.forEach(m => { try { callChannel.send(m); } catch (_) {} });
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                callChannelReady = false;
+            }
+        });
 
     chatSubscription = sbClient
         .channel('public:messages')
+        .on('broadcast', { event: 'chat' }, ({ payload }) => {
+            if (!payload || !payload.message) return;
+            if (currentUser && payload.message.user_id === currentUser.id) return;
+            handleIncomingChatMessage(payload.message, false);
+        })
+        .on('broadcast', { event: 'chat-update' }, ({ payload }) => { applyMessageUpdate(payload); })
+        .on('broadcast', { event: 'chat-delete' }, ({ payload }) => {
+            if (!payload || !payload.id) return;
+            document.querySelectorAll('.msg-group[data-msg-id="' + payload.id + '"]').forEach(node => node.remove());
+            seenMessageIds.delete(payload.id);
+        })
+        .on('broadcast', { event: 'ping' }, ({ payload }) => {
+            if (!payload || !currentUser || payload.to !== currentUser.id || payload.from === currentUser.id) return;
+            const fromName = payload.fromName || 'Someone';
+            triggerNotification(`${fromName} pinged you 🔔`, payload.excerpt || 'Open zMessages to see it.', 'messages', true);
+            try { if (navigator.vibrate && typeof getPref === 'function' && getPref('haptics')) navigator.vibrate([60, 40, 60]); } catch (_) {}
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (payload) => {
+            if (payload && payload.new) applyMessageUpdate(payload.new);
+        })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (payload) => {
             const id = payload && payload.old && payload.old.id;
             if (!id) return;
@@ -2272,61 +2731,18 @@ function subscribeToRealtime() {
         })
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async (payload) => {
             if (!zynkCloudConnected) return;
-            const newMsg = payload.new;
-            const isDm = Boolean(newMsg.recipient_id);
-            const isGrp = Boolean(newMsg.group_id);
-
-            if (isDm && currentUser && newMsg.user_id !== currentUser.id && newMsg.recipient_id !== currentUser.id) return;
-            if (isGrp && !userGroups.some(g => g.id === newMsg.group_id)) return;
-
-            let { data: profile } = await sbClient
-                .from('profiles')
-                .select('username, display_name, avatar_preset, frame, name_color, text_color, role, xp')
-                .eq('id', newMsg.user_id)
-                .single();
-            if (!profile) {
-                const legacyP = await sbClient.from('profiles').select('username, display_name').eq('id', newMsg.user_id).single();
-                profile = legacyP.data;
-            }
-
-            newMsg.profiles = profile || { username: 'User' };
-            const senderLabel = newMsg.profiles.display_name || newMsg.profiles.username;
-
-            let threadKey = `ch:${newMsg.channel}`;
-            if (isGrp) {
-                threadKey = `grp:${newMsg.group_id}`;
-                const grp = userGroups.find(g => g.id === newMsg.group_id);
-                ensureThreadTab(threadKey, grp ? grp.name : 'Group Chat');
-            } else if (isDm && currentUser) {
-                const peerId = newMsg.user_id === currentUser.id ? newMsg.recipient_id : newMsg.user_id;
-                threadKey = `dm:${peerId}`;
-                if (!chatThreadInfo[threadKey]) {
-                    const peer = directoryUsers.find(x => x.id === peerId);
-                    const peerLabel = peer ? (peer.display_name || peer.username || 'User') : (newMsg.user_id === currentUser.id ? 'User' : senderLabel);
-                    ensureThreadTab(threadKey, `@${peerLabel}`);
-                }
-            } else if (newMsg.channel) {
-                ensureThreadTab(threadKey, `# ${newMsg.channel}`);
-            }
-
-            updateThreadPreview(threadKey, newMsg);
-
-            if (threadKey === activeThread) {
-                appendMessageBubble(newMsg);
-            } else if (currentUser && newMsg.user_id !== currentUser.id) {
-                setThreadUnreadDot(threadKey, true);
-            }
-
-            const msgAppOpen = !document.getElementById('app-messages').classList.contains('hidden');
-            if (currentUser && newMsg.user_id !== currentUser.id && (!msgAppOpen || threadKey !== activeThread)) {
-                unreadCount++;
-                const badge = document.getElementById('msg-badge');
-                badge.textContent = unreadCount;
-                badge.classList.remove('hidden');
-                triggerNotification(senderLabel, newMsg.content || 'Sent an image', 'messages');
-            }
+            handleIncomingChatMessage(payload.new, false);
         })
-        .subscribe();
+        .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                chatChannelReady = true;
+                const q = chatBroadcastQueue.splice(0);
+                q.forEach(m => { try { chatSubscription.send(m); } catch (_) {} });
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                chatChannelReady = false;
+            }
+        });
+    startChatPolling();
 
     mailSubscription = sbClient
         .channel('public:mails')
