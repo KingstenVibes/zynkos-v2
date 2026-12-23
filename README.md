@@ -51,7 +51,8 @@ jsDelivr	Delivers some scripts and game assets	jsDelivr's terms
 Some arcade games (such as the two-player games page and the Animal Crossing page) load their files from public GitHub repositories through jsDelivr. Those games, emulators and ROMs belong to their own authors and rights holders. ZynkOS does not claim ownership of them and is not responsible for them. If you own such content and want a link removed, contact the team (see below).
 
 Music in the app is played from Pixabay. Do not re-upload that music as your own.
-Trademarks and inspiration
+
+## Trademarks and inspiration
 
 ZynkOS is not connected to, sponsored by, or approved by any of these companies:
 
