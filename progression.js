@@ -1,3 +1,4 @@
+
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
@@ -140,7 +141,18 @@ const FRAME_ITEMS = [
     { id: 'fr-topaz', name: 'Topaz Ring', price: 600 },
     { id: 'fr-jade', name: 'Jade Ring', price: 640 },
     { id: 'fr-onyx', name: 'Onyx Ring', price: 800 },
-    { id: 'fr-quartz', name: 'Quartz Ring', price: 880 }
+    { id: 'fr-quartz', name: 'Quartz Ring', price: 880 },
+    { id: 'fr-graffiti', name: 'ZynkOS Graffiti Frame', price: 1200, set: 'graffiti', rarity: 'legendary' },
+    { id: 'fr-kingdom', name: 'Kingdom Crest Frame', price: 1500, set: 'kingdom', rarity: 'mythic' },
+    { id: 'fr-spray', name: 'Spray Paint Splash', price: 900, set: 'graffiti', rarity: 'epic' },
+    { id: 'fr-neonpaint', name: 'Neon Paint Drip', price: 980, set: 'graffiti', rarity: 'epic' },
+    { id: 'fr-stickerbomb', name: 'Sticker Bomb Frame', price: 860, set: 'graffiti', rarity: 'rare' },
+    { id: 'fr-royalarmor', name: 'Royal Armor Frame', price: 1150, set: 'kingdom', rarity: 'legendary' },
+    { id: 'fr-gildedcrown', name: 'Gilded Crown Frame', price: 1350, set: 'kingdom', rarity: 'legendary' },
+    { id: 'fr-cyberpunk', name: 'ZynkOS Cyberdeck Frame', price: 1050, rarity: 'epic' },
+    { id: 'fr-holohex', name: 'ZynkOS Holo Hex Frame', price: 1250, rarity: 'legendary' },
+    { id: 'fr-voidking', name: 'Void Monarch Frame', price: 1750, rarity: 'mythic' },
+    { id: 'fr-throne', name: 'Throne Gold Frame', price: 1600, set: 'kingdom', rarity: 'mythic' }
 ];
 
 const NAME_COLOR_ITEMS = [
@@ -203,7 +215,15 @@ const NAME_COLOR_ITEMS = [
     { id: 'mintshine', name: 'Mint Shine', price: 520 },
     { id: 'sunbeam', name: 'Sunbeam', price: 560 },
     { id: 'twilight', name: 'Twilight', price: 580 },
-    { id: 'rosegold', name: 'Rose Gold', price: 660 }
+    { id: 'rosegold', name: 'Rose Gold', price: 660 },
+    { id: 'graffiti', name: 'ZynkOS Graffiti Tag', price: 900, set: 'graffiti', rarity: 'legendary' },
+    { id: 'kingdom', name: 'Kingdom Crown Gold', price: 1000, set: 'kingdom', rarity: 'mythic' },
+    { id: 'spray', name: 'Spray Paint', price: 720, set: 'graffiti', rarity: 'epic' },
+    { id: 'neonpaint', name: 'Neon Paint', price: 760, set: 'graffiti', rarity: 'epic' },
+    { id: 'royalred', name: 'Royal Crimson', price: 700, set: 'kingdom', rarity: 'rare' },
+    { id: 'stickerpink', name: 'Sticker Pink', price: 620, set: 'graffiti', rarity: 'rare' },
+    { id: 'holoshift', name: 'ZynkOS Holo Shift', price: 1100, rarity: 'legendary' },
+    { id: 'voidgold', name: 'Void Gold', price: 1400, rarity: 'mythic' }
 ];
 
 const TEXT_COLOR_ITEMS = [
@@ -273,7 +293,13 @@ const TEXT_COLOR_ITEMS = [
     { id: 'nebula', name: 'Nebula', price: 500 },
     { id: 'strawberry', name: 'Strawberry', price: 340 },
     { id: 'lemonade', name: 'Lemonade', price: 320 },
-    { id: 'mermaid', name: 'Mermaid', price: 480 }
+    { id: 'mermaid', name: 'Mermaid', price: 480 },
+    { id: 'graffiti', name: 'ZynkOS Graffiti Ink', price: 850, set: 'graffiti', rarity: 'legendary' },
+    { id: 'kingdom', name: 'Royal Scroll Gold', price: 950, set: 'kingdom', rarity: 'mythic' },
+    { id: 'spray', name: 'Spray Mist', price: 680, set: 'graffiti', rarity: 'epic' },
+    { id: 'acidink', name: 'Acid Ink', price: 640, set: 'graffiti', rarity: 'rare' },
+    { id: 'goldleaf', name: 'Gold Leaf', price: 720, set: 'kingdom', rarity: 'epic' },
+    { id: 'holotext', name: 'ZynkOS Holo Text', price: 900, rarity: 'legendary' }
 ];
 
 const WALLPAPER_ITEMS = [
@@ -312,7 +338,13 @@ const WALLPAPER_ITEMS = [
     { id: 'react-ocean', name: 'Cursor Ocean', price: 1200, kind: 'Reactive' },
     { id: 'react-neon', name: 'Cursor Neon', price: 1300, kind: 'Reactive' },
     { id: 'react-galaxy', name: 'Cursor Galaxy', price: 1400, kind: 'Reactive' },
-    { id: 'react-sunset', name: 'Cursor Sunset', price: 1250, kind: 'Reactive' }
+    { id: 'react-sunset', name: 'Cursor Sunset', price: 1250, kind: 'Reactive' },
+    { id: 'graffiti', name: 'ZynkOS Graffiti Wall', price: 1600, kind: 'Animated', set: 'graffiti', rarity: 'legendary' },
+    { id: 'kingdom', name: 'Kingdom Throne Room', price: 1900, kind: 'Animated', set: 'kingdom', rarity: 'mythic' },
+    { id: 'sprayyard', name: 'Spray Yard', price: 1150, kind: 'Animated', set: 'graffiti', rarity: 'epic' },
+    { id: 'castle', name: 'Castle Dusk', price: 1350, kind: 'Animated', set: 'kingdom', rarity: 'legendary' },
+    { id: 'zynkgrid', name: 'ZynkOS Grid', price: 1050, kind: 'Animated', rarity: 'epic' },
+    { id: 'holoflow', name: 'ZynkOS Holo Flow', price: 1450, kind: 'Reactive', rarity: 'legendary' }
 ];
 
 const LEVELUP_ITEMS = [
@@ -345,7 +377,11 @@ const LEVELUP_ITEMS = [
     { id: 'rosegold', name: 'Rose Gold', price: 620 },
     { id: 'deepsea', name: 'Deep Sea', price: 540 },
     { id: 'neonpink', name: 'Neon Pink', price: 560 },
-    { id: 'spectre', name: 'Spectre', price: 640 }
+    { id: 'spectre', name: 'Spectre', price: 640 },
+    { id: 'graffiti', name: 'ZynkOS Graffiti Blast', price: 900, set: 'graffiti', rarity: 'legendary' },
+    { id: 'kingdom', name: 'Royal Coronation', price: 1150, set: 'kingdom', rarity: 'mythic' },
+    { id: 'spray', name: 'Spray Burst', price: 720, set: 'graffiti', rarity: 'epic' },
+    { id: 'crownrise', name: 'Crown Rise', price: 880, set: 'kingdom', rarity: 'epic' }
 ];
 
 const LEVELUP_THEMES = {
@@ -378,7 +414,11 @@ const LEVELUP_THEMES = {
     rosegold: ['#ff9eb5', '#ffd6a5', '#f59e0b', '#ffb3c1', '#fff2f0', '#2a1014'],
     deepsea: ['#22d3ee', '#0ea5e9', '#2dd4bf', '#1d4ed8', '#dff9ff', '#021124'],
     neonpink: ['#ff2d95', '#ff7ad9', '#ffffff', '#ff00e5', '#ffe6f6', '#22001a'],
-    spectre: ['#a78bfa', '#38bdf8', '#e0e7ff', '#6d28d9', '#f0f0ff', '#0a0620']
+    spectre: ['#a78bfa', '#38bdf8', '#e0e7ff', '#6d28d9', '#f0f0ff', '#0a0620'],
+    graffiti: ['#ff2d95', '#00f0ff', '#ffe600', '#39ff14', '#f4f0ff', '#0a0614'],
+    kingdom: ['#ffd700', '#b91c1c', '#7e22ce', '#fde68a', '#fff7e0', '#1a0707'],
+    spray: ['#ff4fd8', '#00e5ff', '#f9f871', '#bcff5c', '#fff0fb', '#12071a'],
+    crownrise: ['#ffe066', '#f59e0b', '#ef4444', '#fda4af', '#fffbe8', '#2a1503']
 };
 const LEVELUP_STYLE_IDS = new Set(LEVELUP_ITEMS.map(i => i.id));
 
@@ -400,6 +440,191 @@ const SHOP_CATS = {
     levelup: { title: 'Level-Up Styles', items: LEVELUP_ITEMS, field: 'levelup_style' },
     wall: { title: 'Wallpapers & Backgrounds', items: WALLPAPER_ITEMS, field: 'wallpaper_pick' }
 };
+
+const SHOP_RARITIES = {
+    common: { label: 'Common', color: '#9ca3af' },
+    uncommon: { label: 'Uncommon', color: '#4ade80' },
+    rare: { label: 'Rare', color: '#38bdf8' },
+    epic: { label: 'Epic', color: '#a855f7' },
+    legendary: { label: 'Legendary', color: '#f59e0b' },
+    mythic: { label: 'Mythic', color: '#fb2a6b' },
+    exclusive: { label: 'ZynkOS Exclusive', color: '#22d3ee' }
+};
+function shopRarityOf(item) {
+    if (item && item.rarity && SHOP_RARITIES[item.rarity]) return item.rarity;
+    const p = Number(item && item.price) || 0;
+    if (p <= 0) return 'common';
+    if (p < 350) return 'uncommon';
+    if (p < 700) return 'rare';
+    if (p < 1000) return 'epic';
+    if (p < 1500) return 'legendary';
+    return 'mythic';
+}
+
+const SHOP_SETS = {
+    graffiti: { name: 'ZynkOS Graffiti', tagline: 'Street art in ZynkOS colors. Tag it, spray it, wear it.', rarity: 'legendary', color: '#ff2d95' },
+    kingdom: { name: 'Kingdom', tagline: 'Royal gold, crimson banners and a crown for your profile.', rarity: 'mythic', color: '#ffd700' }
+};
+
+const SHOP_BUNDLES = [
+    {
+        id: 'graffiti', name: 'ZynkOS Graffiti Set', set: 'graffiti', rarity: 'legendary', price: 4200,
+        desc: 'The full ZynkOS Graffiti collection: frame, name color, chat ink, animated wall and level-up blast.',
+        items: [{ cat: 'frame', id: 'fr-graffiti' }, { cat: 'name', id: 'graffiti' }, { cat: 'text', id: 'graffiti' }, { cat: 'wall', id: 'graffiti' }, { cat: 'levelup', id: 'graffiti' }]
+    },
+    {
+        id: 'kingdom', name: 'Kingdom Royal Bundle', set: 'kingdom', rarity: 'mythic', price: 5200,
+        desc: 'Rule the whole profile: Kingdom Crest frame, crown gold name, royal text, Throne Room wall and coronation level-up.',
+        items: [{ cat: 'frame', id: 'fr-kingdom' }, { cat: 'name', id: 'kingdom' }, { cat: 'text', id: 'kingdom' }, { cat: 'wall', id: 'kingdom' }, { cat: 'levelup', id: 'kingdom' }]
+    },
+    {
+        id: 'royalty', name: 'Royal Collection', set: 'kingdom', rarity: 'legendary', price: 4600,
+        desc: 'Royal Armor frame, Royal Crimson name, Gold Leaf text, Castle Dusk wall and Crown Rise level-up.',
+        items: [{ cat: 'frame', id: 'fr-royalarmor' }, { cat: 'name', id: 'royalred' }, { cat: 'text', id: 'goldleaf' }, { cat: 'wall', id: 'castle' }, { cat: 'levelup', id: 'crownrise' }]
+    },
+    {
+        id: 'branded', name: 'ZynkOS Branded Bundle', rarity: 'exclusive', price: 4900,
+        desc: 'Show the brand: Cyberdeck frame, Holo Shift name, Holo text, ZynkOS Grid wall and Neon level-up.',
+        items: [{ cat: 'frame', id: 'fr-cyberpunk' }, { cat: 'name', id: 'holoshift' }, { cat: 'text', id: 'holotext' }, { cat: 'wall', id: 'zynkgrid' }, { cat: 'levelup', id: 'neon' }]
+    },
+    {
+        id: 'spray', name: 'Spray Yard Bundle', set: 'graffiti', rarity: 'epic', price: 3300,
+        desc: 'Spray Paint Splash frame, Spray Paint name, Spray Mist text, Spray Yard wall and Spray Burst level-up.',
+        items: [{ cat: 'frame', id: 'fr-spray' }, { cat: 'name', id: 'spray' }, { cat: 'text', id: 'spray' }, { cat: 'wall', id: 'sprayyard' }, { cat: 'levelup', id: 'spray' }]
+    }
+];
+
+function bundleOwnedKey(id) { return 'bundle-' + id; }
+function isBundleOwned(bundle) {
+    if (!bundle || !currentUser) return false;
+    const owned = Array.isArray(currentUser.owned_items) ? currentUser.owned_items : [];
+    if (owned.includes(bundleOwnedKey(bundle.id))) return true;
+    return bundle.items.every(it => {
+        const def = SHOP_CATS[it.cat];
+        const item = def ? def.items.find(x => x.id === it.id) : null;
+        return item ? isItemOwned(it.cat, item) : false;
+    });
+}
+function bundleValue(bundle) {
+    return (bundle.items || []).reduce((sum, it) => {
+        const def = SHOP_CATS[it.cat];
+        const item = def ? def.items.find(x => x.id === it.id) : null;
+        return sum + (item ? Number(item.price) || 0 : 0);
+    }, 0);
+}
+
+const CONSUMABLE_ITEMS = [
+    { id: 'xp_boost', name: 'XP Boost', rarity: 'rare', price: 500, icon: '⚡', durationMin: 30, desc: 'Double all XP you earn for 30 minutes. Using another one adds more time.' },
+    { id: 'z_boost', name: 'Z-Credit Boost', rarity: 'epic', price: 650, icon: '💎', durationMin: 30, desc: 'Double all Z-credits you earn for 30 minutes. Using another one adds more time.' },
+    { id: 'streak_freeze', name: 'Streak Freeze', rarity: 'epic', price: 800, icon: '❄️', desc: 'Protects your daily streak. One freeze covers one missed day and is used automatically.' },
+    { id: 'streak_restore', name: 'Streak Restore', rarity: 'legendary', price: 1200, icon: '♻️', desc: 'Brings back your last broken streak. Use it from the Dashboard after a streak breaks.' }
+];
+const DAILY_BOOST_MS = 30 * 60 * 1000;
+const DAILY_STREAK_MILESTONES = [
+    { days: 3, label: 'Spark', z: 300, xp: 100 },
+    { days: 7, label: 'Week Warrior', z: 1000, xp: 350 },
+    { days: 14, label: 'Two Week Titan', z: 2500, xp: 800 },
+    { days: 30, label: 'Monthly Legend', z: 7500, xp: 2000 },
+    { days: 60, label: 'Unstoppable', z: 15000, xp: 4000 },
+    { days: 100, label: 'Century Streak', z: 30000, xp: 8000 }
+];
+const DAILY_CYCLE_REWARDS = [
+    { day: 1, z: 100, xp: 50 },
+    { day: 2, z: 150, xp: 75 },
+    { day: 3, z: 250, xp: 100 },
+    { day: 4, z: 350, xp: 150 },
+    { day: 5, z: 500, xp: 200 },
+    { day: 6, z: 750, xp: 300 },
+    { day: 7, z: 1500, xp: 600 }
+];
+
+function normalizeDailyState(raw) {
+    const s = (raw && typeof raw === 'object') ? raw : {};
+    const items = (s.items && typeof s.items === 'object') ? s.items : {};
+    const out = { last: '', streak: 0, best: 0, savedStreak: 0, broken: false, milestones: {}, items: {}, boostXpUntil: 0, boostZUntil: 0, total: 0 };
+    out.last = typeof s.last === 'string' ? s.last : '';
+    out.streak = Math.max(0, Math.floor(Number(s.streak) || 0));
+    out.best = Math.max(out.streak, Math.ceil(Number(s.best) || 0));
+    out.savedStreak = Math.max(0, Math.floor(Number(s.savedStreak) || 0));
+    out.broken = Boolean(s.broken) && out.savedStreak > 0;
+    out.milestones = (s.milestones && typeof s.milestones === 'object') ? { ...s.milestones } : {};
+    CONSUMABLE_ITEMS.forEach(it => { out.items[it.id] = Math.max(0, Math.floor(Number(items[it.id]) || 0)); });
+    out.boostXpUntil = Math.max(0, Number(s.boostXpUntil) || 0);
+    out.boostZUntil = Math.max(0, Number(s.boostZUntil) || 0);
+    out.total = Math.max(0, Math.floor(Number(s.total) || 0));
+    return out;
+}
+function dayKeyFromDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function parseDayKey(k) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || '');
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+}
+function daysBetweenKeys(a, b) {
+    const da = parseDayKey(a), db = parseDayKey(b);
+    if (!da || !db) return null;
+    return Math.round((db - da) / 86400000);
+}
+function yesterdayKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return dayKeyFromDate(d);
+}
+function dailyState() {
+    if (!currentUser) return normalizeDailyState(null);
+    ensureProgressionFields(currentUser);
+    return currentUser.daily;
+}
+function dailyCycleDay(streak) {
+    return ((Math.max(1, streak) - 1) % DAILY_CYCLE_REWARDS.length) + 1;
+}
+function dailyXpMultiplier() {
+    if (!currentUser) return 1;
+    const d = dailyState();
+    return d.boostXpUntil > Date.now() ? 2 : 1;
+}
+function dailyZMultiplier() {
+    if (!currentUser) return 1;
+    const d = dailyState();
+    return d.boostZUntil > Date.now() ? 2 : 1;
+}
+function addZCredits(amount) {
+    const base = Math.floor(Number(amount) || 0);
+    if (!currentUser || !currentUser.id || base <= 0) return base;
+    const mult = dailyZMultiplier();
+    const gain = Math.floor(base * mult);
+    currentUser.z_credits = Math.max(0, (Number(currentUser.z_credits) || 0) + gain);
+    return gain;
+}
+function dailyStatus() {
+    if (!currentUser) return null;
+    const d = dailyState();
+    const today = todayKey();
+    if (d.last === today) {
+        return { claimedToday: true, streak: d.streak, nextStreak: d.streak + 1, cycleDay: dailyCycleDay(d.streak), missed: 0, willUseFreeze: 0, broken: d.broken, savedStreak: d.savedStreak };
+    }
+    const gap = d.last ? daysBetweenKeys(d.last, today) : null;
+    if (!d.last || gap == null || gap <= 0) {
+        return { claimedToday: false, streak: d.broken ? 0 : d.streak, nextStreak: 1, cycleDay: 1, missed: 0, willUseFreeze: 0, broken: d.broken, savedStreak: d.savedStreak };
+    }
+    if (gap <= 1) {
+        return { claimedToday: false, streak: d.streak, nextStreak: d.streak + 1, cycleDay: dailyCycleDay(d.streak + 1), missed: 0, willUseFreeze: 0, broken: d.broken, savedStreak: d.savedStreak };
+    }
+    const missed = gap - 1;
+    const freezes = d.items.streak_freeze || 0;
+    if (freezes >= missed) {
+        return { claimedToday: false, streak: d.streak, nextStreak: d.streak + 1, cycleDay: dailyCycleDay(d.streak + 1), missed, willUseFreeze: missed, broken: d.broken, savedStreak: d.savedStreak };
+    }
+    if (d.streak > 0) {
+        d.savedStreak = Math.max(d.savedStreak || 0, d.streak);
+        d.best = Math.max(d.best || 0, d.savedStreak);
+        d.broken = true;
+        d.streak = 0;
+    }
+    return { claimedToday: false, streak: 0, nextStreak: 1, cycleDay: 1, missed, willUseFreeze: 0, broken: d.broken, savedStreak: d.savedStreak };
+}
 
 function findItem(id) {
     for (const key of Object.keys(SHOP_CATS)) {
@@ -534,6 +759,7 @@ function ensureProgressionFields(u) {
     u.custom_badges = Array.isArray(u.custom_badges) ? u.custom_badges.filter(k => BADGE_CATALOG.some(b => b.key === k)) : [];
     u.storage_gb = Math.max(20, Math.floor(Number(u.storage_gb) || 20));
     u.quests = normalizeQuestState(u.quests);
+    u.daily = normalizeDailyState(u.daily);
 }
 
 function questProgress(q, st) {
@@ -566,11 +792,18 @@ async function persistProfile() {
         owned_items: currentUser.owned_items,
         quests: currentUser.quests
     };
+    if (currentUser._lastRemoteRewardAt && Date.now() - currentUser._lastRemoteRewardAt < 5000) {
+        delete patch.xp;
+        delete patch.z_credits;
+    }
     try {
         await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
     } catch (_) {  }
     try {
         await sbClient.from('profiles').update({ levelup_style: currentUser.levelup_style }).eq('id', currentUser.id);
+    } catch (_) {  }
+    try {
+        await sbClient.from('profiles').update({ daily: currentUser.daily }).eq('id', currentUser.id);
     } catch (_) {  }
 }
 
@@ -631,9 +864,9 @@ async function claimQuest(id) {
     const claimed = q.kind === 'daily' ? Boolean(st.dc[id]) : Boolean(st.oc[id]);
     if (claimed || prog < q.target) return;
     if (q.kind === 'daily') st.dc[id] = true; else st.oc[id] = true;
-    currentUser.z_credits += q.z;
+    const zGain = addZCredits(q.z);
     playUiTap();
-    triggerNotification('Quest Complete', `${q.name}: +${q.xp} XP, +${q.z} Z-credits`, 'profile');
+    triggerNotification('Quest Complete', `${q.name}: +${q.xp} XP, +${zGain} Z-credits`, 'profile');
     await awardXp(q.xp, q.name);
     logActivity('quest', `Completed quest: ${q.name}`);
     refreshOwnIdentityUI();
@@ -775,7 +1008,10 @@ async function handleLevelUp(fromLevel, toLevel) {
         if (ms.title) topTitle = ms.title;
     }
     if (toLevel >= MAX_LEVEL) lines.push('MAX LEVEL 500 reached!');
-    if (totalZ) currentUser.z_credits += totalZ;
+    if (totalZ) {
+        const zGain = addZCredits(totalZ);
+        if (zGain > totalZ) lines.push(`Z-Credit Boost: +${zGain - totalZ} bonus Z-credits`);
+    }
 
     const st = currentUser.quests;
     QUESTS.filter(q => q.levelQuest).forEach(q => {
@@ -795,16 +1031,18 @@ async function handleLevelUp(fromLevel, toLevel) {
 
 async function awardXp(amount, reason) {
     if (!currentUser || !currentUser.id) return;
-    const add = Math.floor(Number(amount) || 0);
-    if (!add) return;
+    const base = Math.floor(Number(amount) || 0);
+    if (!base) return;
     ensureProgressionFields(currentUser);
+    const mult = dailyXpMultiplier();
+    const add = Math.floor(base * mult);
     const before = levelInfo(currentUser.xp).level;
     currentUser.xp += add;
     const after = levelInfo(currentUser.xp).level;
     if (after > before) {
         await handleLevelUp(before, after);
     } else {
-        showXpToast(`+${add} XP${reason ? ' • ' + reason : ''}`);
+        showXpToast(`+${add} XP${mult > 1 ? ' • 2× Boost' : ''}${reason ? ' • ' + reason : ''}`);
         persistProfile();
     }
 }
@@ -841,6 +1079,8 @@ function onProfileLoaded() {
     }
     ensureProgressionFields(currentUser);
     qEvent('login', 1);
+    if (typeof scheduleDashboardEntry === 'function') scheduleDashboardEntry();
+    if (typeof initUserPresence === 'function') initUserPresence();
     refreshReportsBadge();
     refreshOwnIdentityUI();
     renderProfileAppIfOpen();
@@ -860,6 +1100,7 @@ function switchProfileTab(tab) {
         if (btn) btn.classList.toggle('active', t === tab);
         if (view) view.classList.toggle('hidden', t !== tab);
     });
+    if (typeof onPresenceContextChange === 'function') onPresenceContextChange();
     renderProfileTab();
 }
 
@@ -944,6 +1185,7 @@ function renderMyProfile() {
                 </div>
                 <div class="profile-hero-name"><span class="${nameColorClass(u.name_color)}">${escapeHtml(name)}</span></div>
                 <div class="profile-handle">@${escapeHtml(u.username || 'user')} • ${escapeHtml(u.zynk_email || '')}</div>
+                ${presenceCardHtml(u.id)}
                 <div class="profile-bio" style="margin-bottom:6px;">${u.bio ? escapeHtml(u.bio) : '<span class="mini-note">No bio yet. Add one below.</span>'}</div>
                 <div class="xp-bar"><div class="xp-fill" style="width:${info.pct}%"></div></div>
                 <div class="xp-meta">
@@ -984,6 +1226,7 @@ function renderMyProfile() {
         <div class="settings-group-title">RECENT ACTIVITY</div>
         <div id="id-my-activity"><div class="mini-note">Loading activity...</div></div>
     `;
+    updatePresenceDom();
     fetchOwnCounts();
     fetchOwnActivity();
 }
@@ -1093,6 +1336,9 @@ function isItemOwned(cat, item) {
 
 const SHOP_CAT_TABS = [
     { key: 'all', label: 'All' },
+    { key: 'bundles', label: 'Bundles' },
+    { key: 'sets', label: 'Sets' },
+    { key: 'consumables', label: 'Consumables' },
     { key: 'frame', label: 'Frames' },
     { key: 'name', label: 'Name Colors' },
     { key: 'text', label: 'Chat Text' },
@@ -1166,10 +1412,14 @@ function shopItemHtml(cat, item) {
     else btn = `<button class="shop-btn" onclick="shopAction('${cat}','${item.id}')">Buy • ${item.price} Z</button>`;
     const testBtn = `<button class="shop-btn ghost" onclick="previewCosmetic('${cat}','${item.id}')">Test Look</button>`;
 
-    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''} ${levelLocked && !owned ? 'locked' : ''}">
-        <div class="shop-card-top"><span class="shop-cat-tag">${SHOP_TAG_LABELS[cat] || 'ITEM'}</span>${stateTag}</div>
+    const rarity = shopRarityOf(item);
+    const rar = SHOP_RARITIES[rarity] || SHOP_RARITIES.common;
+    return `<div class="shop-item rar-${rarity} ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''} ${levelLocked && !owned ? 'locked' : ''}" style="--rar:${rar.color};">
+        <div class="shop-rarity-strip"></div>
+        <div class="shop-card-top"><span class="shop-cat-tag">${item.set ? escapeHtml((SHOP_SETS[item.set] || {}).name || 'SET') : (SHOP_TAG_LABELS[cat] || 'ITEM')}</span>${stateTag}</div>
         <div class="shop-preview-box">${preview}</div>
         <div class="shop-name">${escapeHtml(item.name)}</div>
+        <div class="shop-rarity-label" style="color:${rar.color};">${escapeHtml(rar.label)}</div>
         <div class="shop-meta-row">${priceLine}</div>
         <div class="shop-actions">${btn}${testBtn}</div>
     </div>`;
@@ -1185,9 +1435,11 @@ function wallpaperItemHtml(item) {
     else if (owned) btn = `<button class="shop-btn equip" onclick="shopAction('wall','${item.id}')">Use</button>`;
     else if (!canAfford) btn = `<button class="shop-btn" disabled>Buy</button>`;
     else btn = `<button class="shop-btn" onclick="shopAction('wall','${item.id}')">Buy</button>`;
-    return `<div class="wp-card ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''}">
+    const rarity = shopRarityOf(item);
+    const rar = SHOP_RARITIES[rarity] || SHOP_RARITIES.common;
+    return `<div class="wp-card rar-${rarity} ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''}" style="--rar:${rar.color};">
         <div class="wp-preview wp-${item.id}"></div>
-        <span class="wp-fx-tag">${escapeHtml(item.kind.toUpperCase())}</span>
+        <span class="wp-fx-tag">${escapeHtml(item.kind.toUpperCase())} • ${escapeHtml(rar.label)}</span>
         ${equipped ? '<span class="wp-state-badge">Equipped</span>' : (owned ? '<span class="wp-state-badge">Owned</span>' : '')}
         <div class="wp-glass">
             <div class="wp-glass-name">${escapeHtml(item.name)}</div>
@@ -1272,19 +1524,160 @@ function previewCosmetic(cat, id) {
 window.previewCosmetic = previewCosmetic;
 window.closeCosmeticPreview = closeCosmeticPreview;
 
+function featuredItemHtml(cat, item) {
+    const rarity = shopRarityOf(item);
+    const rar = SHOP_RARITIES[rarity] || SHOP_RARITIES.common;
+    const initial = String(currentUser?.display_name || currentUser?.username || 'Z')[0].toUpperCase();
+    let preview = '';
+    const def = SHOP_CATS[cat];
+    const equipped = cat === 'wall'
+        ? ((typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '') === 'wall-' + item.id
+        : Boolean(currentUser && currentUser[def.field] === item.id);
+    const owned = isItemOwned(cat, item);
+    if (cat === 'frame') preview = `<div class="av-preview ${item.id}">${escapeHtml(initial)}</div>`;
+    else if (cat === 'name') preview = `<div class="shop-preview-name ${nameColorClass(item.id)}">Name</div>`;
+    else if (cat === 'text') preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
+    else if (cat === 'levelup') preview = `<div class="lu-shop-preview lu-theme-${item.id}"><span class="lu-shop-kicker">LEVEL UP</span><span class="lu-shop-level">12</span></div>`;
+    else preview = `<div class="wp-preview wp-${item.id}"></div>`;
+    const label = equipped ? 'Equipped' : (owned ? (cat === 'wall' ? 'Use' : 'Equip') : 'Buy • ' + item.price.toLocaleString() + ' Z');
+    const disabled = equipped ? '' : (owned ? '' : (currentUser.z_credits >= item.price ? '' : 'disabled'));
+    const cls = equipped ? 'on' : (owned ? 'equip' : '');
+    return `<div class="feat-card rar-${rarity}" style="--rar:${rar.color};">
+        <div class="feat-preview">${preview}</div>
+        <div class="feat-rar" style="color:${rar.color};">${escapeHtml(rar.label)}</div>
+        <div class="feat-name">${escapeHtml(item.name)}</div>
+        <div class="feat-actions"><button class="shop-btn ${cls}" ${disabled} onclick="shopAction('${cat}','${item.id}')">${escapeHtml(label)}</button><button class="shop-btn ghost" onclick="previewCosmetic('${cat}','${item.id}')">Test</button></div>
+    </div>`;
+}
+
+function bundleCardHtml(b) {
+    const owned = isBundleOwned(b);
+    const value = bundleValue(b);
+    const save = Math.max(0, value - b.price);
+    const canAfford = currentUser && (currentUser.z_credits || 0) >= b.price;
+    const rar = SHOP_RARITIES[b.rarity] || SHOP_RARITIES.common;
+    const initial = String(currentUser?.display_name || currentUser?.username || 'Z')[0].toUpperCase();
+    const previews = b.items.map(it => {
+        const def = SHOP_CATS[it.cat];
+        const item = def ? def.items.find(x => x.id === it.id) : null;
+        if (!item) return '';
+        if (it.cat === 'frame') return `<div class="bundle-thumb"><div class="av-preview ${item.id}" style="width:34px;height:34px;font-size:12px;">${escapeHtml(initial)}</div><span>${escapeHtml(item.name)}</span></div>`;
+        if (it.cat === 'name') return `<div class="bundle-thumb"><div class="bundle-swatch ${nameColorClass(item.id)}">Aa</div><span>${escapeHtml(item.name)}</span></div>`;
+        if (it.cat === 'text') return `<div class="bundle-thumb"><div class="bundle-swatch ${textColorClass(item.id)}">Aa</div><span>${escapeHtml(item.name)}</span></div>`;
+        if (it.cat === 'wall') return `<div class="bundle-thumb"><div class="wp-preview wp-${item.id}" style="width:42px;height:30px;border-radius:8px;"></div><span>${escapeHtml(item.name)}</span></div>`;
+        return `<div class="bundle-thumb"><div class="lu-shop-preview lu-theme-${item.id}" style="width:42px;height:30px;border-radius:8px;"><span class="lu-shop-level" style="font-size:12px;">12</span></div><span>${escapeHtml(item.name)}</span></div>`;
+    }).join('');
+    let btn;
+    if (owned) btn = '<span class="owned-tag">OWNED</span>';
+    else if (!canAfford) btn = `<button class="shop-btn big" disabled>Buy Bundle • ${b.price.toLocaleString()} Z</button><span class="shop-lock-note">Not enough Z-credits</span>`;
+    else btn = `<button class="shop-btn big" onclick="buyBundle('${b.id}')">Buy Bundle • ${b.price.toLocaleString()} Z</button>`;
+    return `<div class="bundle-card rar-${b.rarity} ${owned ? 'owned' : ''}" style="--rar:${rar.color};">
+        <div class="bundle-head">
+            <div class="bundle-kicker">${SHOP_SETS[b.set] ? escapeHtml(SHOP_SETS[b.set].name) + ' SET' : 'BUNDLE'}</div>
+            <div class="bundle-name">${escapeHtml(b.name)}</div>
+            <div class="bundle-rarity" style="color:${rar.color};">${escapeHtml(rar.label)}</div>
+            <div class="bundle-desc">${escapeHtml(b.desc)}</div>
+        </div>
+        <div class="bundle-items">${previews}</div>
+        <div class="bundle-foot">
+            <div class="bundle-price-wrap">${save > 0 ? `<span class="bundle-old">${value.toLocaleString()} Z</span><span class="bundle-save">SAVE ${save.toLocaleString()} Z</span>` : ''}</div>
+            <div class="bundle-actions">${btn}</div>
+        </div>
+    </div>`;
+}
+
+async function buyBundle(id) {
+    if (!currentUser || !currentUser.id) { triggerNotification('Shop', 'Sign in first', 'profile'); return; }
+    const b = SHOP_BUNDLES.find(x => x.id === id);
+    if (!b) return;
+    ensureProgressionFields(currentUser);
+    if (isBundleOwned(b)) { triggerNotification('Shop', 'You already own this bundle.', 'profile'); return; }
+    if ((currentUser.z_credits || 0) < b.price) { triggerNotification('Shop', 'Not enough Z-credits. Complete quests!', 'profile'); return; }
+    const ok = await uiConfirm({ title: b.name, message: `Spend ${b.price.toLocaleString()} Z-credits to unlock all ${b.items.length} items in ${b.name}?`, okText: 'Buy Bundle' });
+    if (!ok) return;
+    playUiTap();
+    currentUser.z_credits -= b.price;
+    b.items.forEach(it => {
+        const key = ownedKey(it.cat, it.id);
+        if (!currentUser.owned_items.includes(key)) currentUser.owned_items.push(key);
+    });
+    const bkey = bundleOwnedKey(b.id);
+    if (!currentUser.owned_items.includes(bkey)) currentUser.owned_items.push(bkey);
+    logActivity('shop', `Bought ${b.name} bundle`);
+    triggerNotification('Shop', `${b.name} unlocked! Open each category to equip it.`, 'profile');
+    persistProfile();
+    qEvent('cosmetic', 1);
+    refreshOwnIdentityUI();
+    renderShopIfOpen();
+    renderProfileAppIfOpen();
+}
+window.buyBundle = buyBundle;
+
+function consumableCardHtml(item) {
+    const d = dailyState();
+    const count = d.items[item.id] || 0;
+    const rar = SHOP_RARITIES[item.rarity] || SHOP_RARITIES.common;
+    const canAfford = currentUser && (currentUser.z_credits || 0) >= item.price;
+    const active = (item.id === 'xp_boost' && d.boostXpUntil > Date.now()) || (item.id === 'z_boost' && d.boostZUntil > Date.now());
+    const btn = !canAfford
+        ? `<button class="shop-btn big" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Not enough Z-credits</span>`
+        : `<button class="shop-btn big" onclick="buyConsumable('${item.id}')">Buy • ${item.price} Z</button>`;
+    return `<div class="consumable-card rar-${item.rarity} ${active ? 'active-boost' : ''}" style="--rar:${rar.color};">
+        <div class="shop-rarity-strip"></div>
+        <div class="cons-top">
+            <div class="cons-icon">${item.icon}</div>
+            <div><div class="cons-name">${escapeHtml(item.name)}</div><div class="shop-rarity-label" style="color:${rar.color};">${escapeHtml(rar.label)}</div></div>
+        </div>
+        <div class="cons-desc">${escapeHtml(item.desc)}</div>
+        <div class="cons-foot"><span class="shop-price">${item.price.toLocaleString()} Z</span>${count ? `<span class="cons-owned">Owned: ${count}</span>` : ''}${active ? '<span class="cons-active">ACTIVE</span>' : ''}</div>
+        <div class="shop-actions">${btn}</div>
+    </div>`;
+}
+
+async function buyConsumable(id) {
+    if (!currentUser || !currentUser.id) { triggerNotification('Shop', 'Sign in first', 'profile'); return; }
+    if (typeof isSiteFeatureEnabled === 'function' && !isSiteFeatureEnabled('shop')) { triggerNotification('Shop', 'The Shop is turned off right now.', 'profile'); return; }
+    const item = CONSUMABLE_ITEMS.find(x => x.id === id);
+    if (!item) return;
+    ensureProgressionFields(currentUser);
+    if ((currentUser.z_credits || 0) < item.price) { triggerNotification('Shop', 'Not enough Z-credits. Complete quests and daily rewards!', 'profile'); return; }
+    const ok = await uiConfirm({ title: item.name, message: `Buy 1 ${item.name} for ${item.price.toLocaleString()} Z-credits?`, okText: 'Buy' });
+    if (!ok) return;
+    playUiTap();
+    currentUser.z_credits -= item.price;
+    currentUser.daily.items[id] = (currentUser.daily.items[id] || 0) + 1;
+    logActivity('shop', `Bought ${item.name}`);
+    triggerNotification('Shop', `${item.name} added. Use it from the Dashboard.`, 'profile');
+    persistProfile();
+    refreshOwnIdentityUI();
+    renderShopIfOpen();
+    renderProfileAppIfOpen();
+    renderDashboardIfOpen();
+}
+window.buyConsumable = buyConsumable;
+
 function renderShop() {
     const hosts = ['id-shop-root', 'cosmetics-root'].map(id => document.getElementById(id)).filter(Boolean);
     if (!hosts.length) return;
     updateBalanceLabels();
     hosts.forEach(root => {
         if (!currentUser || !currentUser.id) {
-            root.innerHTML = signInPromptHtml('Buy frames, username colors, chat text colors and animated wallpapers with Z-credits.');
+            root.innerHTML = signInPromptHtml('Buy frames, username colors, chat text colors, sets, bundles and animated wallpapers with Z-credits.');
+            return;
+        }
+        if (typeof isSiteFeatureEnabled === 'function' && !isSiteFeatureEnabled('shop')) {
+            root.innerHTML = '<div class="glass-card"><p class="dim-text">The Cosmetics Shop is turned off by the site settings right now. Check back later.</p></div>';
             return;
         }
         ensureProgressionFields(currentUser);
         const uid = root.id;
         const q = shopState.query.trim().toLowerCase();
-        const catsSel = shopState.tab === 'all' ? ['frame', 'name', 'text', 'levelup', 'wall'] : [shopState.tab];
+        const tab = shopState.tab;
+        const showBundles = (tab === 'all' || tab === 'bundles') && !shopState.ownedOnly;
+        const showFeatured = tab === 'all' && !q && !shopState.ownedOnly;
+        const isSets = tab === 'sets';
+        const showConsumables = (tab === 'all' || tab === 'consumables') && !shopState.ownedOnly;
+        const catsSel = (tab === 'all' || tab === 'sets') ? ['frame', 'name', 'text', 'levelup', 'wall'] : (['frame', 'name', 'text', 'levelup', 'wall'].includes(tab) ? [tab] : []);
         const curWall = (typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '';
         let ownedTotal = 0;
         let shownTotal = 0;
@@ -1292,13 +1685,52 @@ function renderShop() {
         Object.keys(SHOP_CATS).forEach(cat => {
             SHOP_CATS[cat].items.forEach(it => { if (isItemOwned(cat, it)) ownedTotal++; });
         });
+
+        let bundlesHtml = '';
+        if (showBundles) {
+            const bundles = SHOP_BUNDLES.filter(b => !q || b.name.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q) || (SHOP_SETS[b.set] && SHOP_SETS[b.set].name.toLowerCase().includes(q)));
+            if (bundles.length) {
+                bundlesHtml = `<div class="shop-section-head"><span class="shop-section-title">Bundles &amp; Sets</span><span class="shop-section-count">${bundles.length} bundle${bundles.length === 1 ? '' : 's'}</span></div>
+                    <div class="bundle-grid">${bundles.map(bundleCardHtml).join('')}</div>`;
+            }
+        }
+
+        let consumablesHtml = '';
+        if (showConsumables) {
+            const cons = CONSUMABLE_ITEMS.filter(it => !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || ('consumable boost'.includes(q)));
+            if (cons.length) {
+                shownTotal += cons.length;
+                totalPrice += cons.reduce((sum, it) => sum + it.price, 0);
+                consumablesHtml = `<div class="shop-section-head"><span class="shop-section-title">Consumables</span><span class="shop-section-count">${cons.length} item${cons.length === 1 ? '' : 's'}</span></div>
+                    <div class="shop-section-note">Boosts double what you earn. Freezes save a missed day automatically. Use them from the Dashboard.</div>
+                    <div class="consumable-grid">${cons.map(consumableCardHtml).join('')}</div>`;
+            }
+        }
+
+        let featuredHtml = '';
+        if (showFeatured) {
+            const feat = [];
+            Object.keys(SHOP_CATS).forEach(cat => {
+                SHOP_CATS[cat].items.forEach(item => {
+                    const r = shopRarityOf(item);
+                    if (item.price > 0 && (r === 'legendary' || r === 'mythic' || r === 'exclusive')) feat.push({ cat, item, price: item.price });
+                });
+            });
+            feat.sort((a, b) => b.price - a.price);
+            const picks = feat.slice(0, 8);
+            if (picks.length) {
+                featuredHtml = `<div class="shop-section-head"><span class="shop-section-title">Featured Today</span><span class="shop-section-count">Top tier</span></div>
+                    <div class="feat-scroll">${picks.map(x => featuredItemHtml(x.cat, x.item)).join('')}</div>`;
+            }
+        }
+
         let sections = '';
         catsSel.forEach(cat => {
             const def = SHOP_CATS[cat];
             const isWall = cat === 'wall';
             const items = def.items
                 .map(item => ({ item, owned: isItemOwned(cat, item), equipped: isWall ? curWall === 'wall-' + item.id : currentUser[def.field] === item.id }))
-                .filter(x => (!q || x.item.name.toLowerCase().includes(q) || def.title.toLowerCase().includes(q)) && (!shopState.ownedOnly || x.owned || x.item.price === 0))
+                .filter(x => (!q || x.item.name.toLowerCase().includes(q) || def.title.toLowerCase().includes(q) || (x.item.set && (SHOP_SETS[x.item.set] || {}).name.toLowerCase().includes(q))) && (!isSets || Boolean(x.item.set)) && (!shopState.ownedOnly || x.owned || x.item.price === 0))
                 .sort(shopSortCmp);
             if (!items.length) return;
             shownTotal += items.length;
@@ -1315,11 +1747,11 @@ function renderShop() {
         const sortOpts = SHOP_SORTS.map(s => `<option value="${s.key}" ${shopState.sort === s.key ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
         const tabBtns = SHOP_CAT_TABS.map(t => `<button class="shop-tab ${shopState.tab === t.key ? 'active' : ''}" onclick="setShopTab('${t.key}')">${escapeHtml(t.label)}</button>`).join('');
         root.innerHTML = `
-            <div class="shop-hero">
+            <div class="shop-hero shop-hero-v2">
                 <div class="shop-hero-text">
-                    <div class="shop-hero-kicker">ZYNKCOSMETICS</div>
+                    <div class="shop-hero-kicker">ZYNKCOSMETICS • ITEM SHOP</div>
                     <div class="shop-hero-title">Cosmetics Shop</div>
-                    <div class="shop-hero-sub">Earn Z-credits from quests, levels and the arcade. Pick a look, equip it, and show it everywhere.</div>
+                    <div class="shop-hero-sub">Earn Z-credits from quests, levels and the arcade. Grab a set or a bundle, equip it, and show it everywhere.</div>
                 </div>
                 <div class="shop-hero-stats">
                     <div><b>${currentUser.z_credits}</b><span>Z-credits</span></div>
@@ -1327,7 +1759,7 @@ function renderShop() {
                 </div>
             </div>
             <div class="shop-toolbar">
-                <div class="shop-search-wrap"><i class="fi fi-rr-search"></i><input class="ios-input shop-search" id="${uid}-search" placeholder="Search cosmetics..." value="${escapeHtml(shopState.query)}" oninput="setShopQuery(this.value, '${uid}')" autocomplete="off"></div>
+                <div class="shop-search-wrap"><i class="fi fi-rr-search"></i><input class="ios-input shop-search" id="${uid}-search" placeholder="Search cosmetics, sets and bundles..." value="${escapeHtml(shopState.query)}" oninput="setShopQuery(this.value, '${uid}')" autocomplete="off"></div>
                 <div class="shop-sort-row">
                     <label class="shop-sort-label" for="${uid}-sort">Sort by</label>
                     <select class="ios-input shop-sort" id="${uid}-sort" onchange="setShopSort(this.value)">${sortOpts}</select>
@@ -1335,7 +1767,7 @@ function renderShop() {
                 </div>
                 <div class="shop-tabs">${tabBtns}</div>
             </div>
-            ${sections || '<div class="glass-card"><p class="dim-text">No cosmetics match your search. Try another word or pick All.</p></div>'}
+            ${featuredHtml}${bundlesHtml}${consumablesHtml}${sections || ((bundlesHtml || consumablesHtml) ? '' : '<div class="glass-card"><p class="dim-text">No cosmetics match your search. Try another word or pick All.</p></div>')}
             <div class="shop-foot-note">Showing ${shownTotal} item${shownTotal === 1 ? '' : 's'} worth ${totalPrice.toLocaleString()} Z • ${ownedTotal} owned in total</div>
         `;
     });
@@ -1424,6 +1856,7 @@ async function openUserProfile(userId) {
     let prof = null;
     if (typeof sbClient !== 'undefined' && sbClient) {
         const colSets = [
+            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, custom_badges, created_at, presence_status, presence_activity, presence_updated_at',
             'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, custom_badges, created_at',
             'id, username, display_name, bio, avatar_preset, custom_badges, created_at',
             'id, username, display_name, bio, avatar_preset, created_at',
@@ -1444,6 +1877,7 @@ async function openUserProfile(userId) {
         body.innerHTML = '<div class="modal-body-pad"><p class="dim-text">This profile could not be found.</p><button class="ios-btn secondary" onclick="closeProfileModal()">Close</button></div>';
         return;
     }
+    rememberPresenceFallback(prof.id || userId, prof);
     const safe = (p, fallback) => Promise.resolve(p).then(r => (r && !r.error) ? r : fallback).catch(() => fallback);
     let results = [{ count: 0 }, { count: 0 }, { count: 0 }, { data: null }, { data: null }, { data: [] }];
     if (typeof sbClient !== 'undefined' && sbClient) {
@@ -1473,7 +1907,10 @@ async function openUserProfile(userId) {
                 role: ROLE_INFO[prof.role] ? prof.role : 'member',
                 xp: Number(prof.xp) || 0,
                 custom_badges: Array.isArray(prof.custom_badges) ? prof.custom_badges : [],
-                created_at: prof.created_at || null
+                created_at: prof.created_at || null,
+                presence_status: prof.presence_status || '',
+                presence_activity: prof.presence_activity || '',
+                presence_updated_at: prof.presence_updated_at || null
             },
             followers: (followersRes && followersRes.count) || 0,
             following: (followingRes && followingRes.count) || 0,
@@ -1551,6 +1988,7 @@ function renderProfileModal() {
             </div>
             <div class="profile-hero-name"><span class="${nameColorClass(p.name_color)}">${escapeHtml(name)}</span></div>
             <div class="profile-handle">@${escapeHtml(p.username || 'user')}${joined ? ` • Joined ${escapeHtml(joined)}` : ''}</div>
+            ${presenceCardHtml(p.id)}
             <div class="profile-bio">${p.bio ? escapeHtml(p.bio) : '<span class="mini-note">This user has no bio yet.</span>'}</div>
             <div class="xp-bar"><div class="xp-fill" style="width:${info.pct}%"></div></div>
             <div class="xp-meta">
@@ -1569,6 +2007,7 @@ function renderProfileModal() {
             <div class="section-title">ACTIVITY</div>
             ${activityHtml(d.activity)}
         </div>`;
+    updatePresenceDom();
 }
 
 function openUserDmFromModal(userId) {
@@ -1689,6 +2128,35 @@ let reportsChannel = null;
 let reportsBadgeCount = 0;
 let pendingReport = null;
 
+let auditLocalFallback = [];
+function logAudit(action, details) {
+    const entry = {
+        id: 'local-' + Date.now(),
+        actor_name: (currentUser && (currentUser.display_name || currentUser.username)) || 'Founder',
+        action: String(action || 'action').slice(0, 60),
+        details: String(details || '').slice(0, 240),
+        created_at: new Date().toISOString(),
+        local: true
+    };
+    try {
+        auditLocalFallback.unshift(entry);
+        auditLocalFallback = auditLocalFallback.slice(0, 100);
+    } catch (_) {}
+    try {
+        if (typeof sbClient !== 'undefined' && sbClient && currentUser && currentUser.id) {
+            sbClient.from('audit_logs').insert({
+                actor_id: currentUser.id,
+                actor_name: entry.actor_name,
+                action: entry.action,
+                details: entry.details
+            }).then(({ error }) => {
+                if (error) { try { console.warn('Audit log not saved. Run the latest SQL patch.', error.message); } catch (_) {} }
+            }).catch(() => {});
+        }
+    } catch (_) {}
+}
+window.logAudit = logAudit;
+
 function canUseAdminPanel() {
     return Boolean(typeof currentUser !== 'undefined' && currentUser && currentUser.id && currentUser.role === 'owner');
 }
@@ -1745,7 +2213,7 @@ function updatePrivilegedEntries() {
 function switchAdminTab(tab) {
     playUiTap();
     adminTab = tab;
-    ['overview', 'users', 'updatelog'].forEach(t => {
+    ['overview', 'users', 'updatelog', 'release', 'settings', 'credits', 'audit'].forEach(t => {
         const btn = document.getElementById('admin-tab-' + t);
         const view = document.getElementById('admin-view-' + t);
         if (btn) btn.classList.toggle('active', t === tab);
@@ -1769,6 +2237,14 @@ function renderAdminTab() {
         else renderAdminUsers();
     } else if (adminTab === 'updatelog') {
         renderAdminUpdateLog();
+    } else if (adminTab === 'release') {
+        renderAdminRelease();
+    } else if (adminTab === 'settings') {
+        renderAdminSiteSettings();
+    } else if (adminTab === 'credits') {
+        renderAdminCredits();
+    } else if (adminTab === 'audit') {
+        renderAdminAudit();
     } else {
         renderAdminOverview();
     }
@@ -1802,10 +2278,14 @@ async function renderAdminOverview() {
             <div class="glass-list">
                 <button class="list-row" onclick="switchAdminTab('users')"><span class="row-left">Manage Users</span><span class="row-arrow">XP, Z-credits, items, roles ›</span></button>
                 <button class="list-row" onclick="switchAdminTab('updatelog')"><span class="row-left">Update Log &amp; Version</span><span class="row-arrow">Post changes, set version ›</span></button>
+                <button class="list-row" onclick="switchAdminTab('release')"><span class="row-left">Release Update</span><span class="row-arrow">Push to everyone, notify refresh ›</span></button>
+                <button class="list-row" onclick="switchAdminTab('settings')"><span class="row-left">Site Settings</span><span class="row-arrow">Channels, DMs, shop ›</span></button>
+                <button class="list-row" onclick="switchAdminTab('credits')"><span class="row-left">Credits Page</span><span class="row-arrow">Add people, photos, profile links ›</span></button>
+                <button class="list-row" onclick="switchAdminTab('audit')"><span class="row-left">Audit Log</span><span class="row-arrow">Who did what ›</span></button>
                 <button class="list-row" onclick="openApp('reports')"><span class="row-left">Open Staff Desk</span><span class="row-arrow">Reports, mute, ban ›</span></button>
             </div>
             <div class="settings-group-title">FOUNDER POWERS</div>
-            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user. They get it right away.<br>• Grant frames, username colors, chat text colors and level-up styles.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Increase or lower any user's zCloud storage.<br>• Add or remove profile badges for any user.<br>• Reset a user's quests.<br>• Add update log entries and change the version shown on the site.<br>• Handle reports, temp or perma mute, temp or perma ban and warnings in the Staff Desk.</p></div>
+            <div class="glass-card"><p class="dim-text" style="text-align:left;line-height:1.7;">• Give or take XP and Z-credits for any user. They get it right away.<br>• Grant frames, username colors, chat text colors and level-up styles.<br>• Set any role (Admin, Mod, Jr Mod, Beta Tester, Member).<br>• Increase or lower any user's zCloud storage.<br>• Add or remove profile badges for any user.<br>• Reset a user's quests.<br>• Add update log entries and change the version shown on the site.<br>• Release updates so everyone gets a Refresh to Update prompt.<br>• Change site settings like channels, DMs and the shop.<br>• Edit the Credits page and link people's profiles.<br>• Read the audit log.<br>• Handle reports, temp or perma mute, temp or perma ban and warnings in the Staff Desk.</p></div>
         `;
     } catch (_) {
         root.innerHTML = '<div class="glass-card"><p class="dim-text">Could not load the overview. Run the latest SQL script first.</p></div>';
@@ -1918,12 +2398,12 @@ function adminUserPanelHtml(u) {
         <select class="ios-input" id="admin-item-select">${itemOptions.map(o => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join('')}</select>
         <button class="ios-btn secondary full" onclick="adminGrantItem('${u.id}')">Grant Item</button>
         <div class="settings-group-title" style="margin:4px 0 0;">ZCLOUD STORAGE</div>
-        <div class="mini-note">Current plan: <b>${Number(u.storage_gb) || 20} GB</b>. Raise or lower the limit for this user. It saves to their account.</div>
+        <div class="mini-note">Current plan: <b>${formatStorageSize(Number(u.storage_gb) || 20)}</b>. Raise or lower the limit for this user. It saves to their account.</div>
         <div class="admin-storage-row">
             <input type="number" class="ios-input" id="admin-storage-gb" min="20" max="102400" step="10" value="${Number(u.storage_gb) || 20}">
-            <button class="ios-btn secondary" onclick="adminSetStorage('${u.id}')">Set GB</button>
+            <button class="ios-btn secondary" onclick="adminSetStorage('${u.id}')">Set (GB)</button>
         </div>
-        <div class="admin-gb-presets">${[20, 50, 100, 250, 500, 1024, 2048].map(g => `<button onclick="adminQuickStorage('${u.id}', ${g})">${g >= 1024 ? (g / 1024) + ' TB' : g + ' GB'}</button>`).join('')}</div>
+        <div class="admin-gb-presets">${[20, 50, 100, 250, 500, 1024, 2048, 3072, 5120, 10240].map(g => `<button onclick="adminQuickStorage('${u.id}', ${g})">${formatStorageSize(g)}</button>`).join('')}</div>
         <div class="settings-group-title" style="margin:4px 0 0;">BADGES</div>
         <div class="mini-note">Tap a badge to add or remove it. Changes show on the user's profile.</div>
         <div class="admin-badge-grid">${BADGE_CATALOG.map(b => {
@@ -1971,7 +2451,8 @@ async function adminSetStorage(targetId, gbOverride) {
     } else {
         sendProfileEvent(targetId, { kind: 'founder', storage_gb: gb });
     }
-    triggerNotification('Admin Panel', `Storage set to ${gb} GB.`, 'admin');
+                logAudit('Storage', `Set storage for ${u ? '@' + u.username : targetId} to ${formatStorageSize(gb)}`);
+    triggerNotification('Admin Panel', `Storage set to ${formatStorageSize(gb)}.`, 'admin');
     renderAdminUsers();
 }
 
@@ -1982,7 +2463,11 @@ async function adminToggleBadge(targetId, key) {
     const def = BADGE_CATALOG.find(b => b.key === key);
     if (!def) return;
     const u = adminUsersCache.find(x => x.id === targetId);
-    const cur = Array.isArray(u?.custom_badges) ? u.custom_badges.slice() : [];
+    let cur = Array.isArray(u?.custom_badges) ? u.custom_badges.slice() : [];
+    try {
+        const fresh = await sbClient.from('profiles').select('custom_badges').eq('id', targetId).maybeSingle();
+        if (!fresh.error && fresh.data && Array.isArray(fresh.data.custom_badges)) cur = fresh.data.custom_badges.slice();
+    } catch (_) {}
     const has = cur.includes(key);
     const next = has ? cur.filter(k => k !== key) : cur.concat([key]);
     playUiTap();
@@ -2009,7 +2494,9 @@ async function adminToggleBadge(targetId, key) {
         if (typeof renderProfileAppIfOpen === 'function') renderProfileAppIfOpen();
     } else {
         sendProfileEvent(targetId, { kind: 'founder', custom_badges: next });
+        refreshCachedUserProfile(targetId, { custom_badges: next });
     }
+    logAudit('Badges', `${def.label} ${has ? 'removed from' : 'added to'} ${u ? '@' + u.username : targetId}`);
     triggerNotification('Admin Panel', `${def.label} ${has ? 'removed' : 'added'}.`, 'admin');
     renderAdminUsers();
 }
@@ -2058,6 +2545,7 @@ async function adminGive(targetId) {
     } else {
         sendProfileEvent(targetId, { kind: 'founder', xp: nextXp, z_credits: nextZ });
     }
+    logAudit('Give rewards', `Gave ${xp} XP and ${z} Z-credits to ${u ? '@' + u.username : targetId}`);
     triggerNotification('Admin Panel', `Gave ${xp} XP and ${z} Z-credits.`, 'admin');
     renderAdminUsers();
 }
@@ -2082,6 +2570,7 @@ async function adminGrantItem(targetId) {
         sendProfileEvent(targetId, { kind: 'founder', owned_items: data });
     }
     const it = findItem(itemKey);
+    logAudit('Grant item', `Granted ${it ? it.name : itemKey} to ${u ? '@' + u.username : targetId}`);
     triggerNotification('Admin Panel', `Granted ${it ? it.name : itemKey} to the user.`, 'admin');
     renderAdminUsers();
 }
@@ -2106,6 +2595,7 @@ async function adminSetRole(targetId) {
         if (du) du.role = role;
     }
     if (targetId !== currentUser.id) sendProfileEvent(targetId, { kind: 'founder', role });
+    logAudit('Set role', `Set ${u ? '@' + u.username : targetId} to ${ROLE_INFO[role].label}`);
     triggerNotification('Admin Panel', `Role set to ${ROLE_INFO[role].label}.`, 'admin');
     renderAdminUsers();
 }
@@ -2125,6 +2615,7 @@ async function adminResetQuests(targetId) {
         refreshOwnIdentityUI();
         renderQuestsIfOpen();
     }
+    logAudit('Reset quests', `Cleared quest progress for ${targetId}`);
     triggerNotification('Admin Panel', 'Quest progress cleared.', 'admin');
     renderAdminUsers();
 }
@@ -2179,6 +2670,7 @@ async function adminSaveSiteVersion() {
         return;
     }
     if (typeof renderAboutDevice === 'function') renderAboutDevice();
+    logAudit('Site version', 'Changed site version to ' + (input ? input.value : ''));
     triggerNotification('Admin Panel', 'Site version saved for all users.', 'admin');
     renderAdminUpdateLog();
 }
@@ -2197,6 +2689,7 @@ async function adminAddLogEntry() {
         triggerNotification('Admin Panel', r.message || 'Could not add the entry.', 'admin');
         return;
     }
+    logAudit('Update log', 'Added entry: ' + title);
     triggerNotification('Admin Panel', r.shared ? 'Update log entry added for all users.' : ('Entry saved on this device only. ' + (r.message || 'Run the latest supabase-setup.sql in Supabase.')), 'admin');
     renderAdminUpdateLog();
 }
@@ -2207,8 +2700,339 @@ async function adminRemoveLogEntry(id) {
     if (!U) return;
     playUiTap();
     const r = await U.removeEntry(id);
+    logAudit('Update log', 'Removed entry ' + id);
     triggerNotification('Admin Panel', r.shared ? 'Entry removed for all users.' : ('Entry removed on this device only. ' + (r.message || '')), 'admin');
     renderAdminUpdateLog();
+}
+
+function adminNextVersionGuess(v) {
+    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || ''));
+    if (!m) return String(v || '2.9.1');
+    return m[1] + '.' + m[2] + '.' + (Number(m[3]) + 1);
+}
+
+async function renderAdminRelease() {
+    const root = document.getElementById('admin-release-root');
+    if (!root || !canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) { root.innerHTML = '<div class="glass-card"><p class="dim-text">Update tools are not ready. Refresh the app and try again.</p></div>'; return; }
+    if (typeof U.refresh === 'function') { try { await U.refresh(); } catch (_) {} }
+    const current = U.version;
+    const rel = U.release || null;
+    let pending = null;
+    try { pending = JSON.parse(localStorage.getItem('zynkos_release_pending') || 'null'); } catch (_) {}
+    const fmt = (iso) => { try { return new Date(iso).toLocaleString(); } catch (_) { return ''; } };
+    root.innerHTML = `
+        <div class="glass-card release-hero" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 6px;">RELEASE GATE</div>
+            <p class="dim-text" style="line-height:1.7;">GitHub commits no longer change the live site for signed-in users right away. The service worker keeps the last released build. When every file is ready, hit <b>Release Update</b>. It bumps the version, writes the update log, and everyone signed in gets a glass prompt and a <b>Refresh to Update</b> banner.</p>
+            <div class="release-meta">
+                <div><span>Live version</span><b>ZynkOS ${escapeHtml(current)}</b></div>
+                <div><span>Last release</span><b>${rel && rel.at ? escapeHtml(fmt(rel.at)) : 'Not released yet'}</b></div>
+            </div>
+            ${pending ? `<div class="release-pending"><i class="fi fi-rr-bell"></i> This device has a pending update: <b>ZynkOS ${escapeHtml(pending.version || '')}</b>. <button class="ios-link-btn" onclick="applySiteRelease()">Refresh now</button></div>` : ''}
+        </div>
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 8px;">RELEASE A NEW UPDATE</div>
+            <div class="admin-log-form">
+                <input class="ios-input" id="admin-release-version" placeholder="New version (e.g. ${escapeHtml(adminNextVersionGuess(current))})" value="${escapeHtml(current)}" maxlength="12" autocomplete="off">
+                <input class="ios-input" id="admin-release-title" placeholder="Release title (e.g. ZynkOS 2.9.1 update)" maxlength="80" autocomplete="off">
+                <textarea class="ios-input ios-textarea" id="admin-release-notes" placeholder="What should everyone know? This shows in the refresh prompt and the update log." maxlength="900" style="min-height:96px;"></textarea>
+                <label class="release-check"><input type="checkbox" id="admin-release-log" checked> Also add this to the Update Log</label>
+                <button class="ios-btn full" onclick="adminReleaseUpdate()"><i class="fi fi-rr-rocket"></i> Release Update</button>
+                <div class="mini-note">Everyone signed in gets a prompt right away. Anyone who is offline gets it on their next open. If the latest SQL patch is not run yet, the release cannot save.</div>
+            </div>
+        </div>
+        <div class="glass-card" style="text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 8px;">RE-SEND REFRESH PROMPT</div>
+            <p class="dim-text" style="margin-bottom:10px;">Send the Refresh to Update prompt again for the current release. Good if someone missed it.</p>
+            <button class="ios-btn secondary full" onclick="adminResendReleasePrompt()"><i class="fi fi-rr-bell"></i> Notify Everyone to Refresh</button>
+        </div>`;
+}
+
+async function adminReleaseUpdate() {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    const version = (document.getElementById('admin-release-version')?.value || '').trim();
+    const title = (document.getElementById('admin-release-title')?.value || '').trim();
+    const notes = (document.getElementById('admin-release-notes')?.value || '').trim();
+    const logEntry = Boolean(document.getElementById('admin-release-log')?.checked);
+    if (!version) { triggerNotification('Release', 'Enter the new version first.', 'admin'); return; }
+    const ok = await uiConfirm({ title: 'Release Update', message: `Release ZynkOS ${version} to everyone now? Everyone signed in will get a Refresh to Update prompt.`, okText: 'Release Update' });
+    if (!ok) return;
+    playUiTap();
+    const r = await U.releaseUpdate({ version: version, title: title, notes: notes, logEntry: logEntry });
+    if (!r.ok) {
+        triggerNotification('Release', r.message || 'Could not release the update.', 'admin');
+        return;
+    }
+    logAudit('Release update', `Released ZynkOS ${version}`);
+    triggerNotification('Release', `ZynkOS ${version} released. Everyone was notified to refresh.`, 'admin');
+    renderAdminRelease();
+}
+
+async function adminResendReleasePrompt() {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    const rel = U.release || { id: U.version + '-manual-' + Date.now(), version: U.version, title: 'ZynkOS ' + U.version + ' is ready', notes: 'Refresh to load the newest build.', at: new Date().toISOString() };
+    const info = Object.assign({}, rel, { id: rel.id || (U.version + '-manual-' + Date.now()) });
+    playUiTap();
+    try { if (typeof U.notifyRelease === 'function') await U.notifyRelease(info); } catch (_) {}
+    logAudit('Release prompt', `Re-sent refresh prompt for ZynkOS ${info.version || U.version}`);
+    triggerNotification('Release', 'Sent the Refresh to Update prompt to everyone signed in.', 'admin');
+}
+
+async function renderAdminSiteSettings() {
+    const root = document.getElementById('admin-settings-root');
+    if (!root || !canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) { root.innerHTML = '<div class="glass-card"><p class="dim-text">Settings are not ready. Refresh and try again.</p></div>'; return; }
+    const st = U.settings || {};
+    const ch = st.channels || {};
+    const toggle = (id, label, desc, on) => `<button class="list-row admin-setting-row" onclick="adminToggleSetting('${id}')"><span class="row-left"><span><b style="font-weight:600;">${label}</b><br><span class="mini-note">${desc}</span></span></span><span class="toggle-pill ${on ? 'on' : ''}"></span></button>`;
+    root.innerHTML = `
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 6px;">SITE SETTINGS</div>
+            <p class="dim-text" style="line-height:1.7;">These settings apply to every account right away after you save. Turn a channel off and it hides from the chat list and stops new messages. DMs and the Cosmetics Shop can also be switched off.</p>
+        </div>
+        <div class="settings-group-title">PUBLIC CHANNELS</div>
+        <div class="glass-list">
+            ${toggle('ch:announcements', '# announcements', 'Staff announcements channel', ch.announcements !== false)}
+            ${toggle('ch:general', '# general', 'Main public chat channel', ch.general !== false)}
+            ${toggle('ch:off-topic', '# off-topic', 'Random talk channel', ch['off-topic'] !== false)}
+        </div>
+        <div class="settings-group-title">FEATURES</div>
+        <div class="glass-list">
+            ${toggle('dms', 'Direct Messages', 'Let people send private DMs', st.dms !== false)}
+            ${toggle('shop', 'Cosmetics Shop', 'Show and sell cosmetics in the shop', st.shop !== false)}
+            ${toggle('mail', 'ZynkMail', 'Mail sending label for the site', st.mail !== false)}
+        </div>
+        <button class="ios-btn full" style="margin-top:14px;" onclick="adminSaveSiteSettings()"><i class="fi fi-rr-check"></i> Save Site Settings</button>
+        <div class="mini-note" style="margin-top:10px;text-align:left;">Saved settings reach every signed-in user right away, and everyone else on next load.</div>`;
+}
+
+let adminSettingsDraft = null;
+async function adminToggleSetting(key) {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    if (!adminSettingsDraft) {
+        const st = U.settings || {};
+        adminSettingsDraft = { channels: Object.assign({}, st.channels || {}), dms: st.dms !== false, shop: st.shop !== false, mail: st.mail !== false };
+    }
+    playUiTap();
+    if (key.startsWith('ch:')) {
+        const c = key.slice(3);
+        adminSettingsDraft.channels[c] = adminSettingsDraft.channels[c] === false;
+    } else {
+        adminSettingsDraft[key] = adminSettingsDraft[key] === false;
+    }
+    renderAdminSettingsDraft();
+}
+function renderAdminSettingsDraft() {
+    const root = document.getElementById('admin-settings-root');
+    if (!root || !adminSettingsDraft) return;
+    const st = adminSettingsDraft;
+    const ch = st.channels;
+    const pill = (on) => `<span class="toggle-pill ${on ? 'on' : ''}"></span>`;
+    root.querySelectorAll('.admin-setting-row').forEach(btn => {
+        const id = btn.getAttribute('onclick') || '';
+        let on = false;
+        if (id.includes("'ch:announcements'")) on = ch.announcements !== false;
+        else if (id.includes("'ch:general'")) on = ch.general !== false;
+        else if (id.includes("'ch:off-topic'")) on = ch['off-topic'] !== false;
+        else if (id.includes("'dms'")) on = st.dms !== false;
+        else if (id.includes("'shop'")) on = st.shop !== false;
+        else if (id.includes("'mail'")) on = st.mail !== false;
+        const t = btn.querySelector('.toggle-pill');
+        if (t) t.className = 'toggle-pill' + (on ? ' on' : '');
+    });
+}
+async function adminSaveSiteSettings() {
+    if (!canUseAdminPanel()) return;
+    const U = window.ZynkUpdates;
+    if (!U) return;
+    playUiTap();
+    const st = adminSettingsDraft || U.settings || {};
+    const r = await U.saveSettings(st);
+    if (!r.ok) { triggerNotification('Site Settings', r.message || 'Could not save settings.', 'admin'); return; }
+    adminSettingsDraft = null;
+    logAudit('Site settings', 'Updated site settings');
+    triggerNotification('Site Settings', 'Saved for everyone.', 'admin');
+    renderAdminSiteSettings();
+}
+
+let adminCreditImageData = '';
+let adminEditingCreditId = null;
+async function renderAdminCredits() {
+    const root = document.getElementById('admin-credits-root');
+    if (!root || !canUseAdminPanel()) return;
+    let rows = [];
+    let loadErr = '';
+    try {
+        if (typeof sbClient !== 'undefined' && sbClient) {
+            const r = await sbClient.from('site_credits').select('id, name, role_text, description, image_url, profile_user_id, profile_username, sort_order').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+            if (!r.error) rows = Array.isArray(r.data) ? r.data : [];
+            else loadErr = r.error.message || '';
+        }
+    } catch (e) { loadErr = (e && e.message) || ''; }
+    const editing = adminEditingCreditId ? rows.find(x => x.id === adminEditingCreditId) : null;
+    const ev = editing || {};
+    const imgHtml = adminCreditImageData ? `<img class="credit-img" src="${adminCreditImageData}" alt="Credit photo">` : (ev.image_url ? `<img class="credit-img" src="${escapeHtml(ev.image_url)}" alt="Credit photo">` : '<div class="credit-img credit-img-fallback">?</div>');
+    root.innerHTML = `
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 6px;">${editing ? 'EDIT CREDIT' : 'ADD A PERSON TO THE CREDITS PAGE'}</div>
+            <div class="credit-form">
+                <div class="credit-img-preview" id="admin-credit-img-preview">${imgHtml}</div>
+                <input class="ios-input" id="admin-credit-name" placeholder="Name" maxlength="60" value="${escapeHtml(ev.name || '')}" autocomplete="off">
+                <input class="ios-input" id="admin-credit-role" placeholder="Role (e.g. Main Developer)" maxlength="60" value="${escapeHtml(ev.role_text || '')}" autocomplete="off">
+                <textarea class="ios-input ios-textarea" id="admin-credit-desc" placeholder="What did they do? (description)" maxlength="400" style="min-height:80px;">${escapeHtml(ev.description || '')}</textarea>
+                <input class="ios-input" id="admin-credit-username" placeholder="Link profile (ZynkOS username, optional)" maxlength="40" value="${escapeHtml(ev.profile_username || '')}" autocomplete="off">
+                <label class="ios-btn secondary full" style="cursor:pointer;"><i class="fi fi-rr-upload"></i> Upload Photo<input type="file" id="admin-credit-img-file" accept="image/*" class="hidden" onchange="adminCreditImageFile(event)"></label>
+                <div class="admin-form-row">
+                    <button class="ios-btn" onclick="adminSaveCredit()">${editing ? 'Save Changes' : 'Add Credit'}</button>
+                    ${editing || adminCreditImageData ? '<button class="ios-btn secondary" onclick="adminResetCreditForm()">Cancel</button>' : ''}
+                </div>
+                <div class="mini-note">Photos are resized to 320px and saved on the page. Link a username to show a View Profile button under their card.</div>
+            </div>
+        </div>
+        ${loadErr ? '<div class="mini-note" style="text-align:left;margin-bottom:10px;">Could not load saved credits yet. Run the latest supabase-setup.sql in Supabase.</div>' : ''}
+        <div class="settings-group-title">PEOPLE ON THE CREDITS PAGE (${rows.length})</div>
+        <div class="glass-list">${rows.length ? rows.map((c, i) => `<div class="list-row dim" style="align-items:flex-start;gap:10px;"><span class="row-left" style="align-items:flex-start;">${c.image_url ? `<img class="credit-mini" src="${escapeHtml(c.image_url)}" alt="">` : `<span class="credit-mini credit-mini-fallback">${escapeHtml(String(c.name || '?').charAt(0).toUpperCase())}</span>`}<span><b>${escapeHtml(c.name || 'Unnamed')}</b> <span class="mini-note">${escapeHtml(c.role_text || '')}</span><br><span class="mini-note">${escapeHtml(c.description || '')}${c.profile_username ? ' • @' + escapeHtml(c.profile_username) : ''}</span></span></span><span class="credit-row-actions"><button class="ios-link-btn" onclick="adminMoveCredit('${escapeHtml(String(c.id))}', -1)" ${i === 0 ? 'disabled' : ''}>↑</button><button class="ios-link-btn" onclick="adminMoveCredit('${escapeHtml(String(c.id))}', 1)" ${i === rows.length - 1 ? 'disabled' : ''}>↓</button><button class="ios-link-btn" onclick="adminPickCredit('${escapeHtml(String(c.id))}')">Edit</button><button class="ios-link-btn" style="color:#f87171;" onclick="adminRemoveCredit('${escapeHtml(String(c.id))}')">Remove</button></span></div>`).join('') : '<div class="list-row dim"><span>No credits added yet. The built-in team list shows on the page.</span></div>'}</div>`;
+}
+function adminResetCreditForm() {
+    adminCreditImageData = '';
+    adminEditingCreditId = null;
+    renderAdminCredits();
+}
+function adminPickCredit(id) {
+    adminEditingCreditId = id;
+    adminCreditImageData = '';
+    playUiTap();
+    renderAdminCredits();
+}
+function adminCreditImageFile(e) {
+    const f = e && e.target && e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { triggerNotification('Credits', 'Pick an image file.', 'admin'); return; }
+    if (f.size > 8 * 1024 * 1024) { triggerNotification('Credits', 'Pick an image under 8 MB.', 'admin'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const c = document.createElement('canvas');
+                const max = 320;
+                const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+                c.width = Math.max(1, Math.round((img.width || 1) * scale));
+                c.height = Math.max(1, Math.round((img.height || 1) * scale));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                adminCreditImageData = c.toDataURL('image/jpeg', 0.82);
+                const pv = document.getElementById('admin-credit-img-preview');
+                if (pv) pv.innerHTML = `<img class="credit-img" src="${adminCreditImageData}" alt="Credit photo">`;
+            } catch (_) { triggerNotification('Credits', 'Could not prepare that image.', 'admin'); }
+        };
+        img.onerror = () => triggerNotification('Credits', 'Could not read that image.', 'admin');
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(f);
+}
+async function adminSaveCredit() {
+    if (!canUseAdminPanel()) return;
+    const name = (document.getElementById('admin-credit-name')?.value || '').trim();
+    const roleText = (document.getElementById('admin-credit-role')?.value || '').trim();
+    const desc = (document.getElementById('admin-credit-desc')?.value || '').trim();
+    const unameRaw = (document.getElementById('admin-credit-username')?.value || '').trim().replace(/^@/, '');
+    if (!name) { triggerNotification('Credits', 'Add a name first.', 'admin'); return; }
+    playUiTap();
+    let profId = null;
+    let profUser = '';
+    if (unameRaw) {
+        try {
+            const r = await sbClient.from('profiles').select('id, username').ilike('username', unameRaw).limit(1);
+            if (r.data && r.data[0]) { profId = r.data[0].id; profUser = r.data[0].username || unameRaw; }
+            else { triggerNotification('Credits', `No ZynkOS user named @${unameRaw}.`, 'admin'); return; }
+        } catch (_) { triggerNotification('Credits', 'Could not check that username.', 'admin'); return; }
+    }
+    const editing = adminEditingCreditId ? { id: adminEditingCreditId } : null;
+    let prev = null;
+    if (editing) {
+        try { const r = await sbClient.from('site_credits').select('image_url, sort_order').eq('id', editing.id).maybeSingle(); prev = r.data || null; } catch (_) {}
+    }
+    const row = {
+        id: editing ? editing.id : ('cr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)),
+        name: name.slice(0, 60),
+        role_text: roleText.slice(0, 60),
+        description: desc.slice(0, 400),
+        image_url: adminCreditImageData || (prev && prev.image_url) || '',
+        profile_user_id: profId,
+        profile_username: profUser,
+        sort_order: prev && prev.sort_order != null ? prev.sort_order : Date.now()
+    };
+    const { error } = await sbClient.from('site_credits').upsert(row, { onConflict: 'id' });
+    if (error) {
+        triggerNotification('Credits', (error.message || 'Could not save the credit.') + ' Run the latest supabase-setup.sql in Supabase.', 'admin');
+        return;
+    }
+    logAudit('Credits', `${editing ? 'Updated' : 'Added'} credit: ${row.name}`);
+    triggerNotification('Credits', editing ? 'Credit saved.' : 'Credit added to the Credits page.', 'admin');
+    adminCreditImageData = '';
+    adminEditingCreditId = null;
+    renderAdminCredits();
+}
+async function adminRemoveCredit(id) {
+    if (!canUseAdminPanel()) return;
+    const ok = await uiConfirm({ title: 'Remove Credit', message: 'Remove this person from the Credits page?', okText: 'Remove', danger: true });
+    if (!ok) return;
+    playUiTap();
+    const { error } = await sbClient.from('site_credits').delete().eq('id', id);
+    if (error) { triggerNotification('Credits', error.message || 'Could not remove the credit.', 'admin'); return; }
+    logAudit('Credits', 'Removed credit ' + id);
+    triggerNotification('Credits', 'Credit removed.', 'admin');
+    renderAdminCredits();
+}
+async function adminMoveCredit(id, dir) {
+    if (!canUseAdminPanel()) return;
+    playUiTap();
+    try {
+        const r = await sbClient.from('site_credits').select('id, sort_order, created_at').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+        const rows = Array.isArray(r.data) ? r.data.slice() : [];
+        const i = rows.findIndex(x => String(x.id) === String(id));
+        const j = i + (dir < 0 ? -1 : 1);
+        if (i < 0 || j < 0 || j >= rows.length) return;
+        const tmp = rows[i]; rows[i] = rows[j]; rows[j] = tmp;
+        let changed = false;
+        for (let k = 0; k < rows.length; k++) {
+            if (Number(rows[k].sort_order) !== (k + 1) * 10) {
+                await sbClient.from('site_credits').update({ sort_order: (k + 1) * 10 }).eq('id', rows[k].id);
+                changed = true;
+            }
+        }
+        if (changed) logAudit('Credits', 'Reordered credits page');
+    } catch (_) {}
+    renderAdminCredits();
+}
+
+async function renderAdminAudit() {
+    const root = document.getElementById('admin-audit-root');
+    if (!root || !canUseAdminPanel()) return;
+    root.innerHTML = '<div class="mini-note">Loading audit log...</div>';
+    let rows = [];
+    let tableOk = false;
+    try {
+        const r = await sbClient.from('audit_logs').select('id, actor_name, action, details, created_at').order('created_at', { ascending: false }).limit(120);
+        if (!r.error) { tableOk = true; rows = Array.isArray(r.data) ? r.data : []; }
+    } catch (_) {}
+    if (!tableOk) rows = auditLocalFallback.slice();
+    root.innerHTML = `
+        <div class="glass-card" style="margin-bottom:14px;text-align:left;">
+            <div class="settings-group-title" style="margin:0 0 6px;">AUDIT LOG</div>
+            <p class="dim-text">Every admin action is saved here with who did it and when. ${tableOk ? '' : 'Shared audit log is not ready yet. Run the latest supabase-setup.sql. Showing this device only.'}</p>
+            <button class="ios-btn secondary full" style="margin-top:10px;" onclick="renderAdminAudit()">Refresh</button>
+        </div>
+        <div class="glass-list">${rows.length ? rows.map(e => `<div class="list-row dim" style="align-items:flex-start;"><span class="row-left" style="align-items:flex-start;"><span><b>${escapeHtml(e.action || 'Action')}</b> <span class="mini-note">by ${escapeHtml(e.actor_name || 'Staff')} • ${escapeHtml(timeAgo(e.created_at))}</span><br><span class="mini-note">${escapeHtml(e.details || '')}</span></span></span></div>`).join('') : '<div class="list-row dim"><span>No audit entries yet.</span></div>'}</div>`;
 }
 
 function openReportModal(info) {
@@ -2363,6 +3187,7 @@ function applyProfileDelta(next, opts) {
     const notes = [];
     let changed = false;
 
+    if (n.xp != null || n.z_credits != null) currentUser._lastRemoteRewardAt = Date.now();
     const nextXp = n.xp != null ? clampInt(n.xp, 0) : oldXp;
     if (n.xp != null && nextXp !== oldXp) {
         currentUser.xp = nextXp;
@@ -2380,7 +3205,7 @@ function applyProfileDelta(next, opts) {
     const nextStorage = n.storage_gb != null ? Math.max(20, Math.floor(Number(n.storage_gb) || 20)) : oldStorage;
     if (n.storage_gb != null && nextStorage !== oldStorage) {
         currentUser.storage_gb = nextStorage;
-        notes.push('Storage is now ' + nextStorage.toLocaleString() + ' GB');
+        notes.push('Storage is now ' + (typeof formatStorageSize === 'function' ? formatStorageSize(nextStorage) : nextStorage + ' GB'));
         changed = true;
     }
     if (Array.isArray(n.owned_items)) {
@@ -2459,16 +3284,46 @@ function applyProfileDelta(next, opts) {
     return true;
 }
 
+function refreshCachedUserProfile(targetId, patch) {
+    if (!targetId || !patch) return;
+    try {
+        if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+            const du = directoryUsers.find(u => u.id === targetId);
+            if (du) Object.assign(du, patch);
+        }
+    } catch (_) {}
+    try {
+        if (typeof profileModalData !== 'undefined' && profileModalData && profileModalData.prof && profileModalData.prof.id === targetId) {
+            Object.assign(profileModalData.prof, patch);
+            if (typeof renderProfileModal === 'function') renderProfileModal();
+        }
+    } catch (_) {}
+}
+window.refreshCachedUserProfile = refreshCachedUserProfile;
+
 function handleProfileBroadcast(p) {
     if (!p || !currentUser || !currentUser.id) return;
     if (p.from && p.from === currentUser.id) return;
-    if (p.targetId && p.targetId !== currentUser.id) return;
+    if (p.kind === 'presence') {
+        if (p.from && typeof storeRemotePresence === 'function') storeRemotePresence(p.from, p);
+        return;
+    }
+    const targetId = p.targetId || currentUser.id;
     if (p.kind === 'moderation') {
+        if (targetId !== currentUser.id) return;
         applyProfileDelta({
             ban_permanent: p.ban_permanent, banned_until: p.banned_until, banned_reason: p.banned_reason,
             mute_permanent: p.mute_permanent, muted_until: p.muted_until, mute_reason: p.mute_reason,
             warnings: p.warnings
         }, { silent: true });
+        return;
+    }
+    if (targetId !== currentUser.id) {
+        const patch = {};
+        ['xp', 'z_credits', 'storage_gb', 'owned_items', 'custom_badges', 'role', 'levelup_style'].forEach(k => {
+            if (p[k] !== undefined) patch[k] = p[k];
+        });
+        refreshCachedUserProfile(targetId, patch);
         return;
     }
     const next = {};
@@ -3109,3 +3964,708 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     refreshOwnIdentityUI();
 }
 
+/* ===== Dashboard: daily rewards, streaks, boosts and announcements ===== */
+let dashboardAnnouncements = [];
+let dashboardAnnouncementsAt = 0;
+let dashboardAnnouncementsLoading = false;
+let dashboardTicker = null;
+let dailyFxTimer = null;
+let _dashAutoOpenedFor = null;
+
+function resetDashboardEntry() { _dashAutoOpenedFor = null; }
+function scheduleDashboardEntry() {
+    if (!currentUser || !currentUser.id) return;
+    if (_dashAutoOpenedFor === currentUser.id) return;
+    _dashAutoOpenedFor = currentUser.id;
+    setTimeout(() => {
+        if (!currentUser || !currentUser.id) return;
+        if (document.body.classList.contains('auth-locked')) return;
+        if (typeof openApp === 'function') openApp('dashboard');
+    }, 600);
+}
+
+function formatCountdown(ms) {
+    const s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${sec}s`;
+    return `${sec}s`;
+}
+function msUntilMidnight() {
+    const n = new Date();
+    const t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 0);
+    return t - n;
+}
+function startDashboardTicker() {
+    if (dashboardTicker) { clearInterval(dashboardTicker); dashboardTicker = null; }
+    dashboardTicker = setInterval(() => {
+        const win = document.getElementById('app-dashboard');
+        if (!win || win.classList.contains('hidden')) return;
+        let expired = false;
+        document.querySelectorAll('#app-dashboard .dash-countdown').forEach(el => {
+            const until = Number(el.getAttribute('data-until')) || 0;
+            el.textContent = formatCountdown(until - Date.now());
+            if (Date.now() >= until) expired = true;
+        });
+        if (expired) renderDashboardIfOpen();
+    }, 1000);
+}
+function stopDashboardTicker() {
+    if (dashboardTicker) { clearInterval(dashboardTicker); dashboardTicker = null; }
+}
+
+async function loadDashboardAnnouncements(force) {
+    if (dashboardAnnouncementsLoading) return;
+    if (!force && Date.now() - dashboardAnnouncementsAt < 45000) return;
+    if (typeof sbClient === 'undefined' || !sbClient) {
+        dashboardAnnouncements = [];
+        dashboardAnnouncementsAt = Date.now();
+        renderDashboardIfOpen();
+        return;
+    }
+    dashboardAnnouncementsLoading = true;
+    try {
+        const { data, error } = await sbClient.from('messages').select('id, content, created_at, user_id').eq('channel', 'announcements').order('created_at', { ascending: false }).limit(6);
+        if (!error && Array.isArray(data)) {
+            const names = {};
+            try {
+                const ids = Array.from(new Set(data.map(m => m.user_id).filter(Boolean)));
+                if (ids.length) {
+                    const pr = await sbClient.from('profiles').select('id, username, display_name').in('id', ids);
+                    if (!pr.error && Array.isArray(pr.data)) pr.data.forEach(u => { names[u.id] = u.display_name || u.username || 'Staff'; });
+                }
+            } catch (_) {}
+            dashboardAnnouncements = data.map(m => ({ id: m.id, content: m.content || '', created_at: m.created_at, author: names[m.user_id] || 'Staff' }));
+        } else {
+            dashboardAnnouncements = [];
+        }
+    } catch (_) { dashboardAnnouncements = []; }
+    dashboardAnnouncementsLoading = false;
+    dashboardAnnouncementsAt = Date.now();
+    renderDashboardIfOpen();
+}
+
+function openDashboardAnnouncements() {
+    playUiTap();
+    openApp('messages');
+    setTimeout(() => { if (typeof selectChatThread === 'function') selectChatThread('ch:announcements', '# announcements'); }, 250);
+}
+window.openDashboardAnnouncements = openDashboardAnnouncements;
+
+function playDailyClaimSound() {
+    if (typeof soundEnabled !== 'undefined' && (!soundEnabled || (typeof masterVolume !== 'undefined' && masterVolume <= 0))) return;
+    if (typeof getAudioContext !== 'function') return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const vol = (typeof masterVolume === 'number' ? masterVolume : 0.8) * 0.11;
+    const now = ctx.currentTime;
+    [659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i < 2 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.07);
+        gain.gain.exponentialRampToValueAtTime(vol, now + i * 0.07 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.07 + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.07);
+        osc.stop(now + i * 0.07 + 0.55);
+    });
+}
+
+function playDailyClaimFx(reward) {
+    const ov = document.getElementById('daily-claim-fx');
+    if (!ov) return;
+    const title = document.getElementById('dfx-title');
+    const sub = document.getElementById('dfx-sub');
+    const kicker = document.getElementById('dfx-kicker');
+    const linesBox = document.getElementById('dfx-lines');
+    if (title) title.textContent = `+${Number(reward.z || 0).toLocaleString()} Z-credits`;
+    if (sub) sub.textContent = `Day ${reward.streak} streak • Day ${reward.cycleDay} reward`;
+    if (kicker) kicker.textContent = (reward.milestone ? 'STREAK MILESTONE' : 'DAILY REWARD');
+    const lines = [`+${Number(reward.xp || 0).toLocaleString()} XP`, ...(reward.extra || [])];
+    if (linesBox) linesBox.innerHTML = lines.map((t, i) => `<div class="dfx-line" style="animation-delay:${0.35 + i * 0.12}s">${escapeHtml(t)}</div>`).join('');
+    const host = document.getElementById('dfx-particles');
+    if (host) {
+        host.innerHTML = '';
+        const colors = ['#ffd700', '#f472b6', '#a78bfa', '#38bdf8', '#4ade80', '#fb923c', '#ffffff'];
+        for (let i = 0; i < 44; i++) {
+            const p = document.createElement('span');
+            p.className = 'dfx-particle';
+            const a = Math.random() * Math.PI * 2;
+            const dist = 120 + Math.random() * 270;
+            p.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(1) + 'px');
+            p.style.setProperty('--dy', (Math.sin(a) * dist).toFixed(1) + 'px');
+            p.style.setProperty('--rot', (Math.random() * 720 - 360).toFixed(0) + 'deg');
+            const size = 5 + Math.random() * 8;
+            p.style.width = size + 'px';
+            p.style.height = size + 'px';
+            p.style.background = colors[i % colors.length];
+            p.style.animationDelay = (Math.random() * 0.18).toFixed(2) + 's';
+            host.appendChild(p);
+        }
+    }
+    ov.classList.remove('hidden');
+    clearTimeout(dailyFxTimer);
+    dailyFxTimer = setTimeout(dismissDailyClaimFx, 5600);
+}
+function dismissDailyClaimFx() {
+    const ov = document.getElementById('daily-claim-fx');
+    if (ov) ov.classList.add('hidden');
+    clearTimeout(dailyFxTimer);
+}
+window.dismissDailyClaimFx = dismissDailyClaimFx;
+
+async function claimDailyReward() {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Daily Rewards', 'Sign in to claim daily rewards.', 'dashboard');
+        if (typeof openSettingsSub === 'function') openSettingsSub('account');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const d = currentUser.daily;
+    const today = todayKey();
+    if (d.last === today) {
+        triggerNotification('Daily Rewards', 'You already claimed today. Come back tomorrow!', 'dashboard');
+        return;
+    }
+    const gap = d.last ? daysBetweenKeys(d.last, today) : null;
+    let newStreak = 1;
+    let usedFreezes = 0;
+    if (!d.last || gap == null || gap <= 0) {
+        newStreak = 1;
+    } else if (gap === 1) {
+        newStreak = Math.max(1, d.streak) + 1;
+    } else {
+        const missed = gap - 1;
+        if ((d.items.streak_freeze || 0) >= missed) {
+            d.items.streak_freeze -= missed;
+            usedFreezes = missed;
+            newStreak = Math.max(1, d.streak) + 1;
+        } else {
+            if (d.streak > 0) {
+                d.savedStreak = Math.max(d.savedStreak || 0, d.streak);
+                d.broken = true;
+            }
+            newStreak = 1;
+        }
+    }
+    d.last = today;
+    d.streak = newStreak;
+    d.best = Math.max(d.best || 0, newStreak);
+    d.total = (d.total || 0) + 1;
+    const cycleDay = dailyCycleDay(newStreak);
+    const base = DAILY_CYCLE_REWARDS[cycleDay - 1] || DAILY_CYCLE_REWARDS[0];
+    const extra = [];
+    let bonusZ = 0, bonusXp = 0, hitMilestone = false;
+    DAILY_STREAK_MILESTONES.forEach(ms => {
+        if (newStreak >= ms.days && !d.milestones[ms.days]) {
+            d.milestones[ms.days] = true;
+            bonusZ += ms.z;
+            bonusXp += ms.xp;
+            hitMilestone = true;
+            extra.push(`${ms.days}-day milestone: ${ms.label} • +${ms.z} Z-credits, +${ms.xp} XP`);
+        }
+    });
+    const baseZ = base.z + bonusZ;
+    const zGain = addZCredits(baseZ);
+    const xpMult = dailyXpMultiplier();
+    const xpGain = Math.floor((base.xp + bonusXp) * xpMult);
+    const beforeLvl = levelInfo(currentUser.xp).level;
+    currentUser.xp += xpGain;
+    const afterLvl = levelInfo(currentUser.xp).level;
+    if (usedFreezes) extra.push(`${usedFreezes} Streak Freeze${usedFreezes === 1 ? '' : 's'} used to save your streak`);
+    if (d.broken) extra.push(`Streak broke. Use a Streak Restore to bring back your ${d.savedStreak}-day streak.`);
+    if (zGain !== baseZ) extra.push('Z-Credit Boost applied: 2× Z-credits');
+    if (xpMult > 1) extra.push('XP Boost applied: 2× XP');
+    playDailyClaimSound();
+    playDailyClaimFx({ z: zGain, xp: xpGain, streak: newStreak, cycleDay, extra, milestone: hitMilestone });
+    triggerNotification('Daily Reward', `+${zGain} Z-credits and +${xpGain} XP • Day ${newStreak} streak`, 'dashboard');
+    logActivity('daily', `Claimed daily reward • Day ${newStreak} streak`);
+    logAudit('daily_reward', `Claimed daily reward (day ${newStreak})`);
+    persistProfile();
+    updateBalanceLabels();
+    refreshOwnIdentityUI();
+    renderProfileAppIfOpen();
+    renderShopIfOpen();
+    renderDashboardIfOpen();
+    if (afterLvl > beforeLvl) setTimeout(() => { handleLevelUp(beforeLvl, afterLvl); }, 2600);
+}
+window.claimDailyReward = claimDailyReward;
+window.useDailyConsumable = useDailyConsumable;
+
+async function useDailyConsumable(id) {
+    if (!currentUser || !currentUser.id) {
+        triggerNotification('Dashboard', 'Sign in first.', 'dashboard');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    const d = currentUser.daily;
+    const item = CONSUMABLE_ITEMS.find(i => i.id === id);
+    if (!item) return;
+    if ((d.items[id] || 0) <= 0) {
+        triggerNotification('Consumables', `You do not have any ${item.name}. Get one in the Shop.`, 'dashboard');
+        return;
+    }
+    if (id === 'streak_freeze') {
+        triggerNotification('Consumables', 'Streak Freezes are used automatically when you miss a day.', 'dashboard');
+        return;
+    }
+    if (id === 'streak_restore') {
+        if (!d.broken || !d.savedStreak) {
+            triggerNotification('Consumables', 'You have no broken streak to restore.', 'dashboard');
+            return;
+        }
+        const ok = await uiConfirm({ title: 'Use Streak Restore', message: `Bring back your ${d.savedStreak}-day streak?`, okText: 'Use Restore' });
+        if (!ok) return;
+        playUiTap();
+        const restored = d.savedStreak;
+        d.items.streak_restore -= 1;
+        if (d.last === todayKey()) d.streak = Math.max(d.streak || 0, restored + 1);
+        else { d.last = yesterdayKey(); d.streak = restored; }
+        d.broken = false;
+        d.savedStreak = 0;
+        d.best = Math.max(d.best || 0, d.streak);
+        triggerNotification('Streak Restored', `Your ${restored}-day streak is back!`, 'dashboard');
+        logAudit('daily_restore', `Restored a ${restored}-day streak`);
+        persistProfile();
+        renderDashboardIfOpen();
+        renderShopIfOpen();
+        return;
+    }
+    playUiTap();
+    const key = id === 'xp_boost' ? 'boostXpUntil' : 'boostZUntil';
+    const now = Date.now();
+    d.items[id] -= 1;
+    d[key] = Math.max(now, Number(d[key]) || 0) + DAILY_BOOST_MS;
+    triggerNotification('Boost Active', `${item.name} is on: 2× ${id === 'xp_boost' ? 'XP' : 'Z-credits'} for 30 minutes.`, 'dashboard');
+    logAudit('daily_boost', `Used ${item.name}`);
+    persistProfile();
+    renderDashboardIfOpen();
+    renderShopIfOpen();
+}
+
+function dashConsumableRow(item, d, st) {
+    const count = d.items[item.id] || 0;
+    let action = '';
+    if (item.id === 'streak_freeze') {
+        action = `<span class="dash-cons-note">${count ? 'Auto • saves a missed day' : 'Buy in Shop'}</span>`;
+    } else if (item.id === 'streak_restore') {
+        if (count > 0 && d.broken && d.savedStreak > 0) action = `<button class="dash-mini-btn" onclick="useDailyConsumable('streak_restore')">Use</button>`;
+        else action = `<span class="dash-cons-note">${count ? (d.savedStreak ? 'No broken streak' : 'Nothing to restore') : 'Buy in Shop'}</span>`;
+    } else if (item.id === 'xp_boost') {
+        action = count > 0 ? `<button class="dash-mini-btn" onclick="useDailyConsumable('xp_boost')">Use</button>` : '<span class="dash-cons-note">Buy in Shop</span>';
+    } else if (item.id === 'z_boost') {
+        action = count > 0 ? `<button class="dash-mini-btn" onclick="useDailyConsumable('z_boost')">Use</button>` : '<span class="dash-cons-note">Buy in Shop</span>';
+    }
+    return `<div class="dash-cons-row">
+        <div class="dash-cons-icon">${item.icon}</div>
+        <div class="dash-cons-body"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.desc)}</small></div>
+        <div class="dash-cons-side"><span class="dash-cons-count">×${count}</span>${action}</div>
+    </div>`;
+}
+
+function renderDashboard(force) {
+    const root = document.getElementById('dashboard-root');
+    if (!root) return;
+    updateBalanceLabels();
+    if (!currentUser || !currentUser.id) {
+        stopDashboardTicker();
+        root.innerHTML = signInPromptHtml('Sign in to claim daily rewards, keep your streak, use boosts and read announcements.');
+        return;
+    }
+    ensureProgressionFields(currentUser);
+    if (force) { dashboardAnnouncementsAt = 0; if (typeof window.ZynkUpdates === 'object' && window.ZynkUpdates && typeof window.ZynkUpdates.refresh === 'function') { try { window.ZynkUpdates.refresh(); } catch (_) {} } }
+    const d = currentUser.daily;
+    const st = dailyStatus();
+    const info = levelInfo(currentUser.xp || 0);
+    const name = currentUser.display_name || currentUser.username || 'friend';
+    const initial = String(name)[0].toUpperCase();
+    const hour = new Date().getHours();
+    const greet = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const shownDay = st.claimedToday ? st.cycleDay : st.cycleDay;
+    const reward = DAILY_CYCLE_REWARDS[shownDay - 1] || DAILY_CYCLE_REWARDS[0];
+    const curStreak = st.claimedToday ? d.streak : st.streak;
+    const freezes = d.items.streak_freeze || 0;
+    const xpUntil = d.boostXpUntil || 0, zUntil = d.boostZUntil || 0;
+    const xpOn = xpUntil > Date.now(), zOn = zUntil > Date.now();
+
+    const daysHtml = DAILY_CYCLE_REWARDS.map(item => {
+        const done = st.claimedToday ? item.day <= shownDay : item.day < shownDay;
+        const isToday = !st.claimedToday && item.day === shownDay;
+        const isNext = st.claimedToday && item.day === (shownDay % 7) + 1;
+        return `<div class="dash-day ${done ? 'done' : ''} ${isToday ? 'today' : ''} ${isNext ? 'next' : ''}">
+            <div class="dash-day-num">Day ${item.day}</div>
+            <div class="dash-day-gift">${done ? '✓' : (item.day === 7 ? '🏆' : '🎁')}</div>
+            <div class="dash-day-reward">${item.z} Z</div>
+            <div class="dash-day-xp">+${item.xp} XP</div>
+        </div>`;
+    }).join('');
+
+    let claimArea = '';
+    if (st.claimedToday) {
+        const until = Date.now() + msUntilMidnight();
+        claimArea = `<button class="dash-claim-btn claimed" disabled>✓ Claimed for today</button>
+            <div class="dash-claim-note">Next reward unlocks in <b class="dash-countdown" data-until="${until}">${formatCountdown(msUntilMidnight())}</b></div>`;
+    } else {
+        claimArea = `<button class="dash-claim-btn" onclick="claimDailyReward()">Claim Day ${shownDay} • ${reward.z} Z + ${reward.xp} XP</button>`;
+        if (st.willUseFreeze) claimArea += `<div class="dash-claim-note warn">You missed ${st.missed} day${st.missed === 1 ? '' : 's'}. ${st.willUseFreeze} Streak Freeze${st.willUseFreeze === 1 ? '' : 's'} will be used automatically when you claim.</div>`;
+        if (st.broken && st.savedStreak > 0) claimArea += `<div class="dash-claim-note warn">Your ${st.savedStreak}-day streak broke. ${(d.items.streak_restore || 0) > 0 ? 'Use a Streak Restore below to bring it back.' : 'Buy a Streak Restore in the Shop to bring it back.'}</div>`;
+    }
+
+    const msHtml = DAILY_STREAK_MILESTONES.map(ms => {
+        const done = Boolean(d.milestones[ms.days]) || curStreak >= ms.days;
+        const pct = Math.min(100, Math.round((curStreak / ms.days) * 100));
+        return `<div class="dash-ms ${done ? 'done' : ''}">
+            <div class="dash-ms-head"><b>${ms.days}-day • ${escapeHtml(ms.label)}</b><span>${done ? 'Reached' : curStreak + ' / ' + ms.days}</span></div>
+            <div class="dash-ms-bar"><i style="width:${pct}%"></i></div>
+            <div class="dash-ms-reward">+${ms.z.toLocaleString()} Z • +${ms.xp.toLocaleString()} XP</div>
+        </div>`;
+    }).join('');
+
+    const boostsHtml = `${xpOn ? `<div class="dash-boost on"><span>⚡ XP Boost active • 2× XP</span><b class="dash-countdown" data-until="${xpUntil}">${formatCountdown(xpUntil - Date.now())}</b></div>` : ''}${zOn ? `<div class="dash-boost on"><span>💎 Z-Credit Boost active • 2× Z-credits</span><b class="dash-countdown" data-until="${zUntil}">${formatCountdown(zUntil - Date.now())}</b></div>` : ''}`;
+    const consHtml = CONSUMABLE_ITEMS.map(it => dashConsumableRow(it, d, st)).join('');
+
+    if (!dashboardAnnouncementsAt && !dashboardAnnouncementsLoading) setTimeout(() => loadDashboardAnnouncements(), 0);
+    let annHtml = '';
+    if (dashboardAnnouncementsLoading && !dashboardAnnouncements.length) {
+        annHtml = '<div class="mini-note">Loading announcements…</div>';
+    } else if (!dashboardAnnouncements.length) {
+        annHtml = '<div class="mini-note">No announcements yet. Staff posts show up here.</div>';
+    } else {
+        annHtml = dashboardAnnouncements.map(a => `<div class="dash-ann"><div class="dash-ann-body">${escapeHtml(a.content || '').replace(/\n/g, '<br>')}</div><div class="dash-ann-meta">${escapeHtml(a.author || 'Staff')} • ${escapeHtml(timeAgo(a.created_at))}</div></div>`).join('');
+    }
+
+    root.innerHTML = `
+        <div class="dash-hero">
+            <div class="dash-hero-top">
+                <div class="profile-avatar ${safeFrame(currentUser.frame || currentUser.avatar_preset)}" style="width:54px;height:54px;font-size:22px;">${escapeHtml(initial)}</div>
+                <div class="dash-hero-text">
+                    <div class="dash-greet">${greet}, ${escapeHtml(name)}</div>
+                    <div class="dash-sub">Level ${info.level} • ${info.maxed ? 'MAX LEVEL' : info.into + ' / ' + info.need + ' XP to next level'}</div>
+                </div>
+            </div>
+            <div class="dash-xp-bar"><i style="width:${info.pct}%"></i></div>
+            <div class="dash-stats">
+                <div class="dash-stat"><b>${(currentUser.z_credits || 0).toLocaleString()}</b><span>Z-credits</span></div>
+                <div class="dash-stat"><b>🔥 ${curStreak}</b><span>Day streak</span></div>
+                <div class="dash-stat"><b>${d.best || curStreak}</b><span>Best streak</span></div>
+                <div class="dash-stat"><b>${d.total || 0}</b><span>Days claimed</span></div>
+            </div>
+        </div>
+
+        <div class="dash-card dash-daily">
+            <div class="dash-card-head">
+                <div><div class="dash-kicker">DAILY REWARDS</div><div class="dash-card-title">${st.claimedToday ? 'Claimed today' : 'Your reward is ready'}</div></div>
+                <div class="dash-streak-pill">🔥 ${curStreak > 0 ? curStreak + ' day streak' : 'Start a streak'}</div>
+            </div>
+            <div class="dash-days">${daysHtml}</div>
+            <div class="dash-claim-wrap">${claimArea}</div>
+            <div class="dash-freeze-line">❄️ Streak Freezes: <b>${freezes}</b>${d.broken && d.savedStreak ? ` • Broken streak to restore: <b>${d.savedStreak}</b> days` : ''}</div>
+        </div>
+
+        <div class="dash-card">
+            <div class="dash-card-head"><div><div class="dash-kicker">STREAK MILESTONES</div><div class="dash-card-title">Keep the flame alive</div></div></div>
+            <div class="dash-ms-list">${msHtml}</div>
+        </div>
+
+        <div class="dash-card">
+            <div class="dash-card-head"><div><div class="dash-kicker">BOOSTS &amp; CONSUMABLES</div><div class="dash-card-title">Your power-ups</div></div><button class="dash-link-btn" onclick="openApp('profile'); switchProfileTab('shop')">Open Shop ›</button></div>
+            ${boostsHtml ? `<div class="dash-boosts">${boostsHtml}</div>` : '<div class="mini-note" style="margin-bottom:10px;">No boosts active. Use an XP Boost or Z-Credit Boost below.</div>'}
+            <div class="dash-cons-list">${consHtml}</div>
+        </div>
+
+        <div class="dash-card">
+            <div class="dash-card-head"><div><div class="dash-kicker">ANNOUNCEMENTS</div><div class="dash-card-title">From the team</div></div><button class="dash-link-btn" onclick="openDashboardAnnouncements()"># announcements ›</button></div>
+            <div class="dash-ann-list">${annHtml}</div>
+        </div>
+
+        <div class="dash-quick-row">
+            <button class="dash-quick" onclick="openApp('profile'); switchProfileTab('quests')"><span>📜</span><b>Quests</b></button>
+            <button class="dash-quick" onclick="openApp('profile'); switchProfileTab('shop')"><span>🛍️</span><b>Shop</b></button>
+            <button class="dash-quick" onclick="openApp('profile'); switchProfileTab('profile')"><span>🪪</span><b>ZynkID</b></button>
+            <button class="dash-quick" onclick="openApp('arcade')"><span>🕹️</span><b>Arcade</b></button>
+        </div>
+    `;
+    startDashboardTicker();
+}
+window.renderDashboard = renderDashboard;
+
+function renderDashboardIfOpen() {
+    const win = document.getElementById('app-dashboard');
+    if (!win || win.classList.contains('hidden')) return;
+    renderDashboard();
+}
+window.renderDashboardIfOpen = renderDashboardIfOpen;
+
+/* ===== Presence: online, away and offline with live activity ===== */
+const PRESENCE_IDLE_MS = 5 * 60 * 1000;
+const PRESENCE_STALE_MS = 95 * 1000;
+const PRESENCE_HEARTBEAT_MS = 30 * 1000;
+const PRESENCE_ACTIVITY_LABELS = {
+    dashboard: 'Checking the Dashboard',
+    messages: 'In zMessages',
+    mail: 'Reading ZynkMail',
+    phone: 'On Phone',
+    browser: 'Browsing the Web',
+    appstore: 'In the App Store',
+    arcade: 'Playing ZynkArcade',
+    weather: 'Checking the Weather',
+    camera: 'Using Camera',
+    photos: 'Viewing Photos',
+    voicememos: 'Recording Voice Memos',
+    terminal: 'Using Terminal',
+    sketch: 'Drawing in Sketchpad',
+    profile: 'Viewing ZynkID',
+    files: 'In Files',
+    cosmetics: 'Browsing Cosmetics',
+    notes: 'Writing Notes',
+    calculator: 'Using Calculator',
+    calendar: 'Checking Calendar',
+    clock: 'Using Clock',
+    music: 'Listening to Music',
+    settings: 'In Settings',
+    admin: 'In the Admin Panel',
+    reports: 'In the Staff Desk',
+    beta: 'In the Beta Lab'
+};
+const PRESENCE_SETTINGS_LABELS = {
+    account: 'In Account Settings',
+    wifi: 'In Wi-Fi Settings',
+    notifications: 'In Notification Settings',
+    storage: 'In zCloud Storage',
+    about: 'In About Device',
+    legal: 'In Legal & Privacy',
+    general: 'In General Settings',
+    display: 'In Display Settings',
+    sounds: 'In Sound Settings',
+    battery: 'In Battery Settings',
+    passcode: 'In Passcode Settings',
+    credits: 'Reading Credits'
+};
+let presenceMap = {};
+let presenceFallback = {};
+let myPresence = { status: 'offline', activity: '', updatedAt: 0 };
+let presenceLastInput = Date.now();
+let presenceDbTimer = null;
+let presenceHeartbeatTimer = null;
+let presenceWatchTimer = null;
+let presenceBound = false;
+let presenceLastDbKey = '';
+
+function presenceTimestamp(v) {
+    if (!v) return 0;
+    if (typeof v === 'number') return v;
+    const t = Date.parse(v);
+    return isFinite(t) ? t : 0;
+}
+function effectivePresence(raw) {
+    const p = raw || {};
+    const updatedAt = presenceTimestamp(p.updatedAt);
+    let status = (p.status === 'online' || p.status === 'idle') ? p.status : 'offline';
+    if (status !== 'offline' && (!updatedAt || Date.now() - updatedAt > PRESENCE_STALE_MS)) status = 'offline';
+    return { status, activity: String(p.activity || '').slice(0, 120), updatedAt };
+}
+function presenceLabel(status) {
+    if (status === 'online') return 'Online';
+    if (status === 'idle') return 'Away';
+    return 'Offline';
+}
+function presenceSubline(p) {
+    if (p.status === 'offline') {
+        return p.updatedAt ? `Last seen ${timeAgo(new Date(p.updatedAt).toISOString())}` : 'Not online right now';
+    }
+    if (p.status === 'idle') return p.activity ? `Away • ${p.activity}` : 'Away';
+    return p.activity || 'On ZynkOS';
+}
+function rememberPresenceFallback(userId, row) {
+    if (!userId || !row) return;
+    const updatedAt = presenceTimestamp(row.presence_updated_at);
+    if (row.presence_status || row.presence_activity || updatedAt) {
+        presenceFallback[userId] = {
+            status: row.presence_status || 'offline',
+            activity: row.presence_activity || '',
+            updatedAt
+        };
+    }
+}
+function storeRemotePresence(userId, p) {
+    if (!userId || !p) return;
+    presenceMap[userId] = {
+        status: p.status || 'offline',
+        activity: String(p.activity || '').slice(0, 120),
+        updatedAt: Number(p.at) || Date.now()
+    };
+    updatePresenceDom();
+}
+window.storeRemotePresence = storeRemotePresence;
+
+function getPresenceFor(userId) {
+    if (!userId) return effectivePresence(null);
+    if (currentUser && currentUser.id === userId && myPresence.updatedAt) return effectivePresence(myPresence);
+    const raw = presenceMap[userId] || presenceFallback[userId];
+    return effectivePresence(raw);
+}
+function presenceCardHtml(userId) {
+    return `<div class="presence-card pres-offline" data-presence-user="${escapeHtml(String(userId || ''))}">
+        <span class="presence-dot offline"></span>
+        <div class="presence-meta"><b class="presence-status-label">Offline</b><span class="presence-activity-label">Not online right now</span></div>
+    </div>`;
+}
+function updatePresenceDom() {
+    document.querySelectorAll('[data-presence-user]').forEach(el => {
+        const uid = el.getAttribute('data-presence-user');
+        const p = getPresenceFor(uid);
+        el.className = 'presence-card pres-' + p.status;
+        const dot = el.querySelector('.presence-dot');
+        if (dot) dot.className = 'presence-dot ' + p.status;
+        const sl = el.querySelector('.presence-status-label');
+        if (sl) sl.textContent = presenceLabel(p.status);
+        const al = el.querySelector('.presence-activity-label');
+        if (al) al.textContent = presenceSubline(p);
+    });
+}
+window.updatePresenceDom = updatePresenceDom;
+
+function computePresenceActivity() {
+    if (!currentUser || !currentUser.id) return '';
+    const win = document.querySelector('.app-window:not(.hidden)');
+    if (!win) return 'Browsing ZynkOS';
+    const rawId = String(win.id || '').replace(/^app-/, '');
+    if (rawId.startsWith('settings-')) return PRESENCE_SETTINGS_LABELS[rawId.slice(9)] || 'In Settings';
+    if (rawId === 'messages') {
+        if (win.classList.contains('chat-open') && typeof activeThread !== 'undefined' && activeThread) {
+            const t = String(activeThread);
+            if (t.startsWith('ch:')) return `Chatting in #${t.slice(3)}`;
+            if (t.startsWith('dm:')) {
+                const uid = t.slice(3);
+                let name = 'someone';
+                if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+                    const u = directoryUsers.find(x => x.id === uid);
+                    if (u) name = '@' + (u.username || 'user');
+                }
+                return `Chatting with ${name}`;
+            }
+            if (t.startsWith('grp:')) {
+                let gname = 'a group';
+                if (typeof userGroups !== 'undefined' && Array.isArray(userGroups)) {
+                    const g = userGroups.find(x => x.id === t.slice(4));
+                    if (g) gname = g.name || 'a group';
+                }
+                return `Chatting in ${gname}`;
+            }
+            return 'Chatting in zMessages';
+        }
+        return 'In zMessages';
+    }
+    if (rawId === 'profile' && typeof activeProfileTab !== 'undefined') {
+        if (activeProfileTab === 'quests') return 'Doing Quests';
+        if (activeProfileTab === 'shop') return 'Browsing the Shop';
+    }
+    return PRESENCE_ACTIVITY_LABELS[rawId] || 'On ZynkOS';
+}
+function computeSelfPresenceStatus() {
+    if (!currentUser || !currentUser.id) return 'offline';
+    if (document.visibilityState === 'hidden') return 'idle';
+    if (Date.now() - presenceLastInput > PRESENCE_IDLE_MS) return 'idle';
+    return 'online';
+}
+function queuePresenceDbWrite(status, activity, immediate) {
+    if (typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return;
+    const key = status + '|' + activity;
+    if (!immediate && key === presenceLastDbKey) return;
+    const write = () => {
+        presenceDbTimer = null;
+        if (!currentUser || !currentUser.id || typeof sbClient === 'undefined' || !sbClient) return;
+        const s = myPresence.status, a = myPresence.activity, ts = new Date().toISOString();
+        presenceLastDbKey = s + '|' + a;
+        try {
+            sbClient.from('profiles').update({
+                presence_status: s,
+                presence_activity: String(a || '').slice(0, 120),
+                presence_updated_at: ts
+            }).eq('id', currentUser.id).then(() => {}, () => {});
+        } catch (_) {}
+    };
+    if (immediate) {
+        if (presenceDbTimer) { clearTimeout(presenceDbTimer); presenceDbTimer = null; }
+        write();
+        return;
+    }
+    if (presenceDbTimer) return;
+    presenceDbTimer = setTimeout(write, 1200);
+}
+function publishPresence(forceDb) {
+    if (!currentUser || !currentUser.id) return;
+    const status = computeSelfPresenceStatus();
+    const activity = computePresenceActivity();
+    const now = Date.now();
+    myPresence = { status, activity, updatedAt: now };
+    presenceMap[currentUser.id] = { ...myPresence };
+    if (typeof sendPresenceBroadcast === 'function') sendPresenceBroadcast({ status, activity, at: now });
+    updatePresenceDom();
+    queuePresenceDbWrite(status, activity, Boolean(forceDb));
+}
+function onPresenceContextChange() {
+    if (!currentUser || !currentUser.id) return;
+    presenceLastInput = Date.now();
+    publishPresence(false);
+}
+window.onPresenceContextChange = onPresenceContextChange;
+
+function goPresenceOffline() {
+    if (!currentUser || !currentUser.id) return;
+    const id = currentUser.id;
+    const now = Date.now();
+    myPresence = { status: 'offline', activity: '', updatedAt: now };
+    presenceMap[id] = { ...myPresence };
+    if (typeof sendPresenceBroadcast === 'function') sendPresenceBroadcast({ status: 'offline', activity: '', at: now });
+    updatePresenceDom();
+    if (presenceDbTimer) { clearTimeout(presenceDbTimer); presenceDbTimer = null; }
+    if (typeof sbClient !== 'undefined' && sbClient) {
+        try {
+            sbClient.from('profiles').update({ presence_status: 'offline', presence_activity: '', presence_updated_at: new Date(now).toISOString() }).eq('id', id).then(() => {}, () => {});
+        } catch (_) {}
+    }
+}
+window.goPresenceOffline = goPresenceOffline;
+
+function bindPresenceEvents() {
+    if (presenceBound) return;
+    presenceBound = true;
+    const bump = () => {
+        presenceLastInput = Date.now();
+        if (myPresence.status === 'idle') publishPresence(false);
+    };
+    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, bump, { passive: true }));
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) presenceLastInput = Date.now();
+        publishPresence(false);
+    });
+    window.addEventListener('focus', () => {
+        presenceLastInput = Date.now();
+        publishPresence(false);
+    });
+    window.addEventListener('pagehide', () => { if (currentUser && currentUser.id) goPresenceOffline(); });
+    window.addEventListener('pageshow', () => {
+        if (currentUser && currentUser.id) {
+            presenceLastInput = Date.now();
+            publishPresence(true);
+        }
+    });
+}
+function initUserPresence() {
+    if (!currentUser || !currentUser.id) return;
+    presenceLastInput = Date.now();
+    bindPresenceEvents();
+    if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
+    presenceHeartbeatTimer = setInterval(() => {
+        if (!currentUser || !currentUser.id) return;
+        publishPresence(true);
+    }, PRESENCE_HEARTBEAT_MS);
+    if (presenceWatchTimer) clearInterval(presenceWatchTimer);
+    presenceWatchTimer = setInterval(() => { updatePresenceDom(); }, 15000);
+    publishPresence(true);
+}
+window.initUserPresence = initUserPresence;
