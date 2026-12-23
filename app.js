@@ -198,25 +198,24 @@ function initNetworkMonitor() {
     function syncNet() {
         const online = navigator.onLine && zynkCloudConnected;
         wifiSvg.classList.remove('sig-med', 'sig-low', 'sig-off');
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (!online) {
             wifiSvg.classList.add('sig-off');
             if (onlineVal) onlineVal.textContent = navigator.onLine ? 'Disconnected (ZynkOS)' : 'Offline / No Internet';
+            if (typeVal) typeVal.textContent = navigator.onLine ? 'ZynkOS Cloud is off' : 'No Internet';
+            if (speedVal) speedVal.textContent = '--';
             return;
         }
         if (onlineVal) onlineVal.textContent = 'Online';
-        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-        if (conn) {
-            const eff = (conn.effectiveType || '4g').toUpperCase();
-            const dl = typeof conn.downlink === 'number' ? `${conn.downlink} Mbps` : 'Active';
-            const rtt = typeof conn.rtt === 'number' ? conn.rtt : 50;
-            if (typeVal) typeVal.textContent = eff;
-            if (speedVal) speedVal.textContent = dl;
-            if (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g' || rtt > 600 || (typeof conn.downlink === 'number' && conn.downlink < 1.5)) {
-                wifiSvg.classList.add('sig-low');
-            } else if (conn.effectiveType === '3g' || rtt > 250 || (typeof conn.downlink === 'number' && conn.downlink < 5)) {
-                wifiSvg.classList.add('sig-med');
-            }
-        }
+        const eff = conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '';
+        const dl = conn && typeof conn.downlink === 'number' ? conn.downlink : null;
+        const rtt = conn && typeof conn.rtt === 'number' ? conn.rtt : null;
+        if (typeVal) typeVal.textContent = eff ? eff.toUpperCase() : 'Wi-Fi / Online';
+        if (speedVal) speedVal.textContent = dl != null && dl > 0 ? `${dl} Mbps` : 'Active';
+        const slow = eff === 'slow-2g' || eff === '2g' || (rtt != null && rtt > 600) || (dl != null && dl > 0 && dl < 1.5);
+        const med = eff === '3g' || (rtt != null && rtt > 250) || (dl != null && dl > 0 && dl < 5);
+        if (slow) wifiSvg.classList.add('sig-low');
+        else if (med) wifiSvg.classList.add('sig-med');
     }
 
     window.addEventListener('online', () => { syncNet(); triggerNotification('Network', 'Internet connection restored', 'settings'); });
@@ -302,6 +301,7 @@ function initDeviceBattery() {
         if (setEl) setEl.textContent = pct + '%';
         if (detailPct) detailPct.textContent = pct + '%';
         if (detailState) detailState.textContent = charging ? 'Charging via Power Adapter' : 'On Battery Power';
+        document.body.classList.remove('battery-unavailable');
         if (playSound && charging && lastChargingState === false) {
             playChargingDing();
             triggerNotification('Charging', `${pct}% Charged`, 'settings');
@@ -309,20 +309,23 @@ function initDeviceBattery() {
         lastChargingState = charging;
     }
 
-    if ('getBattery' in navigator) {
+    function markBatteryUnavailable() {
+        document.body.classList.add('battery-unavailable');
+        if (pctEl) pctEl.textContent = '--%';
+        if (fillEl) fillEl.style.width = '0%';
+        if (setEl) setEl.textContent = 'Not available';
+        if (detailPct) detailPct.textContent = 'Not available';
+        if (detailState) detailState.textContent = 'This browser does not share the battery level. On a laptop, use Chrome or Edge.';
+    }
+
+    if (typeof navigator.getBattery === 'function') {
         navigator.getBattery().then((battery) => {
             applyBattery(battery.level, battery.charging, false);
             battery.addEventListener('levelchange', () => applyBattery(battery.level, battery.charging, false));
             battery.addEventListener('chargingchange', () => applyBattery(battery.level, battery.charging, true));
-        }).catch(() => {
-            pctEl.textContent = '--%';
-            if (setEl) setEl.textContent = '--%';
-            if (detailPct) detailPct.textContent = 'Unavailable';
-        });
+        }).catch(markBatteryUnavailable);
     } else {
-        pctEl.textContent = '--%';
-        if (setEl) setEl.textContent = '--%';
-        if (detailPct) detailPct.textContent = 'Unavailable';
+        markBatteryUnavailable();
     }
 }
 initDeviceBattery();
@@ -507,7 +510,7 @@ function resetIsland() {
     updateIdlePillState();
 }
 
-function triggerNotification(title, body, targetApp = 'messages') {
+function triggerNotification(title, body, targetApp = 'messages', forceDevice = false) {
     clearTimeout(notifTimeout);
     lastNotifApp = targetApp;
     playChime();
@@ -520,6 +523,7 @@ function triggerNotification(title, body, targetApp = 'messages') {
 
     if (typeof isNotifAllowed === 'function' && !isNotifAllowed(targetApp)) return;
     if (doNotDisturb) return;
+    if (typeof window.notifyDevice === 'function') { try { window.notifyDevice(title, body, targetApp, forceDevice); } catch (_) {} }
     document.getElementById('di-notif-title').textContent = title;
     document.getElementById('di-notif-body').textContent = body;
     document.getElementById('di-notif-kicker').textContent = targetApp === 'mail' ? 'ZYNKMAIL • NOW' : 'ZYNKOS • NOW';
@@ -798,56 +802,167 @@ function setWeatherUnavailable(reason) {
     document.getElementById('weather-big-desc').textContent = 'Weather Unavailable';
     document.getElementById('weather-wind-hum').textContent = reason || 'Location permission disabled';
     document.getElementById('weather-enable-btn').classList.remove('hidden');
+    ['weather-hourly-wrap', 'weather-daily-wrap', 'weather-details-wrap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
 }
 
 function decodeWmoCode(code) {
     if (code === 0) return 'Clear Sky';
-    if (code <= 3) return 'Partly Cloudy';
-    if (code <= 48) return 'Foggy';
-    if (code <= 67) return 'Rain';
-    if (code <= 77) return 'Snow';
-    if (code <= 82) return 'Rain Showers';
-    return 'Thunderstorm';
+    if (code === 1) return 'Mainly Clear';
+    if (code === 2) return 'Partly Cloudy';
+    if (code === 3) return 'Overcast';
+    if (code === 45 || code === 48) return 'Fog';
+    if (code >= 51 && code <= 57) return 'Drizzle';
+    if (code === 61) return 'Light Rain';
+    if (code === 63) return 'Rain';
+    if (code === 65) return 'Heavy Rain';
+    if (code === 66 || code === 67) return 'Freezing Rain';
+    if (code >= 71 && code <= 77) return 'Snow';
+    if (code >= 80 && code <= 82) return 'Rain Showers';
+    if (code === 85 || code === 86) return 'Snow Showers';
+    if (code === 95) return 'Thunderstorm';
+    if (code >= 96) return 'Thunderstorm with Hail';
+    return 'Weather';
 }
 
+function weatherEmoji(code, isDay = true) {
+    if (code === 0) return isDay ? '☀️' : '🌙';
+    if (code === 1) return isDay ? '🌤️' : '🌙';
+    if (code === 2) return '⛅';
+    if (code === 3) return '☁️';
+    if (code === 45 || code === 48) return '🌫️';
+    if (code >= 51 && code <= 57) return '🌦️';
+    if (code >= 61 && code <= 67) return '🌧️';
+    if (code >= 71 && code <= 77) return '❄️';
+    if (code >= 80 && code <= 82) return '🌦️';
+    if (code === 85 || code === 86) return '🌨️';
+    if (code >= 95) return '⛈️';
+    return '🌤️';
+}
+
+function weatherCompass(deg) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const n = Number(deg);
+    if (!isFinite(n)) return '';
+    return dirs[Math.round(n / 45) % 8];
+}
+
+function renderWeatherForecast(wData, city) {
+    const cur = wData.current;
+    const temp = Math.round(cur.temperature_2m) + '°';
+    const desc = decodeWmoCode(cur.weather_code);
+
+    document.getElementById('w-weather-city').textContent = city.toUpperCase();
+    document.getElementById('w-weather-temp').textContent = temp;
+    document.getElementById('w-weather-desc').textContent = desc;
+    document.getElementById('weather-loc-name').textContent = city;
+    document.getElementById('weather-big-temp').textContent = temp;
+    document.getElementById('weather-big-desc').textContent = weatherEmoji(cur.weather_code, cur.is_day !== 0) + ' ' + desc;
+    const feels = cur.apparent_temperature != null ? `Feels like ${Math.round(cur.apparent_temperature)}° • ` : '';
+    document.getElementById('weather-wind-hum').textContent = `${feels}Wind: ${Math.round(cur.wind_speed_10m)} mph • Humidity: ${cur.relative_humidity_2m}%`;
+    document.getElementById('weather-enable-btn').classList.add('hidden');
+
+    const hourly = wData.hourly || {};
+    const hTimes = hourly.time || [];
+    let startIdx = hTimes.findIndex(t => new Date(t).getTime() >= Date.now() - 30 * 60 * 1000);
+    if (startIdx < 0) startIdx = 0;
+    const hourCards = [];
+    for (let i = startIdx; i < Math.min(startIdx + 24, hTimes.length); i++) {
+        const d = new Date(hTimes[i]);
+        const lab = i === startIdx ? 'Now' : d.toLocaleTimeString([], { hour: 'numeric' });
+        const pop = hourly.precipitation_probability ? hourly.precipitation_probability[i] : null;
+        const h = d.getHours();
+        hourCards.push(`<div class="weather-hour-card ${i === startIdx ? 'now' : ''}"><div class="weather-hour-lab">${lab}</div><div class="weather-emoji">${weatherEmoji(hourly.weather_code ? hourly.weather_code[i] : 0, h >= 7 && h < 20)}</div><div class="weather-hour-temp">${Math.round(hourly.temperature_2m[i])}°</div>${pop != null ? `<div class="weather-hour-pop">💧 ${Math.round(pop)}%</div>` : ''}</div>`);
+    }
+    if (hourCards.length) {
+        document.getElementById('weather-hourly').innerHTML = hourCards.join('');
+        document.getElementById('weather-hourly-wrap').classList.remove('hidden');
+    }
+
+    const daily = wData.daily || {};
+    const dTimes = daily.time || [];
+    const lows = (daily.temperature_2m_min || []).map(Number).filter(isFinite);
+    const highs = (daily.temperature_2m_max || []).map(Number).filter(isFinite);
+    const minAll = lows.length ? Math.min(...lows) : 0;
+    const maxAll = highs.length ? Math.max(...highs) : 1;
+    const span = Math.max(1, maxAll - minAll);
+    const dayRows = dTimes.map((t, i) => {
+        const d = new Date(t + 'T12:00:00');
+        const name = i === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' });
+        const lo = Math.round(daily.temperature_2m_min[i]);
+        const hi = Math.round(daily.temperature_2m_max[i]);
+        const left = Math.max(0, Math.min(92, Math.round(((lo - minAll) / span) * 100)));
+        const width = Math.max(8, Math.min(100 - left, Math.round(((hi - lo) / span) * 100)));
+        const pop = daily.precipitation_probability_max ? daily.precipitation_probability_max[i] : null;
+        return `<div class="weather-day-row"><div><div class="weather-day-name">${name}</div>${pop != null ? `<div class="weather-day-pop">💧 ${Math.round(pop)}%</div>` : ''}</div><div class="weather-emoji">${weatherEmoji(daily.weather_code ? daily.weather_code[i] : 0)}</div><div class="weather-day-bar"><i style="margin-left:${left}%;width:${width}%"></i></div><div class="weather-day-temps">${hi}° <span>${lo}°</span></div></div>`;
+    });
+    if (dayRows.length) {
+        document.getElementById('weather-daily').innerHTML = dayRows.join('');
+        document.getElementById('weather-daily-wrap').classList.remove('hidden');
+    }
+
+    const card = (label, value, sub) => `<div class="weather-detail-card"><small>${label}</small><b>${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+    const sun = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--';
+    const uvVal = daily.uv_index_max && daily.uv_index_max[0] != null ? Number(daily.uv_index_max[0]) : null;
+    const uvLabel = uvVal == null ? '' : uvVal < 3 ? 'Low' : uvVal < 6 ? 'Moderate' : uvVal < 8 ? 'High' : uvVal < 11 ? 'Very high' : 'Extreme';
+    const todayPop = daily.precipitation_probability_max && daily.precipitation_probability_max[0] != null ? Math.round(daily.precipitation_probability_max[0]) + '%' : '--';
+    const details = [
+        card('FEELS LIKE', cur.apparent_temperature != null ? Math.round(cur.apparent_temperature) + '°' : '--', 'How it feels outside'),
+        card('HUMIDITY', Math.round(cur.relative_humidity_2m) + '%', 'Moisture in the air'),
+        card('WIND', Math.round(cur.wind_speed_10m) + ' mph ' + weatherCompass(cur.wind_direction_10m), cur.wind_gusts_10m != null ? 'Gusts up to ' + Math.round(cur.wind_gusts_10m) + ' mph' : 'Current wind'),
+        card('CHANCE OF RAIN', todayPop, 'Today'),
+        card('PRECIPITATION', cur.precipitation != null ? Number(cur.precipitation).toFixed(2) + ' in' : '--', 'Right now'),
+        card('CLOUD COVER', cur.cloud_cover != null ? Math.round(cur.cloud_cover) + '%' : '--', 'Sky coverage'),
+        card('UV INDEX', uvVal != null ? Math.round(uvVal) : '--', uvLabel || 'Sun strength'),
+        card('PRESSURE', cur.pressure_msl != null ? Math.round(cur.pressure_msl) + ' hPa' : '--', 'Sea level'),
+        card('SUNRISE', sun(daily.sunrise && daily.sunrise[0]), 'Today'),
+        card('SUNSET', sun(daily.sunset && daily.sunset[0]), 'Today')
+    ];
+    document.getElementById('weather-details').innerHTML = details.join('');
+    document.getElementById('weather-details-wrap').classList.remove('hidden');
+}
+
+let weatherBusy = false;
 function requestLiveWeather(userInitiated = false) {
     if (userInitiated) playUiTap();
     if (!('geolocation' in navigator)) {
         setWeatherUnavailable('Geolocation not supported by browser');
         return;
     }
+    if (weatherBusy) return;
+    weatherBusy = true;
     document.getElementById('weather-big-desc').textContent = 'Locating...';
     navigator.geolocation.getCurrentPosition(
         async (pos) => {
             const lat = pos.coords.latitude.toFixed(4);
             const lon = pos.coords.longitude.toFixed(4);
             try {
+                const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+                    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m'
+                    + '&hourly=temperature_2m,weather_code,precipitation_probability'
+                    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max'
+                    + '&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch';
                 const [wRes, gRes] = await Promise.all([
-                    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph`),
+                    fetch(wUrl),
                     fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`, { headers: { 'Accept': 'application/json' } })
                 ]);
-                if (!wRes.ok || !gRes.ok) throw new Error('Weather service error');
+                if (!wRes.ok) throw new Error('Weather service error');
                 const wData = await wRes.json();
-                const gData = await gRes.json();
-                const city = gData?.address?.city || gData?.address?.town || gData?.address?.village || 'Local Area';
-                const cur = wData.current;
-                if (!cur) throw new Error('No current weather data');
-                const temp = Math.round(cur.temperature_2m) + '°';
-                const desc = decodeWmoCode(cur.weather_code);
-
-                document.getElementById('w-weather-city').textContent = city.toUpperCase();
-                document.getElementById('w-weather-temp').textContent = temp;
-                document.getElementById('w-weather-desc').textContent = desc;
-                document.getElementById('weather-loc-name').textContent = city;
-                document.getElementById('weather-big-temp').textContent = temp;
-                document.getElementById('weather-big-desc').textContent = desc;
-                document.getElementById('weather-wind-hum').textContent = `Wind: ${Math.round(cur.wind_speed_10m)} mph • Humidity: ${cur.relative_humidity_2m}%`;
-                document.getElementById('weather-enable-btn').classList.add('hidden');
+                let gData = {};
+                try { if (gRes.ok) gData = await gRes.json(); } catch (_) {}
+                const city = gData?.address?.city || gData?.address?.town || gData?.address?.village || gData?.address?.county || 'Local Area';
+                if (!wData.current) throw new Error('No current weather data');
+                renderWeatherForecast(wData, city);
+                weatherBusy = false;
             } catch (e) {
+                weatherBusy = false;
                 setWeatherUnavailable('Weather service unreachable');
             }
         },
         () => {
+            weatherBusy = false;
             setWeatherUnavailable('Weather Unavailable — Enable location in browser settings');
         },
         { enableHighAccuracy: false, timeout: 8000 }
@@ -1159,6 +1274,7 @@ function openApp(appId) {
             if (typeof syncPhoneAppView === 'function') syncPhoneAppView();
         }
         if (appId === 'files' && typeof renderFilesApp === 'function') renderFilesApp();
+        if (appId === 'weather' && typeof requestLiveWeather === 'function') { weatherRequested = true; requestLiveWeather(false); }
         if (appId === 'cosmetics' && typeof renderCosmeticsApp === 'function') renderCosmeticsApp();
         if (appId === 'notes' && typeof openNotesApp === 'function') openNotesApp();
         if (appId === 'camera' && !camStream) startCameraStream();
@@ -5298,6 +5414,7 @@ function showGateVerificationMessage(email) {
     setGateMessage(`We sent a verification link to ${email}. Open the link in that email, then sign in here. Check the spam folder too.`, 'success');
 }
 function setAuthGate(show) {
+    if (typeof window.finishBoot === 'function') window.finishBoot();
     const gate = document.getElementById('auth-gate');
     const locked = Boolean(show);
     document.body.classList.toggle('auth-locked', locked);
@@ -6029,3 +6146,114 @@ function reportBrokenLink(section, label) {
     setInterval(syncCover, 350);
     syncCover();
 })();
+
+window.finishBoot = function() {
+    document.body.classList.remove('booting');
+    const b = document.getElementById('boot-screen');
+    if (b) b.style.display = 'none';
+};
+setTimeout(function() { if (typeof window.finishBoot === 'function') window.finishBoot(); }, 12000);
+
+function updateFullscreenUi() {
+    const on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const lbl = document.getElementById('fullscreen-status-lbl');
+    if (lbl) lbl.textContent = on ? 'On' : 'Off';
+    const cc = document.getElementById('cc-fullscreen');
+    if (cc) cc.classList.toggle('active', on);
+}
+async function toggleFullscreen() {
+    playUiTap();
+    const el = document.documentElement;
+    try {
+        const active = document.fullscreenElement || document.webkitFullscreenElement;
+        if (active) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else if (el.requestFullscreen) {
+            await el.requestFullscreen({ navigationUI: 'hide' });
+        } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+        } else {
+            triggerNotification('Fullscreen', 'This browser blocks fullscreen. On iPhone, use Share then Add to Home Screen.', 'settings');
+            return;
+        }
+    } catch (_) {
+        triggerNotification('Fullscreen', 'This browser blocked fullscreen.', 'settings');
+    }
+    updateFullscreenUi();
+}
+document.addEventListener('fullscreenchange', updateFullscreenUi);
+document.addEventListener('webkitfullscreenchange', updateFullscreenUi);
+window.toggleFullscreen = toggleFullscreen;
+
+let zynkSwRegistration = null;
+if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.ready.then(function(r) { zynkSwRegistration = r; }).catch(function() {}); } catch (_) {}
+    try {
+        navigator.serviceWorker.addEventListener('message', function(ev) {
+            if (!ev.data || ev.data.type !== 'zynkos-notif-click') return;
+            window.focus();
+            if (!document.body.classList.contains('auth-locked') && typeof openApp === 'function') openApp(ev.data.app || 'messages');
+        });
+    } catch (_) {}
+}
+
+window.notifyDevice = function(title, body, targetApp, force) {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    if (typeof getPref === 'function' && !getPref('deviceNotifs')) return;
+    if (doNotDisturb) return;
+    if (!force && !document.hidden && document.hasFocus()) return;
+    const app = targetApp || 'messages';
+    const opts = {
+        body: String(body || '').slice(0, 180),
+        icon: 'icon.svg',
+        badge: 'icon.svg',
+        tag: 'zynkos-' + app,
+        renotify: true,
+        data: { app: app, at: Date.now() }
+    };
+    try {
+        if (zynkSwRegistration && typeof zynkSwRegistration.showNotification === 'function') {
+            zynkSwRegistration.showNotification(String(title || 'ZynkOS'), opts);
+            return;
+        }
+        const n = new Notification(String(title || 'ZynkOS'), opts);
+        n.onclick = function() {
+            window.focus();
+            n.close();
+            if (!document.body.classList.contains('auth-locked') && typeof openApp === 'function') openApp(app);
+        };
+    } catch (_) {
+        try { new Notification(String(title || 'ZynkOS'), { body: opts.body }); } catch (_) {}
+    }
+};
+
+window.toggleDeviceNotifs = async function() {
+    playUiTap();
+    if (!('Notification' in window)) {
+        triggerNotification('Device Notifications', 'This browser does not support device notifications.', 'settings');
+        return;
+    }
+    const currentlyOn = Boolean(getPref('deviceNotifs')) && Notification.permission === 'granted';
+    const want = !currentlyOn;
+    if (want) {
+        let perm = Notification.permission;
+        if (perm !== 'granted') {
+            try { perm = await Notification.requestPermission(); } catch (_) { perm = Notification.permission; }
+        }
+        if (perm !== 'granted') {
+            setPref('deviceNotifs', false);
+            triggerNotification('Device Notifications', perm === 'denied' ? 'Notifications are blocked. Allow them in your browser site settings.' : 'Permission was not given.', 'settings');
+            if (typeof renderNotifSettings === 'function') renderNotifSettings();
+            return;
+        }
+        setPref('deviceNotifs', true);
+        try {
+            if (zynkSwRegistration) await zynkSwRegistration.showNotification('ZynkOS notifications are on', { body: 'You will get device alerts for pings, replies and calls.', icon: 'icon.svg', tag: 'zynkos-test' });
+        } catch (_) {}
+    } else {
+        setPref('deviceNotifs', false);
+    }
+    if (typeof renderNotifSettings === 'function') renderNotifSettings();
+};
