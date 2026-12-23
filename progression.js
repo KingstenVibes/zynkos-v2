@@ -76,12 +76,12 @@ const FRAME_ITEMS = [
     { id: 'fr-ice', name: 'Frost Ring', price: 250 },
     { id: 'fr-neon', name: 'Neon Pulse', price: 350 },
     { id: 'fr-fire', name: 'Inferno Ring', price: 400 },
-    { id: 'fr-void', name: 'Void Ring', price: 450 },
+    { id: 'fr-void', name: "Evicly's Void Ring", price: 450 },
     { id: 'fr-aurora', name: 'Aurora Ring', price: 550 },
     { id: 'fr-goldshine', name: 'Gold Shine', price: 700 },
     { id: 'fr-galaxy', name: 'Galaxy Ring', price: 850 },
     { id: 'fr-rainbow', name: 'Rainbow Flow', price: 1000 },
-    { id: 'fr-crown', name: 'Royal Crown', price: 1400 },
+    { id: 'fr-crown', name: "Entrapta's Royal Crown", price: 1400 },
     { id: 'fr-celestial', name: 'Celestial', price: 2500, minLevel: 100 },
     { id: 'fr-bubblegum', name: 'Bubblegum Ring', price: 500 },
     { id: 'fr-tidal', name: 'Tidal Ring', price: 600 },
@@ -89,9 +89,59 @@ const FRAME_ITEMS = [
     { id: 'fr-toxic', name: 'Toxic Ring', price: 700 },
     { id: 'fr-sakura', name: 'Sakura Ring', price: 750 },
     { id: 'fr-storm', name: 'Storm Ring', price: 800 },
-    { id: 'fr-matrix', name: 'Matrix Ring', price: 900 },
+    { id: 'fr-matrix', name: "Hacker41's Matrix Ring", price: 900 },
     { id: 'fr-holo', name: 'Holo Prism', price: 950 },
-    { id: 'fr-supernova', name: 'Supernova', price: 1800, minLevel: 50 }
+    { id: 'fr-supernova', name: 'Supernova', price: 1800, minLevel: 50 },
+    { id: 'fr-candy', name: 'Candy Ring', price: 300 },
+    { id: 'fr-frostbite', name: 'Frostbite Ring', price: 320 },
+    { id: 'fr-blaze', name: 'Blaze Ring', price: 420 },
+    { id: 'fr-abyss', name: 'Abyss Ring', price: 450 },
+    { id: 'fr-rosegold', name: 'Rose Gold Ring', price: 480 },
+    { id: 'fr-emeraldglow', name: 'Emerald Glow Ring', price: 460 },
+    { id: 'fr-sunburst', name: 'Sunburst Ring', price: 500 },
+    { id: 'fr-twilight', name: 'Twilight Ring', price: 520 },
+    { id: 'fr-iridescent', name: 'Iridescent Ring', price: 600 },
+    { id: 'fr-lavender', name: 'Lavender Ring', price: 280 },
+    { id: 'fr-crimson', name: 'Crimson Ring', price: 380 },
+    { id: 'fr-cobalt', name: 'Cobalt Ring', price: 340 },
+    { id: 'fr-mint', name: 'Mint Ring', price: 260 },
+    { id: 'fr-peach', name: 'Peach Ring', price: 260 },
+    { id: 'fr-nebula', name: 'Nebula Ring', price: 700 },
+    { id: 'fr-solar', name: 'Solar Ring', price: 560 },
+    { id: 'fr-lunar', name: 'Lunar Ring', price: 540 },
+    { id: 'fr-cyber', name: 'Cyber Ring', price: 640 },
+    { id: 'fr-acid', name: 'Acid Ring', price: 440 },
+    { id: 'fr-plasma', name: 'Plasma Ring', price: 780 },
+    { id: 'fr-dragon', name: 'Dragon Ring', price: 900 },
+    { id: 'fr-royalblue', name: 'Royal Blue Ring', price: 360 },
+    { id: 'fr-obsidian', name: 'Obsidian Ring', price: 400 },
+    { id: 'fr-pearl', name: 'Pearl Ring', price: 520 },
+    { id: 'fr-prism', name: 'Prism Ring', price: 680 },
+    { id: 'fr-voltage', name: 'Voltage Ring', price: 580 },
+    { id: 'fr-coral', name: 'Coral Ring', price: 280 },
+    { id: 'fr-forest', name: 'Forest Ring', price: 300 },
+    { id: 'fr-sand', name: 'Sand Ring', price: 220 },
+    { id: 'fr-velvet', name: 'Velvet Ring', price: 620 },
+    { id: 'fr-cottoncandy', name: 'Cotton Candy Ring', price: 360 },
+    { id: 'fr-oceanic', name: 'Oceanic Ring', price: 340 },
+    { id: 'fr-phantom', name: 'Phantom Ring', price: 500 },
+    { id: 'fr-chrome', name: 'Chrome Ring', price: 560 },
+    { id: 'fr-rainbowpulse', name: 'Rainbow Pulse Ring', price: 1200 },
+    { id: 'fr-starlight', name: 'Starlight Ring', price: 560 },
+    { id: 'fr-moonlight', name: 'Moonlight Ring', price: 480 },
+    { id: 'fr-blossom', name: 'Blossom Ring', price: 440 },
+    { id: 'fr-electric', name: 'Electric Ring', price: 600 },
+    { id: 'fr-magma', name: 'Magma Ring', price: 620 },
+    { id: 'fr-frozen', name: 'Frozen Ring', price: 360 },
+    { id: 'fr-venom', name: 'Venom Ring', price: 520 },
+    { id: 'fr-amber', name: 'Amber Ring', price: 300 },
+    { id: 'fr-sapphire', name: 'Sapphire Ring', price: 700 },
+    { id: 'fr-ruby', name: 'Ruby Ring', price: 700 },
+    { id: 'fr-amethyst', name: 'Amethyst Ring', price: 700 },
+    { id: 'fr-topaz', name: 'Topaz Ring', price: 600 },
+    { id: 'fr-jade', name: 'Jade Ring', price: 640 },
+    { id: 'fr-onyx', name: 'Onyx Ring', price: 800 },
+    { id: 'fr-quartz', name: 'Quartz Ring', price: 880 }
 ];
 
 const NAME_COLOR_ITEMS = [
@@ -101,8 +151,8 @@ const NAME_COLOR_ITEMS = [
     { id: 'green', name: 'Lime Green', price: 150 },
     { id: 'orange', name: 'Sunset Orange', price: 150 },
     { id: 'red', name: 'Ruby Red', price: 150 },
-    { id: 'pink', name: 'Hot Pink', price: 150 },
-    { id: 'purple', name: 'Violet', price: 150 },
+    { id: 'pink', name: "Entrapta's Princess Pink", price: 150 },
+    { id: 'purple', name: "Evicly's Violet", price: 150 },
     { id: 'ice', name: 'Frost Shine', price: 500 },
     { id: 'fire', name: 'Flame Shine', price: 500 },
     { id: 'gold', name: 'Gold Shine', price: 650 },
@@ -114,7 +164,47 @@ const NAME_COLOR_ITEMS = [
     { id: 'bubblegum', name: 'Bubblegum', price: 500 },
     { id: 'sunset', name: 'Sunset Shine', price: 550 },
     { id: 'emerald', name: 'Emerald Shine', price: 600 },
-    { id: 'matrix', name: 'Matrix Green', price: 600 }
+    { id: 'matrix', name: "Hacker41's Terminal Green", price: 600 },
+    { id: 'coral', name: 'Coral', price: 180 },
+    { id: 'nectarine', name: 'Nectarine', price: 180 },
+    { id: 'sky', name: 'Sky', price: 180 },
+    { id: 'indigo', name: 'Indigo', price: 200 },
+    { id: 'violet', name: 'Amethyst Violet', price: 200 },
+    { id: 'plum', name: 'Plum', price: 200 },
+    { id: 'rose', name: 'Rose', price: 180 },
+    { id: 'mint', name: 'Mint', price: 180 },
+    { id: 'jade', name: 'Jade', price: 220 },
+    { id: 'azure', name: 'Azure', price: 180 },
+    { id: 'blush', name: 'Blush', price: 180 },
+    { id: 'silver', name: 'Silver', price: 220 },
+    { id: 'ivory', name: 'Ivory', price: 250 },
+    { id: 'turquoise', name: 'Turquoise', price: 220 },
+    { id: 'periwinkle', name: 'Periwinkle', price: 220 },
+    { id: 'holo', name: 'Holo Dream', price: 700 },
+    { id: 'neon', name: 'Neon Glow', price: 650 },
+    { id: 'sakura', name: 'Sakura', price: 500 },
+    { id: 'aurora', name: 'Aurora', price: 600 },
+    { id: 'void', name: 'Void', price: 520 },
+    { id: 'crown', name: 'Crown Gold', price: 800 },
+    { id: 'blaze', name: 'Blaze', price: 600 },
+    { id: 'frost', name: 'Frost', price: 550 },
+    { id: 'cottoncandy', name: 'Cotton Candy', price: 520 },
+    { id: 'summer', name: 'Summer', price: 550 },
+    { id: 'forest', name: 'Forest', price: 480 },
+    { id: 'ocean', name: 'Ocean', price: 480 },
+    { id: 'electric', name: 'Electric', price: 620 },
+    { id: 'inferno', name: 'Inferno', price: 650 },
+    { id: 'unicorn', name: 'Unicorn', price: 700 },
+    { id: 'cosmic', name: 'Cosmic', price: 720 },
+    { id: 'steel', name: 'Steel', price: 420 },
+    { id: 'toxic', name: 'Toxic', price: 520 },
+    { id: 'pearl', name: 'Pearl', price: 600 },
+    { id: 'lava', name: 'Lava', price: 640 },
+    { id: 'cyber', name: 'Cyber', price: 680 },
+    { id: 'mintshine', name: 'Mint Shine', price: 520 },
+    { id: 'sunbeam', name: 'Sunbeam', price: 560 },
+    { id: 'twilight', name: 'Twilight', price: 580 },
+    { id: 'rosegold', name: 'Rose Gold', price: 660 }
 ];
 
 const TEXT_COLOR_ITEMS = [
@@ -123,11 +213,11 @@ const TEXT_COLOR_ITEMS = [
     { id: 'red', name: 'Soft Red', price: 150 },
     { id: 'orange', name: 'Peach', price: 150 },
     { id: 'yellow', name: 'Lemon', price: 150 },
-    { id: 'green', name: 'Mint', price: 150 },
+    { id: 'green', name: "Hacker41's Green Glow", price: 150 },
     { id: 'cyan', name: 'Aqua', price: 150 },
     { id: 'blue', name: 'Ice Blue', price: 150 },
-    { id: 'purple', name: 'Lavender', price: 150 },
-    { id: 'pink', name: 'Rose', price: 150 },
+    { id: 'purple', name: "Evicly's Lavender", price: 150 },
+    { id: 'pink', name: "Entrapta's Rose", price: 150 },
     { id: 'ice', name: 'Frost Shine', price: 500 },
     { id: 'fire', name: 'Flame Shine', price: 500 },
     { id: 'gold', name: 'Gold Shine', price: 650 },
@@ -139,35 +229,124 @@ const TEXT_COLOR_ITEMS = [
     { id: 'bubblegum', name: 'Bubblegum', price: 450 },
     { id: 'sunset', name: 'Sunset Shine', price: 550 },
     { id: 'emerald', name: 'Emerald Shine', price: 550 },
-    { id: 'galaxy', name: 'Galaxy Shine', price: 900 }
+    { id: 'galaxy', name: 'Galaxy Shine', price: 900 },
+    { id: 'coral', name: 'Coral', price: 100 },
+    { id: 'nectarine', name: 'Nectarine', price: 100 },
+    { id: 'sky', name: 'Sky', price: 100 },
+    { id: 'indigo', name: 'Indigo', price: 120 },
+    { id: 'violet', name: 'Violet', price: 120 },
+    { id: 'plum', name: 'Plum', price: 120 },
+    { id: 'rose', name: 'Rose', price: 100 },
+    { id: 'mint', name: 'Mint', price: 100 },
+    { id: 'jade', name: 'Jade', price: 120 },
+    { id: 'azure', name: 'Azure', price: 100 },
+    { id: 'blush', name: 'Blush', price: 100 },
+    { id: 'silver', name: 'Silver', price: 120 },
+    { id: 'ivory', name: 'Ivory', price: 140 },
+    { id: 'turquoise', name: 'Turquoise', price: 120 },
+    { id: 'periwinkle', name: 'Periwinkle', price: 120 },
+    { id: 'neon', name: 'Neon', price: 450 },
+    { id: 'holo', name: 'Holo', price: 500 },
+    { id: 'aurora', name: 'Aurora', price: 420 },
+    { id: 'bubbleberry', name: 'Bubbleberry', price: 380 },
+    { id: 'summer', name: 'Summer', price: 380 },
+    { id: 'forest', name: 'Forest', price: 320 },
+    { id: 'ocean', name: 'Ocean', price: 320 },
+    { id: 'electric', name: 'Electric', price: 420 },
+    { id: 'inferno', name: 'Inferno', price: 450 },
+    { id: 'unicorn', name: 'Unicorn', price: 500 },
+    { id: 'cosmic', name: 'Cosmic', price: 500 },
+    { id: 'steel', name: 'Steel', price: 260 },
+    { id: 'toxic', name: 'Toxic', price: 360 },
+    { id: 'pearl', name: 'Pearl', price: 420 },
+    { id: 'lava', name: 'Lava', price: 450 },
+    { id: 'cyber', name: 'Cyber', price: 480 },
+    { id: 'mintshine', name: 'Mint Shine', price: 360 },
+    { id: 'sunbeam', name: 'Sunbeam', price: 400 },
+    { id: 'twilight', name: 'Twilight', price: 400 },
+    { id: 'rosegold', name: 'Rose Gold', price: 450 },
+    { id: 'candy', name: 'Candy', price: 380 },
+    { id: 'forestfire', name: 'Forest Fire', price: 420 },
+    { id: 'comet', name: 'Comet', price: 420 },
+    { id: 'royalgold', name: 'Royal Gold', price: 520 },
+    { id: 'frozen', name: 'Frozen', price: 380 },
+    { id: 'sakura', name: 'Sakura', price: 360 },
+    { id: 'nebula', name: 'Nebula', price: 500 },
+    { id: 'strawberry', name: 'Strawberry', price: 340 },
+    { id: 'lemonade', name: 'Lemonade', price: 320 },
+    { id: 'mermaid', name: 'Mermaid', price: 480 }
 ];
 
 const WALLPAPER_ITEMS = [
     { id: 'rainbow', name: 'Rainbow Flow', price: 1200, kind: 'Animated' },
     { id: 'aurora', name: 'Aurora Waves', price: 900, kind: 'Animated' },
-    { id: 'nebula', name: 'Nebula Drift', price: 1000, kind: 'Animated' },
-    { id: 'galaxy', name: 'Galaxy Swirl', price: 1500, kind: 'Animated' },
+    { id: 'galaxy', name: "Entrapta's Galaxy Swirl", price: 1500, kind: 'Animated' },
+    { id: 'nebula', name: "Evicly's Nebula Drift", price: 1000, kind: 'Animated' },
     { id: 'synthwave', name: 'Synthwave Night', price: 800, kind: 'Animated' },
-    { id: 'matrix', name: 'Matrix Rain', price: 700, kind: 'Animated' },
+    { id: 'matrix', name: "Hacker41's Matrix Rain", price: 700, kind: 'Animated' },
     { id: 'stars', name: 'Starfield', price: 600, kind: 'Animated' },
     { id: 'lava', name: 'Lava Lamp', price: 950, kind: 'Animated' },
     { id: 'oceanwaves', name: 'Ocean Tides', price: 850, kind: 'Animated' },
     { id: 'react-aurora', name: 'Cursor Aurora', price: 1400, kind: 'Reactive' },
     { id: 'react-rainbow', name: 'Cursor Rainbow', price: 1800, kind: 'Reactive' },
-    { id: 'react-plasma', name: 'Cursor Plasma', price: 1600, kind: 'Reactive' }
+    { id: 'react-plasma', name: 'Cursor Plasma', price: 1600, kind: 'Reactive' },
+    { id: 'candy', name: 'Candy Clouds', price: 800, kind: 'Animated' },
+    { id: 'fireflies', name: 'Firefly Night', price: 750, kind: 'Animated' },
+    { id: 'monsoon', name: 'Rain Monsoon', price: 700, kind: 'Animated' },
+    { id: 'snowfall', name: 'Snow Fall', price: 650, kind: 'Animated' },
+    { id: 'neonlines', name: 'Neon Grid', price: 850, kind: 'Animated' },
+    { id: 'vaporwave', name: 'Vaporwave Sun', price: 900, kind: 'Animated' },
+    { id: 'cherry', name: 'Cherry Blossom', price: 800, kind: 'Animated' },
+    { id: 'circuit', name: 'Circuit Board', price: 780, kind: 'Animated' },
+    { id: 'auroraborealis', name: 'Northern Lights', price: 950, kind: 'Animated' },
+    { id: 'sunsetglow', name: 'Sunset Glow', price: 700, kind: 'Animated' },
+    { id: 'deepspace', name: 'Deep Space', price: 950, kind: 'Animated' },
+    { id: 'toxicwave', name: 'Toxic Wave', price: 700, kind: 'Animated' },
+    { id: 'rosewater', name: 'Rose Water', price: 720, kind: 'Animated' },
+    { id: 'golddust', name: 'Gold Dust', price: 820, kind: 'Animated' },
+    { id: 'citylights', name: 'City Lights', price: 780, kind: 'Animated' },
+    { id: 'meadow', name: 'Meadow Breeze', price: 680, kind: 'Animated' },
+    { id: 'electric', name: 'Electric Storm', price: 900, kind: 'Animated' },
+    { id: 'obsidian', name: 'Obsidian Glass', price: 850, kind: 'Animated' },
+    { id: 'react-candy', name: 'Cursor Candy', price: 1300, kind: 'Reactive' },
+    { id: 'react-ember', name: 'Cursor Ember', price: 1200, kind: 'Reactive' },
+    { id: 'react-ocean', name: 'Cursor Ocean', price: 1200, kind: 'Reactive' },
+    { id: 'react-neon', name: 'Cursor Neon', price: 1300, kind: 'Reactive' },
+    { id: 'react-galaxy', name: 'Cursor Galaxy', price: 1400, kind: 'Reactive' },
+    { id: 'react-sunset', name: 'Cursor Sunset', price: 1250, kind: 'Reactive' }
 ];
 
 const LEVELUP_ITEMS = [
     { id: 'gold', name: 'Classic Gold', price: 0 },
-    { id: 'neon', name: 'Neon Pulse', price: 400 },
+    { id: 'neon', name: "Hacker41's Neon Pulse", price: 400 },
     { id: 'ocean', name: 'Ocean Wave', price: 450 },
     { id: 'sunset', name: 'Sunset Glow', price: 500 },
     { id: 'emerald', name: 'Emerald Flash', price: 550 },
     { id: 'inferno', name: 'Inferno', price: 650 },
     { id: 'frost', name: 'Frostbite', price: 600 },
-    { id: 'galaxy', name: 'Galaxy Storm', price: 700 },
-    { id: 'royal', name: 'Royal Violet', price: 800 },
-    { id: 'rainbow', name: 'Rainbow Nova', price: 1200 }
+    { id: 'galaxy', name: "Evicly's Galaxy Storm", price: 700 },
+    { id: 'royal', name: "Entrapta's Royal Violet", price: 800 },
+    { id: 'rainbow', name: 'Rainbow Nova', price: 1200 },
+    { id: 'candy', name: 'Candy Dream', price: 500 },
+    { id: 'aurora', name: 'Aurora Sky', price: 550 },
+    { id: 'crimson', name: 'Crimson Fury', price: 600 },
+    { id: 'ember', name: 'Ember Glow', price: 550 },
+    { id: 'toxic', name: 'Toxic Lime', price: 500 },
+    { id: 'sakura', name: 'Sakura Bloom', price: 520 },
+    { id: 'storm', name: 'Storm Surge', price: 480 },
+    { id: 'matrix', name: 'Matrix Code', price: 500 },
+    { id: 'twilight', name: 'Twilight Dusk', price: 560 },
+    { id: 'goldrush', name: 'Gold Rush', price: 650 },
+    { id: 'bubblegum', name: 'Bubblegum Pop', price: 480 },
+    { id: 'cyber', name: 'Cyber Grid', price: 600 },
+    { id: 'venom', name: 'Venom', price: 540 },
+    { id: 'solar', name: 'Solar Flare', price: 580 },
+    { id: 'lunar', name: 'Lunar Halo', price: 560 },
+    { id: 'prism', name: 'Prism Break', price: 700 },
+    { id: 'rosegold', name: 'Rose Gold', price: 620 },
+    { id: 'deepsea', name: 'Deep Sea', price: 540 },
+    { id: 'neonpink', name: 'Neon Pink', price: 560 },
+    { id: 'spectre', name: 'Spectre', price: 640 }
 ];
 
 const LEVELUP_THEMES = {
@@ -180,7 +359,27 @@ const LEVELUP_THEMES = {
     frost: ['#e0f2fe', '#7dd3fc', '#a5b4fc', '#ffffff', '#38bdf8', '#c7d2fe'],
     galaxy: ['#a78bfa', '#f0abfc', '#60a5fa', '#f472b6', '#c4b5fd', '#ffffff'],
     royal: ['#8b5cf6', '#c084fc', '#e879f9', '#6d28d9', '#f5d0fe', '#ffffff'],
-    rainbow: ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de']
+    rainbow: ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de'],
+    candy: ['#ff8fd4', '#ffd6e7', '#8be9fd', '#c084fc', '#fff0f8', '#3b0a2a'],
+    aurora: ['#34d399', '#22d3ee', '#818cf8', '#c084fc', '#e0fff7', '#06142a'],
+    crimson: ['#fb7185', '#e11d48', '#fecdd3', '#f97316', '#ffe4e6', '#2a0508'],
+    ember: ['#fb923c', '#f97316', '#fde68a', '#ef4444', '#fff1dd', '#2a0d04'],
+    toxic: ['#a3e635', '#22c55e', '#d9f99d', '#0d9488', '#f2ffe0', '#08210f'],
+    sakura: ['#f9a8d4', '#f472b6', '#fbcfe8', '#c084fc', '#fff0f7', '#2d1020'],
+    storm: ['#93c5fd', '#3b82f6', '#cbd5e1', '#6366f1', '#e8f1ff', '#081226'],
+    matrix: ['#4ade80', '#16a34a', '#86efac', '#22c55e', '#dcfce7', '#02140a'],
+    twilight: ['#c084fc', '#818cf8', '#f472b6', '#a855f7', '#f0e8ff', '#120a2a'],
+    goldrush: ['#ffd700', '#fff6c2', '#f59e0b', '#ffed8a', '#fffbe0', '#2a1d00'],
+    bubblegum: ['#ff8fd4', '#c084fc', '#ffd6e7', '#8be9fd', '#fff0f8', '#2a0a24'],
+    cyber: ['#00f0ff', '#ff00e5', '#7c4dff', '#a5f3fc', '#e8fdff', '#07102a'],
+    venom: ['#bef264', '#84cc16', '#facc15', '#22c55e', '#f4ffe0', '#0a1a06'],
+    solar: ['#fde047', '#fb923c', '#fff7cc', '#f97316', '#fffbe0', '#2a1500'],
+    lunar: ['#e0e7ff', '#a5b4fc', '#cbd5e1', '#818cf8', '#ffffff', '#0a1026'],
+    prism: ['#ff9ad5', '#fde68a', '#7dd3fc', '#99f6e4', '#ffffff', '#160a2a'],
+    rosegold: ['#ff9eb5', '#ffd6a5', '#f59e0b', '#ffb3c1', '#fff2f0', '#2a1014'],
+    deepsea: ['#22d3ee', '#0ea5e9', '#2dd4bf', '#1d4ed8', '#dff9ff', '#021124'],
+    neonpink: ['#ff2d95', '#ff7ad9', '#ffffff', '#ff00e5', '#ffe6f6', '#22001a'],
+    spectre: ['#a78bfa', '#38bdf8', '#e0e7ff', '#6d28d9', '#f0f0ff', '#0a0620']
 };
 const LEVELUP_STYLE_IDS = new Set(LEVELUP_ITEMS.map(i => i.id));
 
@@ -893,6 +1092,56 @@ function isItemOwned(cat, item) {
     return Boolean(currentUser && Array.isArray(currentUser.owned_items) && currentUser.owned_items.includes(key));
 }
 
+const SHOP_CAT_TABS = [
+    { key: 'all', label: 'All' },
+    { key: 'frame', label: 'Frames' },
+    { key: 'name', label: 'Name Colors' },
+    { key: 'text', label: 'Chat Text' },
+    { key: 'levelup', label: 'Level-Up' },
+    { key: 'wall', label: 'Wallpapers' }
+];
+const SHOP_SORTS = [
+    { key: 'featured', label: 'Featured' },
+    { key: 'price_asc', label: 'Price: Low to High' },
+    { key: 'price_desc', label: 'Price: High to Low' },
+    { key: 'name_asc', label: 'Name: A to Z' },
+    { key: 'name_desc', label: 'Name: Z to A' }
+];
+const SHOP_TAG_LABELS = { frame: 'FRAME', name: 'NAME COLOR', text: 'CHAT TEXT', levelup: 'LEVEL-UP', wall: 'WALLPAPER' };
+let shopState = { tab: 'all', sort: 'featured', query: '', ownedOnly: false };
+
+function shopSortCmp(a, b) {
+    const s = shopState.sort;
+    if (s === 'price_asc') return a.item.price - b.item.price || a.item.name.localeCompare(b.item.name);
+    if (s === 'price_desc') return b.item.price - a.item.price || a.item.name.localeCompare(b.item.name);
+    if (s === 'name_asc') return a.item.name.localeCompare(b.item.name);
+    if (s === 'name_desc') return b.item.name.localeCompare(a.item.name);
+    return (Number(b.equipped) - Number(a.equipped)) || (Number(b.owned) - Number(a.owned)) || (a.item.price - b.item.price) || a.item.name.localeCompare(b.item.name);
+}
+
+function setShopTab(tab) {
+    shopState.tab = tab;
+    playUiTap();
+    renderShop();
+}
+function setShopSort(v) {
+    shopState.sort = v;
+    renderShop();
+}
+function toggleShopOwned() {
+    shopState.ownedOnly = !shopState.ownedOnly;
+    playUiTap();
+    renderShop();
+}
+function setShopQuery(v, hostId) {
+    shopState.query = v || '';
+    const input = document.getElementById(hostId + '-search');
+    const pos = input ? input.selectionStart : null;
+    renderShop();
+    const again = hostId ? document.getElementById(hostId + '-search') : null;
+    if (again) { again.focus(); if (pos != null) { try { again.setSelectionRange(pos, pos); } catch (_) {} } }
+}
+
 function shopItemHtml(cat, item) {
     const field = SHOP_CATS[cat].field;
     const equipped = currentUser && currentUser[field] === item.id;
@@ -908,16 +1157,23 @@ function shopItemHtml(cat, item) {
     else if (cat === 'levelup') preview = `<div class="lu-shop-preview lu-theme-${item.id}"><span class="lu-shop-kicker">LEVEL UP</span><span class="lu-shop-level">12</span></div>`;
     else preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
 
-    let priceLine = item.price === 0 ? '<span class="owned-tag">FREE</span>' : `<span class="shop-price">${item.price} Z</span>`;
+    const priceLine = item.price === 0 ? '<span class="owned-tag">FREE</span>' : `<span class="shop-price">${item.price} Z</span>`;
+    const stateTag = equipped ? '<span class="shop-state-badge on">Equipped</span>' : (owned ? '<span class="shop-state-badge">Owned</span>' : '');
     let btn;
     if (equipped) btn = `<button class="shop-btn on" onclick="shopAction('${cat}','${item.id}')">Equipped</button>`;
     else if (owned) btn = `<button class="shop-btn equip" onclick="shopAction('${cat}','${item.id}')">Equip</button>`;
     else if (levelLocked) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Reach Lv ${item.minLevel}</span>`;
     else if (!canAfford) btn = `<button class="shop-btn" disabled>Buy • ${item.price} Z</button><span class="shop-lock-note">Not enough Z-credits</span>`;
     else btn = `<button class="shop-btn" onclick="shopAction('${cat}','${item.id}')">Buy • ${item.price} Z</button>`;
-    const testBtn = cat === 'levelup' ? `<button class="shop-btn ghost" onclick="previewLevelUpStyle('${item.id}')">Test Look</button>` : '';
+    const testBtn = `<button class="shop-btn ghost" onclick="previewCosmetic('${cat}','${item.id}')">Test Look</button>`;
 
-    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${levelLocked && !owned ? 'locked' : ''}">${preview}<div class="shop-name">${escapeHtml(item.name)}</div>${priceLine}${btn}${testBtn}</div>`;
+    return `<div class="shop-item ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''} ${levelLocked && !owned ? 'locked' : ''}">
+        <div class="shop-card-top"><span class="shop-cat-tag">${SHOP_TAG_LABELS[cat] || 'ITEM'}</span>${stateTag}</div>
+        <div class="shop-preview-box">${preview}</div>
+        <div class="shop-name">${escapeHtml(item.name)}</div>
+        <div class="shop-meta-row">${priceLine}</div>
+        <div class="shop-actions">${btn}${testBtn}</div>
+    </div>`;
 }
 
 function wallpaperItemHtml(item) {
@@ -933,12 +1189,89 @@ function wallpaperItemHtml(item) {
     return `<div class="wp-card ${equipped ? 'equipped' : ''} ${owned ? 'owned' : ''}">
         <div class="wp-preview wp-${item.id}"></div>
         <span class="wp-fx-tag">${escapeHtml(item.kind.toUpperCase())}</span>
+        ${equipped ? '<span class="wp-state-badge">Equipped</span>' : (owned ? '<span class="wp-state-badge">Owned</span>' : '')}
         <div class="wp-glass">
             <div class="wp-glass-name">${escapeHtml(item.name)}</div>
-            <div class="wp-glass-meta">${owned ? '<span class="owned-tag">Owned</span>' : `<span class="shop-price">${item.price} Z</span>`}${btn}</div>
+            <div class="wp-glass-meta">${owned ? '<span class="owned-tag">Owned</span>' : `<span class="shop-price">${item.price} Z</span>`}<span class="wp-glass-actions"><button class="shop-btn ghost" onclick="previewCosmetic('wall','${item.id}')">Test</button>${btn}</span></div>
         </div>
     </div>`;
 }
+
+let cosPreviewCleanup = null;
+function closeCosmeticPreview() {
+    const ov = document.getElementById('cos-preview-overlay');
+    if (ov) ov.remove();
+    if (cosPreviewCleanup) { document.removeEventListener('keydown', cosPreviewCleanup); cosPreviewCleanup = null; }
+}
+
+function previewCosmetic(cat, id) {
+    if (cat === 'levelup') return previewLevelUpStyle(id);
+    const def = SHOP_CATS[cat];
+    if (!def) return;
+    const item = def.items.find(x => x.id === id);
+    if (!item) return;
+    playUiTap();
+    closeCosmeticPreview();
+    const owned = isItemOwned(cat, item);
+    const equipped = cat === 'wall'
+        ? ((typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '') === 'wall-' + id
+        : Boolean(currentUser && currentUser[def.field] === id);
+    const initial = String(currentUser?.display_name || currentUser?.username || 'Z')[0].toUpperCase();
+    let stage = '';
+    let hint = '';
+    if (cat === 'frame') {
+        stage = `<div class="cos-preview-profile">
+                <div class="profile-avatar ${safeFrame(id)} cos-preview-avatar">${escapeHtml(initial)}</div>
+                <div class="cos-preview-name">Your Name</div>
+                <div class="cos-preview-sub">Profile preview</div>
+            </div>
+            <div class="cos-preview-chat">
+                <div class="msg-avatar ${safeFrame(id)}">${escapeHtml(initial)}</div>
+                <div class="msg-bubble">This is how your frame looks in chat.</div>
+            </div>`;
+        hint = 'This frame shows around your profile avatar and your chat avatar.';
+    } else if (cat === 'name') {
+        stage = `<div class="cos-preview-chat big">
+                <div class="msg-meta"><span class="msg-sender ${nameColorClass(id)}">Your Name</span><span class="msg-time">now</span></div>
+                <div class="msg-bubble">This is how your username looks in chat.</div>
+                <div class="msg-meta"><span class="msg-sender ${nameColorClass(id)}">Your Name</span><span class="mini-note">also shows on your profile and the member list</span></div>
+            </div>`;
+        hint = 'This color shows on your username in chat, the member list and your profile.';
+    } else if (cat === 'text') {
+        stage = `<div class="cos-preview-chat big">
+                <div class="msg-meta"><span class="msg-sender">Your Name</span><span class="msg-time">now</span></div>
+                <div class="msg-bubble"><span class="msg-text ${textColorClass(id)}">This is how your chat text looks. Hello ZynkOS!</span></div>
+            </div>`;
+        hint = 'This color shows on the messages you type in chat.';
+    } else if (cat === 'wall') {
+        stage = `<div class="cos-preview-wall-stage"><div class="wp-preview wp-${id}"></div><div class="cos-preview-wall-card"><div class="cos-preview-wall-name">${escapeHtml(item.name)}</div><div class="mini-note">${escapeHtml(item.kind)} wallpaper test look</div></div></div>`;
+        hint = 'This is how the wallpaper looks behind your home screen.';
+    }
+    let action = '';
+    if (equipped) action = '<span class="owned-tag cos-preview-equipped">Equipped</span>';
+    else {
+        const label = owned ? (cat === 'wall' ? 'Use' : 'Equip') : 'Buy • ' + item.price + ' Z';
+        action = `<button class="ios-btn" onclick="closeCosmeticPreview(); shopAction('${cat}','${id}')">${label}</button>`;
+    }
+    const ov = document.createElement('div');
+    ov.className = 'cos-preview-overlay';
+    ov.id = 'cos-preview-overlay';
+    ov.innerHTML = `<div class="cos-preview-card" role="dialog" aria-label="${escapeHtml(item.name)} test look">
+        <div class="cos-preview-head">
+            <div><div class="cos-preview-kicker">${SHOP_TAG_LABELS[cat] || 'COSMETIC'} • TEST LOOK</div><div class="cos-preview-title">${escapeHtml(item.name)}</div></div>
+            <button class="profile-modal-close" onclick="closeCosmeticPreview()" aria-label="Close">×</button>
+        </div>
+        <div class="cos-preview-stage">${stage}</div>
+        <div class="cos-preview-hint">${escapeHtml(hint)}</div>
+        <div class="cos-preview-foot">${action}<button class="ios-btn secondary" onclick="closeCosmeticPreview()">Close</button></div>
+    </div>`;
+    ov.addEventListener('click', (e) => { if (e.target === ov) closeCosmeticPreview(); });
+    document.body.appendChild(ov);
+    cosPreviewCleanup = (e) => { if (e.key === 'Escape') closeCosmeticPreview(); };
+    document.addEventListener('keydown', cosPreviewCleanup);
+}
+window.previewCosmetic = previewCosmetic;
+window.closeCosmeticPreview = closeCosmeticPreview;
 
 function renderShop() {
     const hosts = ['id-shop-root', 'cosmetics-root'].map(id => document.getElementById(id)).filter(Boolean);
@@ -950,23 +1283,61 @@ function renderShop() {
             return;
         }
         ensureProgressionFields(currentUser);
-        const cats = ['frame', 'name', 'text', 'levelup'];
+        const uid = root.id;
+        const q = shopState.query.trim().toLowerCase();
+        const catsSel = shopState.tab === 'all' ? ['frame', 'name', 'text', 'levelup', 'wall'] : [shopState.tab];
+        const curWall = (typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '';
+        let ownedTotal = 0;
+        let shownTotal = 0;
+        let totalPrice = 0;
+        Object.keys(SHOP_CATS).forEach(cat => {
+            SHOP_CATS[cat].items.forEach(it => { if (isItemOwned(cat, it)) ownedTotal++; });
+        });
+        let sections = '';
+        catsSel.forEach(cat => {
+            const def = SHOP_CATS[cat];
+            const isWall = cat === 'wall';
+            const items = def.items
+                .map(item => ({ item, owned: isItemOwned(cat, item), equipped: isWall ? curWall === 'wall-' + item.id : currentUser[def.field] === item.id }))
+                .filter(x => (!q || x.item.name.toLowerCase().includes(q) || def.title.toLowerCase().includes(q)) && (!shopState.ownedOnly || x.owned || x.item.price === 0))
+                .sort(shopSortCmp);
+            if (!items.length) return;
+            shownTotal += items.length;
+            totalPrice += items.reduce((sum, x) => sum + x.item.price, 0);
+            sections += `
+                <div class="shop-section-head">
+                    <span class="shop-section-title">${escapeHtml(def.title)}</span>
+                    <span class="shop-section-count">${items.length} item${items.length === 1 ? '' : 's'}</span>
+                </div>`;
+            if (cat === 'levelup') sections += '<div class="shop-section-note">Change the colors and effects of the level-up screen. Tap Test Look to see it full screen.</div>';
+            if (isWall) sections += `<div class="wp-grid">${items.map(x => wallpaperItemHtml(x.item)).join('')}</div>`;
+            else sections += `<div class="shop-grid">${items.map(x => shopItemHtml(cat, x.item)).join('')}</div>`;
+        });
+        const sortOpts = SHOP_SORTS.map(s => `<option value="${s.key}" ${shopState.sort === s.key ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
+        const tabBtns = SHOP_CAT_TABS.map(t => `<button class="shop-tab ${shopState.tab === t.key ? 'active' : ''}" onclick="setShopTab('${t.key}')">${escapeHtml(t.label)}</button>`).join('');
         root.innerHTML = `
-            <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
-                <div>
-                    <div style="font-weight:800;font-size:15px;">Zynk Cosmetics Shop</div>
-                    <div class="mini-note">Earn Z-credits from quests and level milestones.</div>
+            <div class="shop-hero">
+                <div class="shop-hero-text">
+                    <div class="shop-hero-kicker">ZYNKCOSMETICS</div>
+                    <div class="shop-hero-title">Cosmetics Shop</div>
+                    <div class="shop-hero-sub">Earn Z-credits from quests, levels and the arcade. Pick a look, equip it, and show it everywhere.</div>
                 </div>
-                <span class="shop-balance">${currentUser.z_credits} Z</span>
+                <div class="shop-hero-stats">
+                    <div><b>${currentUser.z_credits}</b><span>Z-credits</span></div>
+                    <div><b>${ownedTotal}</b><span>Owned</span></div>
+                </div>
             </div>
-            ${cats.map(cat => `
-                <div class="quest-section-title">${escapeHtml(SHOP_CATS[cat].title.toUpperCase())}</div>
-                ${cat === 'levelup' ? '<div class="mini-note" style="margin:0 4px 10px;text-align:left;">Change the colors and effects of the level-up screen. Tap Test Look to see it full screen.</div>' : ''}
-                <div class="shop-grid">${SHOP_CATS[cat].items.map(it => shopItemHtml(cat, it)).join('')}</div>
-            `).join('')}
-            <div class="quest-section-title">WALLPAPERS &amp; BACKGROUNDS</div>
-            <div class="mini-note" style="margin:0 4px 10px;">Paid animated and cursor-reactive backgrounds. Each card shows a glass preview of the wallpaper.</div>
-            <div class="wp-grid">${WALLPAPER_ITEMS.map(wallpaperItemHtml).join('')}</div>
+            <div class="shop-toolbar">
+                <div class="shop-search-wrap"><i class="fi fi-rr-search"></i><input class="ios-input shop-search" id="${uid}-search" placeholder="Search cosmetics..." value="${escapeHtml(shopState.query)}" oninput="setShopQuery(this.value, '${uid}')" autocomplete="off"></div>
+                <div class="shop-sort-row">
+                    <label class="shop-sort-label" for="${uid}-sort">Sort by</label>
+                    <select class="ios-input shop-sort" id="${uid}-sort" onchange="setShopSort(this.value)">${sortOpts}</select>
+                    <button class="shop-owned-toggle ${shopState.ownedOnly ? 'on' : ''}" onclick="toggleShopOwned()">${shopState.ownedOnly ? '✓ ' : ''}Owned only</button>
+                </div>
+                <div class="shop-tabs">${tabBtns}</div>
+            </div>
+            ${sections || '<div class="glass-card"><p class="dim-text">No cosmetics match your search. Try another word or pick All.</p></div>'}
+            <div class="shop-foot-note">Showing ${shownTotal} item${shownTotal === 1 ? '' : 's'} worth ${totalPrice.toLocaleString()} Z • ${ownedTotal} owned in total</div>
         `;
     });
 }
@@ -2133,6 +2504,7 @@ let staffDeskTab = 'reports';
 let modUsersCache = [];
 let modSelectedUserId = null;
 let modSearchTerm = '';
+let modSelectedAction = '';
 
 function switchStaffTab(tab) {
     playUiTap();
@@ -2175,6 +2547,7 @@ function searchModUsers(term) {
 
 function selectModUser(id) {
     modSelectedUserId = id;
+    modSelectedAction = '';
     playUiTap();
     renderModeration();
 }
@@ -2198,6 +2571,27 @@ function modUsersHtml() {
     }).join('');
 }
 
+function modActionOptionsHtml(u) {
+    const banned = modUserActiveBan(u);
+    const muted = modUserActiveMute(u);
+    const opts = [];
+    if (banned) opts.push(['unban', 'Remove ban (revert)']);
+    if (muted) opts.push(['unmute', 'Remove mute (revert)']);
+    opts.push(['mute_temp', 'Timeout: mute for a set time']);
+    opts.push(['mute_perm', 'Perma mute (until reverted)']);
+    opts.push(['ban_temp', 'Temp ban: block sign in for a set time']);
+    opts.push(['ban_perm', 'Perma ban (until reverted)']);
+    opts.push(['warn', 'Warn user']);
+    if (Array.isArray(u.warnings) && u.warnings.length) opts.push(['clear_warnings', 'Clear warnings']);
+    return `<option value="">Choose an action...</option>` + opts.map(([v, l]) => `<option value="${v}" ${modSelectedAction === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('');
+}
+
+function setModAction(val) {
+    modSelectedAction = val || '';
+    playUiTap();
+    renderModeration();
+}
+
 function moderationUserPanelHtml(u) {
     const name = u.display_name || u.username || 'User';
     const banned = modUserActiveBan(u);
@@ -2207,8 +2601,18 @@ function moderationUserPanelHtml(u) {
         const why = u.id === currentUser.id ? 'You cannot moderate yourself.' : (u.role === 'owner' ? 'The Founder cannot be moderated.' : 'You can only moderate lower roles.');
         return `<div class="glass-card"><div class="mini-note" style="text-align:left;">${escapeHtml(why)}</div></div>`;
     }
-    const muteDur = `<select class="ios-input" id="mod-mute-duration"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60" selected>1 hour</option><option value="360">6 hours</option><option value="1440">1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="custom">Custom time...</option></select>`;
-    const banDur = `<select class="ios-input" id="mod-ban-duration"><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440" selected>1 day</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="custom">Custom time...</option></select>`;
+    const act = modSelectedAction;
+    const needsTime = act === 'mute_temp' || act === 'ban_temp';
+    const needsReason = act === 'mute_temp' || act === 'mute_perm' || act === 'ban_temp' || act === 'ban_perm' || act === 'warn';
+    const durList = act === 'ban_temp'
+        ? [['60', '1 hour'], ['360', '6 hours'], ['1440', '1 day'], ['10080', '7 days'], ['43200', '30 days'], ['custom', 'Custom time...']]
+        : [['5', '5 minutes'], ['15', '15 minutes'], ['60', '1 hour'], ['360', '6 hours'], ['1440', '1 day'], ['10080', '7 days'], ['43200', '30 days'], ['custom', 'Custom time...']];
+    const durDefault = act === 'ban_temp' ? '1440' : '60';
+    const durHtml = needsTime ? `<div class="mod-field"><span class="mod-field-label">${act === 'ban_temp' ? 'Ban duration' : 'Mute duration'}</span><select class="ios-input" id="mod-duration">${durList.map(([v, l]) => `<option value="${v}" ${v === durDefault ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : '';
+    const reasonPlaceholder = act === 'warn' ? 'Warning reason' : (act === 'ban_temp' || act === 'ban_perm' ? 'Ban reason (optional)' : 'Mute reason (optional)');
+    const reasonHtml = needsReason ? `<div class="mod-field"><span class="mod-field-label">${act === 'warn' ? 'Reason' : 'Reason (optional)'}</span><input class="ios-input" id="mod-reason" maxlength="200" placeholder="${reasonPlaceholder}" autocomplete="off"></div>` : '';
+    const applyLabel = act === 'mute_temp' ? 'Apply Timeout' : act === 'mute_perm' ? 'Apply Perma Mute' : act === 'ban_temp' ? 'Apply Temp Ban' : act === 'ban_perm' ? 'Apply Perma Ban' : act === 'warn' ? 'Send Warning' : act === 'clear_warnings' ? 'Clear Warnings' : act === 'unban' ? 'Remove Ban' : act === 'unmute' ? 'Remove Mute' : '';
+    const applyClass = (act === 'ban_temp' || act === 'ban_perm' || act === 'clear_warnings') ? 'danger' : (act === 'mute_temp' || act === 'mute_perm') ? 'warn' : (act === 'unban' || act === 'unmute') ? 'success' : 'secondary';
     return `
     <div class="glass-card mod-panel" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
         <div class="row-left" style="gap:10px;">
@@ -2219,35 +2623,24 @@ function moderationUserPanelHtml(u) {
                 <div class="chip-row" style="margin-top:4px;">${roleChipHtml(u.role || 'member')}${banned ? `<span class="mod-chip ban">${u.ban_permanent ? 'Banned permanently' : 'Banned • ' + escapeHtml(formatTimeLeft(u.banned_until)) + ' left'}</span>` : ''}${muted ? `<span class="mod-chip mute">${u.mute_permanent ? 'Muted permanently' : 'Muted • ' + escapeHtml(formatTimeLeft(u.muted_until)) + ' left'}</span>` : ''}</div>
             </div>
         </div>
-        ${banned ? `<div class="mod-status-note">Ban reason: ${escapeHtml(u.banned_reason || 'No reason given')}${u.ban_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.banned_until))}</div><button class="ios-btn success full" onclick="modRevert('${u.id}','unban')">Remove Ban (Revert)</button>` : ''}
-        ${muted ? `<div class="mod-status-note">Mute reason: ${escapeHtml(u.mute_reason || 'No reason given')}${u.mute_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.muted_until))}</div><button class="ios-btn success full" onclick="modRevert('${u.id}','unmute')">Remove Mute (Revert)</button>` : ''}
-        <div class="settings-group-title" style="margin:4px 0 0;">MUTE (BLOCKS CHAT AND MAIL)</div>
-        ${muteDur}
-        <input class="ios-input" id="mod-mute-reason" maxlength="200" placeholder="Mute reason (optional)" autocomplete="off">
-        <div class="mod-btn-row">
-            <button class="ios-btn warn" onclick="modApplyMute('${u.id}', false)">Mute for Time</button>
-            <button class="ios-btn danger" onclick="modApplyMute('${u.id}', true)">Perma Mute</button>
-        </div>
-        <div class="settings-group-title" style="margin:4px 0 0;">BAN (BLOCKS SIGN IN)</div>
-        ${banDur}
-        <input class="ios-input" id="mod-ban-reason" maxlength="200" placeholder="Ban reason (optional)" autocomplete="off">
-        <div class="mod-btn-row">
-            <button class="ios-btn warn" onclick="modApplyBan('${u.id}', false)">Temp Ban</button>
-            <button class="ios-btn danger" onclick="modApplyBan('${u.id}', true)">Perma Ban</button>
-        </div>
+        ${banned ? `<div class="mod-status-note">Ban reason: ${escapeHtml(u.banned_reason || 'No reason given')}${u.ban_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.banned_until))}</div>` : ''}
+        ${muted ? `<div class="mod-status-note">Mute reason: ${escapeHtml(u.mute_reason || 'No reason given')}${u.mute_permanent ? '' : ' • Ends ' + escapeHtml(formatModUntil(u.muted_until))}</div>` : ''}
+        <div class="settings-group-title" style="margin:4px 0 0;">MODERATION ACTION</div>
+        <select class="ios-input mod-action-select" id="mod-action" onchange="setModAction(this.value)">${modActionOptionsHtml(u)}</select>
+        ${durHtml}
+        ${reasonHtml}
+        ${act ? `<button class="ios-btn ${applyClass} full" onclick="modApplySelected('${u.id}')">${applyLabel}</button>` : '<div class="mini-note">Pick an action from the list. Only the fields you need will show.</div>'}
         <div class="settings-group-title" style="margin:4px 0 0;">WARNINGS (${warns.length})</div>
         ${warns.length ? `<div class="glass-list">${warns.map(w => `<div class="list-row dim"><span class="row-left" style="align-items:flex-start;"><span><b>${escapeHtml(w.reason || 'Warning')}</b><br><span class="mini-note">by ${escapeHtml(w.by || 'staff')}${w.at ? ' • ' + escapeHtml(timeAgo(w.at)) : ''}</span></span></span></div>`).join('')}</div>` : '<div class="mini-note">No warnings yet.</div>'}
-        <div class="mod-btn-row">
-            <button class="ios-btn secondary" onclick="modWarnUser('${u.id}')">Warn User</button>
-            ${warns.length ? `<button class="ios-btn secondary" onclick="modClearWarnings('${u.id}')">Clear Warnings</button>` : ''}
-        </div>
-        <div class="mini-note">Temp mutes and bans end by themselves when the time is over. Use Revert to remove one early.</div>
+        <div class="mini-note">Temp mutes and bans end by themselves when the time is over. Use Remove in the action list to undo one early.</div>
     </div>`;
 }
 
 function renderModeration() {
     const root = document.getElementById('staff-mod-root');
     if (!root || !isStaffUser()) return;
+    const scroller = root.closest('.app-body');
+    const keepScroll = scroller ? scroller.scrollTop : 0;
     const sel = modUsersCache.find(u => u.id === modSelectedUserId);
     root.innerHTML = `
         <div class="glass-card" style="padding:12px;margin-bottom:12px;">
@@ -2256,6 +2649,7 @@ function renderModeration() {
         <div class="glass-list" id="staff-mod-list">${modUsersHtml()}</div>
         ${sel ? moderationUserPanelHtml(sel) : '<div class="glass-card"><p class="dim-text">Pick a user above to mute, ban, warn or revert.</p></div>'}
     `;
+    if (scroller) scroller.scrollTop = keepScroll;
 }
 
 async function loadModerationUsers() {
@@ -2317,25 +2711,36 @@ async function moderateUser(targetId, action, opts) {
     return data || fields;
 }
 
+async function modApplySelected(targetId) {
+    const act = document.getElementById('mod-action')?.value || '';
+    if (!act) { triggerNotification('Moderation', 'Choose an action first.', 'reports'); return; }
+    if (act === 'unban' || act === 'unmute') return modRevert(targetId, act);
+    if (act === 'warn') return modWarnUser(targetId);
+    if (act === 'clear_warnings') return modClearWarnings(targetId);
+    if (act === 'mute_temp' || act === 'mute_perm') return modApplyMute(targetId, act === 'mute_perm');
+    if (act === 'ban_temp' || act === 'ban_perm') return modApplyBan(targetId, act === 'ban_perm');
+}
+
 async function modApplyMute(targetId, permanent) {
-    const reason = (document.getElementById('mod-mute-reason')?.value || '').trim().slice(0, 200);
+    const reason = (document.getElementById('mod-reason')?.value || '').trim().slice(0, 200);
     let minutes = 0;
     if (!permanent) {
-        minutes = await modReadDuration('mod-mute-duration');
+        minutes = await modReadDuration('mod-duration');
         if (minutes === null) return;
     }
     playUiTap();
     const data = await moderateUser(targetId, 'mute', { reason: reason, minutes: minutes, permanent: permanent });
     if (!data) return;
+    modSelectedAction = '';
     triggerNotification('Moderation', permanent ? 'User muted permanently.' : `User muted for ${minutes} minute${minutes === 1 ? '' : 's'}.`, 'reports');
     renderModeration();
 }
 
 async function modApplyBan(targetId, permanent) {
-    const reason = (document.getElementById('mod-ban-reason')?.value || '').trim().slice(0, 200);
+    const reason = (document.getElementById('mod-reason')?.value || '').trim().slice(0, 200);
     let minutes = 0;
     if (!permanent) {
-        minutes = await modReadDuration('mod-ban-duration');
+        minutes = await modReadDuration('mod-duration');
         if (minutes === null) return;
     }
     const who = modUsersCache.find(x => x.id === targetId);
@@ -2344,6 +2749,7 @@ async function modApplyBan(targetId, permanent) {
     playUiTap();
     const data = await moderateUser(targetId, 'ban', { reason: reason, minutes: minutes, permanent: permanent });
     if (!data) return;
+    modSelectedAction = '';
     triggerNotification('Moderation', permanent ? 'User banned permanently.' : `User banned for ${minutes} minute${minutes === 1 ? '' : 's'}.`, 'reports');
     renderModeration();
 }
@@ -2353,18 +2759,23 @@ async function modRevert(targetId, action) {
     playUiTap();
     const data = await moderateUser(targetId, action, {});
     if (!data) return;
+    modSelectedAction = '';
     triggerNotification('Moderation', action === 'unban' ? 'Ban removed.' : 'Mute removed.', 'reports');
     renderModeration();
 }
 
 async function modWarnUser(targetId) {
-    const reason = await uiPrompt({ title: 'Warn User', message: 'What did the user do? The warning shows on their account.', placeholder: 'Warning reason', okText: 'Warn' });
-    if (reason === null) return;
-    const clean = String(reason).trim().slice(0, 200);
+    let clean = (document.getElementById('mod-reason')?.value || '').trim().slice(0, 200);
+    if (!clean) {
+        const reason = await uiPrompt({ title: 'Warn User', message: 'What did the user do? The warning shows on their account.', placeholder: 'Warning reason', okText: 'Warn' });
+        if (reason === null) return;
+        clean = String(reason).trim().slice(0, 200);
+    }
     if (!clean) { triggerNotification('Moderation', 'Add a reason for the warning.', 'reports'); return; }
     playUiTap();
     const data = await moderateUser(targetId, 'warn', { reason: clean });
     if (!data) return;
+    modSelectedAction = '';
     triggerNotification('Moderation', 'Warning added.', 'reports');
     renderModeration();
 }
@@ -2374,6 +2785,7 @@ async function modClearWarnings(targetId) {
     playUiTap();
     const data = await moderateUser(targetId, 'clear_warnings', {});
     if (!data) return;
+    modSelectedAction = '';
     triggerNotification('Moderation', 'Warnings cleared.', 'reports');
     renderModeration();
 }
@@ -2697,3 +3109,4 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     ensureProgressionFields(currentUser);
     refreshOwnIdentityUI();
 }
+/* Alex12: Tried to make it look closely to vortex
