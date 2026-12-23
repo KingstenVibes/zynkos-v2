@@ -3,7 +3,7 @@ let zynkosCurrentVersion = ZYNKOS_VERSION;
 let zynkosCustomLog = [];
 const zynkosDefaultIcons = ['fi-rr-sparkles', 'fi-rr-star', 'fi-rr-rocket-lunch', 'fi-rr-bolt', 'fi-rr-palette', 'fi-rr-shield-check', 'fi-rr-gamepad', 'fi-rr-browser', 'fi-rr-bug', 'fi-rr-gift'];
 const osGB = 1024 * 1024 * 1024;
-const OS_DEFAULT_PREFS = { clock24: false, showBatPct: true, deviceInfo: true, chargingSound: true, haptics: true, reduceMotion: false };
+const OS_DEFAULT_PREFS = { clock24: false, showBatPct: true, deviceInfo: true, chargingSound: true, haptics: true, reduceMotion: false, reduceGlass: false, highContrast: false, showFps: false };
 let osPrefs = {};
 try { osPrefs = Object.assign({}, OS_DEFAULT_PREFS, JSON.parse(localStorage.getItem('zynkos_prefs') || '{}') || {}); } catch (_) { osPrefs = Object.assign({}, OS_DEFAULT_PREFS); }
 
@@ -23,9 +23,38 @@ function hapticTap() {
     if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(8); } catch (_) {} }
 }
 
+let fpsRaf = null, fpsLast = 0, fpsCount = 0;
+function setFpsMeter(on) {
+    const pill = document.getElementById('fps-pill');
+    if (!pill) return;
+    pill.classList.toggle('hidden', !on);
+    if (!on) {
+        if (fpsRaf) cancelAnimationFrame(fpsRaf);
+        fpsRaf = null;
+        pill.textContent = '60 FPS';
+        return;
+    }
+    if (fpsRaf) return;
+    fpsLast = performance.now();
+    fpsCount = 0;
+    const tick = (now) => {
+        fpsCount++;
+        if (now - fpsLast >= 500) {
+            pill.textContent = Math.round((fpsCount * 1000) / (now - fpsLast)) + ' FPS';
+            fpsLast = now;
+            fpsCount = 0;
+        }
+        fpsRaf = requestAnimationFrame(tick);
+    };
+    fpsRaf = requestAnimationFrame(tick);
+}
+
 function applyPrefs() {
     document.body.classList.toggle('hide-bat-pct', !getPref('showBatPct'));
     document.body.classList.toggle('reduce-motion', getPref('reduceMotion'));
+    document.body.classList.toggle('reduce-glass', getPref('reduceGlass'));
+    document.body.classList.toggle('high-contrast', getPref('highContrast'));
+    setFpsMeter(getPref('showFps'));
     if (typeof updateSystemClock === 'function') updateSystemClock();
     renderPrefUi();
 }
@@ -37,6 +66,9 @@ function renderPrefUi() {
             <button class="list-row" onclick="togglePref('clock24')"><span><b style="font-weight:600;">24-Hour Time</b><br><span class="mini-note">Show 18:05 instead of 6:05 PM</span></span><span class="toggle-pill ${getPref('clock24') ? 'on' : ''}"></span></button>
             <button class="list-row" onclick="togglePref('showBatPct')"><span><b style="font-weight:600;">Battery Percentage</b><br><span class="mini-note">Show the number next to the battery</span></span><span class="toggle-pill ${getPref('showBatPct') ? 'on' : ''}"></span></button>
             <button class="list-row" onclick="togglePref('reduceMotion')"><span><b style="font-weight:600;">Reduce Motion</b><br><span class="mini-note">Turn off extra animations</span></span><span class="toggle-pill ${getPref('reduceMotion') ? 'on' : ''}"></span></button>
+            <button class="list-row" onclick="togglePref('reduceGlass')"><span><b style="font-weight:600;">Reduce Transparency</b><br><span class="mini-note">Solid panels instead of glass blur. Helpful on slow phones</span></span><span class="toggle-pill ${getPref('reduceGlass') ? 'on' : ''}"></span></button>
+            <button class="list-row" onclick="togglePref('highContrast')"><span><b style="font-weight:600;">High Contrast</b><br><span class="mini-note">Stronger borders and brighter text</span></span><span class="toggle-pill ${getPref('highContrast') ? 'on' : ''}"></span></button>
+            <button class="list-row" onclick="togglePref('showFps')"><span><b style="font-weight:600;">Show FPS</b><br><span class="mini-note">Show the live frame rate at the top of the screen</span></span><span class="toggle-pill ${getPref('showFps') ? 'on' : ''}"></span></button>
             <button class="list-row" onclick="togglePref('haptics')"><span><b style="font-weight:600;">Haptics</b><br><span class="mini-note">Small vibration on taps when supported</span></span><span class="toggle-pill ${getPref('haptics') ? 'on' : ''}"></span></button>`;
     }
     const snd = document.getElementById('sound-extra-list');
@@ -1517,6 +1549,11 @@ function bindVerticalSlider(cardId, trackSelector, fillId, onChange, min, max) {
 function initZapps() {
     applyDeviceClass();
     applyPrefs();
+    window.addEventListener('resize', () => {
+        applyDeviceClass();
+        const res = document.getElementById('about-res-val');
+        if (res) res.textContent = `${window.innerWidth}x${window.innerHeight}`;
+    });
     if (typeof setScreenBrightness === 'function') setScreenBrightness(currentBrightness);
     if (typeof setSystemVolume === 'function') setSystemVolume(masterVolume * 100);
     bindVerticalSlider('cc-bright-gesture', '.cc-vert-track', 'cc-bright-fill', (v) => setScreenBrightness(v), 25, 100);
