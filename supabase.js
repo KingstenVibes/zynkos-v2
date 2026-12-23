@@ -425,6 +425,7 @@ function enterSignedOutUi() {
     profileEventsChannel = null;
     profileChannelReady = false;
     profileChannelQueue = [];
+    if (typeof goPresenceOffline === 'function') goPresenceOffline();
     activeThread = 'ch:general';
     unreadCount = 0;
     unreadMailCount = 0;
@@ -438,6 +439,7 @@ function enterSignedOutUi() {
     if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
     if (typeof updateAppGates === 'function') updateAppGates();
     if (typeof updatePrivilegedEntries === 'function') updatePrivilegedEntries();
+    if (typeof resetDashboardEntry === 'function') resetDashboardEntry();
     if (typeof setAuthGate === 'function') setAuthGate(true);
     if (typeof window.finishBoot === 'function') window.finishBoot();
 }
@@ -529,6 +531,10 @@ async function hydrateSupabaseSessionInner() {
                 currentUser.warnings = Array.isArray(extra.data.warnings) ? extra.data.warnings : [];
             }
         } catch (_) {}
+        try {
+            const dres = await sbClient.from('profiles').select('daily').eq('id', session.user.id).maybeSingle();
+            if (!dres.error && dres.data && dres.data.daily && typeof dres.data.daily === 'object') currentUser.daily = dres.data.daily;
+        } catch (_) {}
         currentUser.storage_gb = Math.max(20, Number(currentUser.storage_gb) || 20);
         if (!Array.isArray(currentUser.custom_badges)) currentUser.custom_badges = [];
         if (typeof currentUser.ban_permanent !== 'boolean') currentUser.ban_permanent = false;
@@ -563,6 +569,7 @@ async function hydrateSupabaseSessionInner() {
         selectChatThread('ch:general', '# general');
         loadZynkMail(activeMailBox);
         subscribeToRealtime();
+        if (window.ZynkUpdates && typeof window.ZynkUpdates.refresh === 'function') { try { window.ZynkUpdates.refresh(); } catch (_) {} }
         if (typeof pullFilesFromCloud === 'function') { try { pullFilesFromCloud(); } catch (_) {} }
         if (sessionStorage.getItem('zynkos_reset_pending') === '1') {
             sessionStorage.removeItem('zynkos_reset_pending');
@@ -1280,7 +1287,7 @@ function renderChatThreadList() {
     const scroll = bar.scrollTop;
     bar.innerHTML = '';
     bar.appendChild(chatSectionLabel('Pinned Channels', 'fi-rr-thumbtack'));
-    CHAT_PINNED_CHANNELS.forEach(ch => {
+    CHAT_PINNED_CHANNELS.filter(ch => typeof isSiteChannelEnabled !== 'function' || isSiteChannelEnabled(ch)).forEach(ch => {
         const key = `ch:${ch}`;
         if (!chatThreadInfo[key]) chatThreadInfo[key] = { label: `# ${ch}`, kind: 'channel' };
         bar.appendChild(chatThreadRow(key));
@@ -1309,6 +1316,18 @@ function initChatThreads() {
         chatThreadInfo[key] = { label: `# ${ch}`, kind: 'channel' };
     });
     renderChatThreadList();
+}
+
+function channelDisabledNotice(threadKey) {
+    if (threadKey.startsWith('ch:') && typeof isSiteChannelEnabled === 'function' && !isSiteChannelEnabled(threadKey.slice(3))) {
+        triggerNotification('zMessages', `# ${threadKey.slice(3)} is turned off by the site settings.`, 'messages');
+        return true;
+    }
+    if (threadKey.startsWith('dm:') && typeof isSiteFeatureEnabled === 'function' && !isSiteFeatureEnabled('dms')) {
+        triggerNotification('zMessages', 'Direct messages are turned off by the site settings.', 'messages');
+        return true;
+    }
+    return false;
 }
 
 function closeChatPane() {
@@ -1550,6 +1569,7 @@ function selectChatThread(threadKey, label) {
 
     document.getElementById('chat-input').placeholder = `zMessage or paste link • ${title}`;
     loadThreadMessages(threadKey);
+    if (typeof onPresenceContextChange === 'function') onPresenceContextChange();
 }
 
 async function sendChatMessage(e) {
@@ -1578,6 +1598,7 @@ async function sendChatMessage(e) {
         }
     }
 
+    if (channelDisabledNotice(activeThread)) return;
     const isPublic = activeThread.startsWith('ch:');
     if (isPublic && !currentUser.is_admin) {
         const elapsed = Date.now() - lastPublicMsgTs;
@@ -2543,8 +2564,11 @@ function setupProfileChannel() {
     const ch = sbClient.channel('public:profile-events');
     ch.on('broadcast', { event: 'profile' }, ({ payload }) => {
         if (!payload || !currentUser || payload.from === currentUser.id) return;
-        if (payload.targetId && payload.targetId !== currentUser.id) return;
         if (typeof handleProfileBroadcast === 'function') handleProfileBroadcast(payload);
+    })
+    .on('broadcast', { event: 'release' }, ({ payload }) => {
+        if (!payload) return;
+        if (typeof handleSiteReleaseBroadcast === 'function') handleSiteReleaseBroadcast(payload);
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + currentUser.id }, (payload) => {
         if (payload && payload.new && currentUser && payload.new.id === currentUser.id && typeof handleProfileRowUpdate === 'function') handleProfileRowUpdate(payload.new);
@@ -2558,6 +2582,29 @@ function setupProfileChannel() {
     });
     profileEventsChannel = ch;
     return ch;
+}
+
+function sendSiteReleaseBroadcast(info) {
+    if (typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return;
+    if (!info || !info.id) return;
+    try {
+        const ch = setupProfileChannel();
+        if (!ch) return;
+        const msg = { type: 'broadcast', event: 'release', payload: Object.assign({}, info, { by: currentUser.id }) };
+        if (profileChannelReady) ch.send(msg);
+        else profileChannelQueue.push(msg);
+    } catch (_) {}
+}
+
+function sendPresenceBroadcast(payload) {
+    if (typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return;
+    try {
+        const ch = setupProfileChannel();
+        if (!ch) return;
+        const msg = { type: 'broadcast', event: 'profile', payload: Object.assign({ kind: 'presence', targetId: '*', from: currentUser.id, at: Date.now() }, payload || {}) };
+        if (profileChannelReady) ch.send(msg);
+        else profileChannelQueue.push(msg);
+    } catch (_) {}
 }
 
 function sendProfileEvent(targetId, payload) {
