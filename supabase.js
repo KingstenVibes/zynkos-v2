@@ -1,8 +1,48 @@
 const SUPABASE_URL = 'https://ykduoizuqkdlvokczzmo.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrZHVvaXp1cWtkbHZva2N6em1vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NzM4ODAsImV4cCI6MjExMjM0OTg4MH0.xbi4bb5NmQbTfWopFYfN4KDUn2P6UdVdlJXBo_7-um0';
 
-const sbClient = (window.supabase && typeof window.supabase.createClient === 'function') ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-if (!sbClient) { console.error('ZynkOS: Supabase client library did not load. Sign-in is unavailable until the page is refreshed.'); }
+let sbClient = (window.supabase && typeof window.supabase.createClient === 'function') ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+if (!sbClient) { console.error('ZynkOS: Supabase client library did not load yet. Trying other sources.'); }
+
+const SUPABASE_LIB_URLS = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
+    'https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
+    'https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js'
+];
+let supabaseLibPromise = null;
+
+function loadSupabaseLibrary() {
+    if (sbClient) return Promise.resolve(sbClient);
+    if (supabaseLibPromise) return supabaseLibPromise;
+    supabaseLibPromise = (async () => {
+        for (const url of SUPABASE_LIB_URLS) {
+            try {
+                await new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = url;
+                    s.async = true;
+                    s.onload = () => resolve();
+                    s.onerror = () => reject(new Error('load failed'));
+                    document.head.appendChild(s);
+                });
+                if (window.supabase && typeof window.supabase.createClient === 'function') {
+                    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                    console.log('ZynkOS: Supabase library loaded from', url);
+                    return sbClient;
+                }
+            } catch (_) {}
+        }
+        return null;
+    })().finally(() => { supabaseLibPromise = null; });
+    return supabaseLibPromise;
+}
+
+async function ensureSupabaseClient() {
+    if (sbClient) return sbClient;
+    return loadSupabaseLibrary();
+}
+
+window.ensureSupabaseClient = ensureSupabaseClient;
 
 let activeThread = 'ch:general';
 let activeMailBox = 'inbox';
@@ -521,6 +561,7 @@ async function hydrateSupabaseSessionInner() {
 }
 
 async function hydrateSupabaseSession() {
+    if (!sbClient) await ensureSupabaseClient();
     if (!sbClient) { console.error('ZynkOS: Supabase client missing; cannot hydrate session.'); return; }
     if (hydratePromise) return hydratePromise;
     hydratePromise = hydrateSupabaseSessionInner()
@@ -551,8 +592,9 @@ window.supabaseAuthAction = async function(isSignUp, identifier, password, usern
     };
     setMsg('');
     if (submitBtn) submitBtn.disabled = true;
+    if (!sbClient) await ensureSupabaseClient();
     if (!sbClient) {
-        setMsg('Supabase library failed to load. Refresh the page and try again.');
+        setMsg('Sign-in service could not load. Check your internet connection, turn off ad blockers for this site, then refresh the page.');
         if (submitBtn) submitBtn.disabled = false;
         return;
     }
@@ -645,7 +687,8 @@ window.resendVerificationEmail = async function() {
 };
 
 window.requestPasswordReset = async function(identifier) {
-    if (!sbClient) throw new Error('Supabase library failed to load. Refresh the page and try again.');
+    if (!sbClient) await ensureSupabaseClient();
+    if (!sbClient) throw new Error('Sign-in service could not load. Check your internet connection, then refresh the page.');
     const raw = String(identifier || '').trim();
     if (!raw) throw new Error('Type your account email or username first.');
     const clean = raw.toLowerCase();
@@ -669,7 +712,8 @@ window.requestPasswordReset = async function(identifier) {
 };
 
 window.submitBanAppeal = async function(payload) {
-    if (!sbClient) throw new Error('Supabase library failed to load. Refresh the page and try again.');
+    if (!sbClient) await ensureSupabaseClient();
+    if (!sbClient) throw new Error('Sign-in service could not load. Check your internet connection, then refresh the page.');
     const p = payload || {};
     const identifier = String(p.identifier || '').trim();
     const message = String(p.message || '').trim().slice(0, 1000);
@@ -2322,7 +2366,3 @@ if (!authEventsBound) {
     });
 }
 hydrateSupabaseSession();
-
-
-/* SQL Editor; Query Update 
-*/
