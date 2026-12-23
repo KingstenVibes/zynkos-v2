@@ -1298,8 +1298,8 @@ window.applyWallpaperClass = function(wallClass) {
     const valid = /^wall-[a-z-]+$/;
     Array.from(document.body.classList).forEach(c => { if (c.startsWith('wall-')) document.body.classList.remove(c); });
     if (valid.test(wallClass)) document.body.classList.add(wallClass);
-    const fx = /^wall-(rainbow|aurora|nebula|synthwave|matrix|stars|lava|oceanwaves|galaxy|react-aurora|react-rainbow|react-plasma)$/.test(wallClass);
-    document.body.classList.toggle('wall-fx', Boolean(fx) && valid.test(wallClass));
+    const paper = /^wall-(plum|ocean|emerald|sunset|obsidian|indigo|beta)$/.test(wallClass);
+    document.body.classList.toggle('wall-fx', valid.test(wallClass) && !paper);
 };
 
 function setBetaWallpaper() {
@@ -4566,6 +4566,56 @@ async function toggleVoiceRecording() {
     }
 }
 
+const TERM_COMMANDS = [
+    ['help', 'show all commands'],
+    ['about', 'show ZynkOS version and device'],
+    ['status', 'show system status'],
+    ['whoami', 'show the signed-in account'],
+    ['profile', 'show your name, level and credits'],
+    ['level', 'show your level and XP'],
+    ['credits', 'show your Z-credits'],
+    ['battery', 'show the battery level'],
+    ['date', 'show the date and time'],
+    ['uptime', 'show how long ZynkOS has been open'],
+    ['apps', 'list installed apps'],
+    ['open <app>', 'open an app (for example: open notes)'],
+    ['echo <text>', 'print text back'],
+    ['calc <math>', 'do math (for example: calc (4+6)*3)'],
+    ['random [max]', 'pick a random number'],
+    ['flip', 'flip a coin'],
+    ['notify <text>', 'send a test notification'],
+    ['wallpaper <name>', 'set a paper wallpaper (plum, ocean, emerald, sunset, obsidian, indigo)'],
+    ['lock', 'lock the screen'],
+    ['history', 'show your recent commands'],
+    ['clear', 'clear the terminal']
+];
+const TERM_PAPER_WALLS = ['plum', 'ocean', 'emerald', 'sunset', 'obsidian', 'indigo'];
+let termHistory = [];
+let termHistoryIdx = -1;
+let termOpenedAt = Date.now();
+
+function termCalc(expr) {
+    const clean = String(expr).replace(/\s+/g, '');
+    if (!clean || !/^[0-9+\-*/().%^]+$/.test(clean)) return null;
+    try {
+        const val = Function('"use strict"; return (' + clean.replace(/\^/g, '**') + ');')();
+        if (typeof val !== 'number' || !isFinite(val)) return null;
+        return String(Math.round(val * 1e10) / 1e10);
+    } catch (_) {
+        return null;
+    }
+}
+
+(function initTerminalHistory() {
+    const input = document.getElementById('term-input');
+    if (!input) return;
+    input.addEventListener('keydown', (e) => {
+        if (!termHistory.length) return;
+        if (e.key === 'ArrowUp') { e.preventDefault(); termHistoryIdx = Math.max(0, termHistoryIdx - 1); input.value = termHistory[termHistoryIdx] || ''; }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); termHistoryIdx = Math.min(termHistory.length, termHistoryIdx + 1); input.value = termHistory[termHistoryIdx] || ''; }
+    });
+})();
+
 function runTerminalCmd(e) {
     e.preventDefault();
     const input = document.getElementById('term-input');
@@ -4574,23 +4624,96 @@ function runTerminalCmd(e) {
     if (!cmd) return;
     playUiTap();
     input.value = '';
+    if (termHistory[termHistory.length - 1] !== cmd) termHistory.push(cmd);
+    if (termHistory.length > 60) termHistory.shift();
+    termHistoryIdx = termHistory.length;
     const low = cmd.toLowerCase();
-    let reply = `Unknown command: ${cmd}. Type "help".`;
-    if (low === 'help') reply = 'Commands: help, whoami, status, date, clear, apps, echo [text], open [app]';
+    const arg = cmd.slice(cmd.indexOf(' ') + 1).trim();
+    const lowArg = arg.toLowerCase();
+    let reply = `Unknown command: ${cmd}. Type "help" for the list.`;
+    if (low === 'help') {
+        reply = 'Commands: ' + TERM_COMMANDS.map(c => c[0]).join(', ');
+        const line1 = document.createElement('div');
+        line1.style.cssText = 'margin-top:6px;color:#fff;';
+        line1.textContent = `zynk@os:~$ ${cmd}`;
+        const line2 = document.createElement('div');
+        line2.textContent = reply;
+        out.append(line1, line2);
+        TERM_COMMANDS.forEach(c => {
+            const row = document.createElement('div');
+            row.style.cssText = 'opacity:0.85;';
+            row.textContent = `  ${c[0].padEnd(20, ' ')} ${c[1]}`;
+            out.appendChild(row);
+        });
+        out.scrollTop = out.scrollHeight;
+        return;
+    }
     else if (low === 'whoami') reply = currentUser ? `${currentUser.username} (${currentUser.zynk_email}) • ${currentUser.phone_number || ''}` : 'guest@zynkos.me';
-    else if (low === 'status') reply = `ZynkOS 2.1.0 • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'}`;
-    else if (low === 'date') reply = new Date().toString();
-    else if (low === 'apps') reply = Object.keys(appMetaMap).join(', ');
-    else if (low.startsWith('echo ')) reply = cmd.slice(5);
+    else if (low === 'profile') {
+        if (!currentUser || !currentUser.id) reply = 'Not signed in. Open Settings > ZynkOS ID to sign in.';
+        else reply = `${currentUser.display_name || currentUser.username} • @${currentUser.username} • ${currentUser.role || 'member'} • Level ${typeof levelInfo === 'function' ? levelInfo(currentUser.xp || 0).level : 1} • ${currentUser.z_credits || 0} Z`;
+    }
+    else if (low === 'level' || low === 'xp') {
+        if (!currentUser || !currentUser.id) reply = 'Not signed in.';
+        else {
+            const li = typeof levelInfo === 'function' ? levelInfo(currentUser.xp || 0) : { level: 1, into: 0, need: 0 };
+            reply = `Level ${li.level} • ${(currentUser.xp || 0).toLocaleString()} XP • ${li.into} / ${li.need} to the next level`;
+        }
+    }
+    else if (low === 'credits' || low === 'balance') reply = currentUser && currentUser.id ? `You have ${currentUser.z_credits || 0} Z-credits.` : 'Not signed in.';
+    else if (low === 'about' || low === 'version' || low === 'ver') {
+        const ver = (typeof zynkosCurrentVersion !== 'undefined' && zynkosCurrentVersion) || '2.8.0';
+        reply = `ZynkOS ${ver} • ${typeof deviceInfo === 'function' ? deviceInfo().os + ' • ' + deviceInfo().browser : 'Web browser'} • ${window.location.hostname || 'zynkos.linkpc.net'}`;
+    }
+    else if (low === 'status') reply = `ZynkOS ${(typeof zynkosCurrentVersion !== 'undefined' && zynkosCurrentVersion) || '2.8.0'} • Cloud: ${zynkCloudConnected ? 'Online' : 'Offline'} • Network: ${navigator.onLine ? 'Online' : 'Offline'} • ${currentUser && currentUser.id ? 'Signed in as @' + currentUser.username : 'Guest'}`;
+    else if (low === 'battery') {
+        const pct = document.getElementById('bat-pct')?.textContent || '--%';
+        const charging = document.getElementById('battery-fill')?.classList.contains('charging');
+        reply = `Battery: ${pct}${charging ? ' • Charging' : ''}${lowPowerMode ? ' • Low Power Mode on' : ''}`;
+    }
+    else if (low === 'date' || low === 'time') reply = new Date().toString();
+    else if (low === 'uptime') {
+        const s = Math.floor((Date.now() - termOpenedAt) / 1000);
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+        reply = `ZynkOS has been open for ${h}h ${m}m ${sec}s.`;
+    }
+    else if (low === 'apps' || low === 'ls') reply = Object.keys(appMetaMap).join(', ');
+    else if (low.startsWith('echo ')) reply = arg;
     else if (low === 'clear') { out.innerHTML = ''; return; }
     else if (low.startsWith('open ')) {
-        const appName = low.slice(5).trim();
+        const appName = lowArg;
         if (appMetaMap[appName]) { openApp(appName); reply = `Launching ${appName}...`; }
+        else reply = `App not found: ${appName}. Type "apps" for the list.`;
     }
+    else if (low.startsWith('calc ')) {
+        const val = termCalc(arg);
+        reply = val === null ? 'I can only do math with numbers, + - * / % ^ and brackets. Example: calc (4+6)*3' : `${arg} = ${val}`;
+    }
+    else if (low === 'random' || low.startsWith('random ')) {
+        const max = Math.max(1, parseInt(arg, 10) || 100);
+        reply = `Random: ${1 + Math.floor(Math.random() * max)} (1 to ${max})`;
+    }
+    else if (low === 'flip') reply = Math.random() < 0.5 ? 'Heads.' : 'Tails.';
+    else if (low.startsWith('notify ')) {
+        if (typeof triggerNotification === 'function') triggerNotification('Terminal', arg, 'terminal');
+        reply = 'Notification sent.';
+    }
+    else if (low.startsWith('wallpaper ')) {
+        if (TERM_PAPER_WALLS.includes(lowArg)) { setWallpaper('wall-' + lowArg); reply = `Wallpaper set to ${lowArg}.`; }
+        else reply = 'Pick one of: ' + TERM_PAPER_WALLS.join(', ');
+    }
+    else if (low === 'lock') {
+        if (typeof lockSystemNow === 'function') { lockSystemNow(); reply = 'Locking...'; }
+        else reply = 'Passcode Lock is not set. Set it in Settings > Passcode & Privacy.';
+    }
+    else if (low === 'history') reply = termHistory.length ? termHistory.map((c, i) => `${i + 1}. ${c}`).join('\n') : 'No commands yet.';
+    else if (low === 'sudo' || low.startsWith('sudo ')) reply = 'Nice try. ZynkOS keeps its own keys.';
+    else if (low === 'exit' || low === 'quit') { closeApp(); reply = 'Closing terminal...'; }
     const line1 = document.createElement('div');
     line1.style.cssText = 'margin-top:6px;color:#fff;';
     line1.textContent = `zynk@os:~$ ${cmd}`;
     const line2 = document.createElement('div');
+    line2.style.whiteSpace = 'pre-wrap';
     line2.textContent = reply;
     out.append(line1, line2);
     out.scrollTop = out.scrollHeight;
@@ -5052,8 +5175,10 @@ function autoGrowChatInput() {
     if (!input) return;
     input.style.height = 'auto';
     input.style.height = Math.min(132, Math.max(24, input.scrollHeight)) + 'px';
+    if (typeof window.updateChatSlashMenu === 'function') window.updateChatSlashMenu();
 }
 function handleChatKey(e) {
+    if (typeof window.handleChatSlashKey === 'function' && window.handleChatSlashKey(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (typeof sendChatMessage === 'function') sendChatMessage(e);
@@ -5904,5 +6029,4 @@ function reportBrokenLink(section, label) {
     setInterval(syncCover, 350);
     syncCover();
 })();
-
-
+/* Linked back to the rest of the codeeee
