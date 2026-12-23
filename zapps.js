@@ -3,7 +3,7 @@ let zynkosCurrentVersion = ZYNKOS_VERSION;
 let zynkosCustomLog = [];
 const zynkosDefaultIcons = ['fi-rr-sparkles', 'fi-rr-star', 'fi-rr-rocket-lunch', 'fi-rr-bolt', 'fi-rr-palette', 'fi-rr-shield-check', 'fi-rr-gamepad', 'fi-rr-browser', 'fi-rr-bug', 'fi-rr-gift'];
 const osGB = 1024 * 1024 * 1024;
-const OS_DEFAULT_PREFS = { clock24: false, showBatPct: true, deviceInfo: true, chargingSound: true, haptics: true, reduceMotion: false, reduceGlass: false, highContrast: false, showFps: false };
+const OS_DEFAULT_PREFS = { clock24: false, showBatPct: true, deviceInfo: true, chargingSound: true, haptics: true, reduceMotion: false, reduceGlass: false, highContrast: false, showFps: false, deviceNotifs: true };
 let osPrefs = {};
 try { osPrefs = Object.assign({}, OS_DEFAULT_PREFS, JSON.parse(localStorage.getItem('zynkos_prefs') || '{}') || {}); } catch (_) { osPrefs = Object.assign({}, OS_DEFAULT_PREFS); }
 
@@ -396,10 +396,22 @@ function toggleNotifPref(key) {
     try { localStorage.setItem('zynkos_notif_prefs', JSON.stringify(osNotifPrefs)); } catch (_) {}
     renderNotifSettings();
 }
+function deviceNotifStatus() {
+    if (!('Notification' in window)) return { supported: false, perm: 'unsupported', on: false };
+    const perm = Notification.permission;
+    const on = perm === 'granted' && getPref('deviceNotifs');
+    return { supported: true, perm: perm, on: on };
+}
 function renderNotifSettings() {
     const box = document.getElementById('notif-prefs-list');
     if (!box) return;
-    box.innerHTML = OS_NOTIF_CATS.map(c => `<button class="list-row" onclick="toggleNotifPref('${c.key}')">
+    const dn = deviceNotifStatus();
+    const dnNote = !dn.supported ? 'This browser does not support device notifications' : dn.perm === 'denied' ? 'Blocked in your browser site settings' : dn.on ? 'On. Pings, replies and calls alert your device' : 'Tap to allow device alerts like a ping';
+    const dnRow = `<button class="list-row" onclick="toggleDeviceNotifs()">
+        <span class="row-left"><span class="set-icon red" style="width:30px;height:30px;border-radius:8px;"><i class="fi fi-rr-bell" style="color:#fff;font-size:14px;"></i></span><span><b style="font-weight:600;">Device Notifications</b><br><span class="mini-note">${dnNote}</span></span></span>
+        ${dn.supported ? `<span class="toggle-pill ${dn.on ? 'on' : ''}"></span>` : '<span class="mini-note">N/A</span>'}
+    </button>`;
+    box.innerHTML = dnRow + OS_NOTIF_CATS.map(c => `<button class="list-row" onclick="toggleNotifPref('${c.key}')">
         <span class="row-left"><span class="set-icon ${c.grad}" style="width:30px;height:30px;border-radius:8px;"><i class="fi ${c.icon}" style="color:#fff;font-size:14px;"></i></span><span><b style="font-weight:600;">${c.label}</b><br><span class="mini-note">${c.desc}</span></span></span>
         <span class="toggle-pill ${isNotifAllowed(c.key) ? 'on' : ''}"></span>
     </button>`).join('');
@@ -444,10 +456,101 @@ function getStorageLimitGB() {
     const fromLocal = Number(localStorage.getItem('zynkos_storage_gb') || 0);
     return Math.max(20, Math.floor(fromUser || fromLocal || 20));
 }
+const FILES_SYNC_KEY = 'zynkos_files_sync_at';
+let filesCloudPullBusy = false;
+let filesCloudPushTimer = null;
+let filesCloudApplying = false;
 function readFilesStore() {
-    try { return JSON.parse(localStorage.getItem('zynkos_files_v1') || '{"folders":[],"files":[]}') || { folders: [], files: [] }; } catch (_) { return { folders: [], files: [] }; }
+    try {
+        const s = JSON.parse(localStorage.getItem('zynkos_files_v1') || '{"folders":[],"files":[]}') || { folders: [], files: [] };
+        if (!Array.isArray(s.folders)) s.folders = [];
+        if (!Array.isArray(s.files)) s.files = [];
+        return s;
+    } catch (_) { return { folders: [], files: [] }; }
 }
-function writeFilesStore(store) { localStorage.setItem('zynkos_files_v1', JSON.stringify(store)); }
+function writeFilesStore(store) {
+    const clean = { folders: Array.isArray(store.folders) ? store.folders : [], files: Array.isArray(store.files) ? store.files : [] };
+    localStorage.setItem('zynkos_files_v1', JSON.stringify(clean));
+    if (filesCloudApplying) return;
+    try { localStorage.setItem(FILES_SYNC_KEY, String(Date.now())); } catch (_) {}
+    scheduleFilesCloudPush();
+}
+function filesCanSync() {
+    return typeof currentUser !== 'undefined' && currentUser && currentUser.id && typeof sbClient !== 'undefined' && sbClient && (typeof zynkCloudConnected === 'undefined' || zynkCloudConnected);
+}
+function filesLocalSyncAt() { return Number(localStorage.getItem(FILES_SYNC_KEY) || 0) || 0; }
+function scheduleFilesCloudPush() {
+    if (!filesCanSync()) return;
+    clearTimeout(filesCloudPushTimer);
+    filesCloudPushTimer = setTimeout(function() { pushFilesToCloud(); }, 900);
+}
+async function pushFilesToCloud() {
+    if (!filesCanSync()) return false;
+    const store = readFilesStore();
+    const nowMs = Date.now();
+    try {
+        const { error } = await sbClient.from('zcloud_stores').upsert({ user_id: currentUser.id, data: store, updated_at: new Date(nowMs).toISOString() });
+        if (error) return false;
+        try { localStorage.setItem(FILES_SYNC_KEY, String(nowMs)); } catch (_) {}
+        return true;
+    } catch (_) { return false; }
+}
+async function pullFilesFromCloud() {
+    if (!filesCanSync() || filesCloudPullBusy) return false;
+    filesCloudPullBusy = true;
+    try {
+        const { data, error } = await sbClient.from('zcloud_stores').select('data, updated_at').eq('user_id', currentUser.id).maybeSingle();
+        if (error) return false;
+        if (!data || !data.data) {
+            const local = readFilesStore();
+            if (local.files.length || local.folders.length) await pushFilesToCloud();
+            return true;
+        }
+        const cloudAt = new Date(data.updated_at || 0).getTime() || 0;
+        const localAt = filesLocalSyncAt();
+        const local = readFilesStore();
+        const localEmpty = !local.files.length && !local.folders.length;
+        if (localAt > cloudAt && !localEmpty) {
+            await pushFilesToCloud();
+            return true;
+        }
+        if (cloudAt !== localAt || localEmpty) {
+            const cloud = data.data || {};
+            const clean = { folders: Array.isArray(cloud.folders) ? cloud.folders : [], files: Array.isArray(cloud.files) ? cloud.files : [] };
+            filesCloudApplying = true;
+            try {
+                localStorage.setItem('zynkos_files_v1', JSON.stringify(clean));
+                localStorage.setItem(FILES_SYNC_KEY, String(cloudAt));
+            } catch (_) {
+                filesCloudApplying = false;
+                return false;
+            }
+            filesCloudApplying = false;
+            renderStorageSettings();
+            renderStorageSummary();
+            const filesWin = document.getElementById('app-files');
+            if (filesWin && !filesWin.classList.contains('hidden')) renderFilesList();
+            renderFilesApp();
+        }
+        return true;
+    } catch (_) { return false; } finally { filesCloudPullBusy = false; }
+}
+async function syncZCloudNow(showToast) {
+    if (showToast) playUiTap();
+    if (!filesCanSync()) {
+        if (showToast) triggerNotification('zCloud', 'Sign in and turn on ZynkOS Cloud Sync to sync files.', 'settings');
+        return false;
+    }
+    const ok = await pullFilesFromCloud();
+    if (showToast) triggerNotification('zCloud', ok ? 'zCloud Drive is in sync.' : 'Could not sync zCloud. Run the latest supabase-setup.sql in Supabase, then try again.', 'settings');
+    return ok;
+}
+window.syncZCloudNow = syncZCloudNow;
+window.pullFilesFromCloud = pullFilesFromCloud;
+if (typeof window !== 'undefined') {
+    window.addEventListener('focus', function() { if (filesCanSync()) pullFilesFromCloud(); });
+    document.addEventListener('visibilitychange', function() { if (!document.hidden && filesCanSync()) pullFilesFromCloud(); });
+}
 function bytesOfString(s) { return new Blob([String(s || '')]).size; }
 function bytesOfDataUrl(d) {
     const str = String(d || '');
@@ -606,6 +709,7 @@ function filesCrumbRoot() {
 
 function renderFilesApp() {
     if (!document.getElementById('files-list')) return;
+    if (typeof filesCanSync === 'function' && filesCanSync()) pullFilesFromCloud();
     const locs = document.getElementById('files-locations');
     if (locs) {
         const locDefs = [
