@@ -1,8 +1,10 @@
 # zynkos-v2 Credits:
 
-KingstenVibes: Developer
+KingstenVibes: Main Developer with apps, Panels, Browser, Message/Call
 
-AlexMercer12: Main Developer with Dynamic Island + Notifications + Camera Zoom + Cosmetics
+quazyyyyyx: Official Game Developer
+
+AlexMercer12: Main Developer with Dynamic Island + Notifications + Camera Zoom + Store Design
 
 entraptadoeztechnology: Best Helper anyone could ask for
 
