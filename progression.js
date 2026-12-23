@@ -1,4 +1,3 @@
-
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
@@ -3109,5 +3108,4 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     ensureProgressionFields(currentUser);
     refreshOwnIdentityUI();
 }
-/* Alex12: Tried to make it look closely to vortex
-*/
+
