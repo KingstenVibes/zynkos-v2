@@ -56,6 +56,7 @@ let profileChannelQueue = [];
 let unreadCount = 0;
 let unreadMailCount = 0;
 let lastPublicMsgTs = 0;
+let lastChatSendTs = {};
 let pendingChatImage = null;
 let pendingMailImage = null;
 let directoryUsers = [];
@@ -813,6 +814,11 @@ function formatChatText(str) {
         return line;
     }).join('<br>');
     text = text.replace(/\u0000(\d+)\u0000/g, (m, i) => slots[Number(i)] || '');
+    text = text.replace(/@([a-zA-Z0-9_]+)/g, (m, name) => {
+        const u = (directoryUsers || []).find(x => (x.username || '').toLowerCase() === name.toLowerCase());
+        if (!u) return m;
+        return '<span class="chat-mention">@' + escapeHtml(name) + '</span>';
+    });
     return text;
 }
 async function deleteOwnMessage(id, groupEl) {
@@ -1600,10 +1606,14 @@ async function sendChatMessage(e) {
 
     if (channelDisabledNotice(activeThread)) return;
     const isPublic = activeThread.startsWith('ch:');
-    if (isPublic && !currentUser.is_admin) {
-        const elapsed = Date.now() - lastPublicMsgTs;
-        if (elapsed < 3000) {
-            const waitSec = Math.ceil((3000 - elapsed) / 1000);
+    const isDm = activeThread.startsWith('dm:');
+    const isGroup = activeThread.startsWith('grp:');
+    const slowMs = isPublic ? 5000 : (isDm ? 1000 : (isGroup ? 2000 : 3000));
+    if (!currentUser.is_admin) {
+        const lastTs = lastChatSendTs[activeThread] || 0;
+        const elapsed = Date.now() - lastTs;
+        if (elapsed < slowMs) {
+            const waitSec = Math.ceil((slowMs - elapsed) / 1000);
             triggerNotification('Slowmode Active', `Wait ${waitSec}s before sending again`, 'messages');
             return;
         }
@@ -1621,7 +1631,7 @@ async function sendChatMessage(e) {
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
-    if (isPublic && !currentUser.is_admin) lastPublicMsgTs = Date.now();
+    if (!currentUser.is_admin) lastChatSendTs[activeThread] = Date.now();
     input.value = '';
     if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
     clearChatImage();
@@ -1725,12 +1735,66 @@ window.chatCommandDefs = chatCommandDefs;
 
 let slashMenuItems = [];
 let slashMenuIndex = 0;
+let mentionMenuItems = [];
+let mentionMenuIndex = 0;
+let mentionMenuActive = false;
 
 function hideChatSlashMenu() {
     const menu = document.getElementById('chat-slash-menu');
     if (menu) menu.classList.add('hidden');
     slashMenuItems = [];
     slashMenuIndex = 0;
+    mentionMenuItems = [];
+    mentionMenuIndex = 0;
+    mentionMenuActive = false;
+}
+
+function currentMentionToken(input) {
+    const val = input.value;
+    const caret = (typeof input.selectionStart === 'number') ? input.selectionStart : val.length;
+    const before = val.slice(0, caret);
+    const m = /(?:^|\s)@([a-z0-9_]*)$/i.exec(before);
+    return m ? m[1] : null;
+}
+
+function updateChatMentionMenu() {
+    const input = document.getElementById('chat-input');
+    const menu = document.getElementById('chat-slash-menu');
+    if (!input || !menu) return;
+    if (!currentUser || !currentUser.id) { hideChatSlashMenu(); return; }
+    const token = currentMentionToken(input);
+    if (token === null) { hideChatSlashMenu(); return; }
+    const typed = token.toLowerCase();
+    const list = (directoryUsers || []).filter(u => {
+        const un = (u.username || '').toLowerCase();
+        const dn = (u.display_name || '').toLowerCase();
+        return un.startsWith(typed) || dn.startsWith(typed);
+    }).slice(0, 8);
+    if (!list.length) { hideChatSlashMenu(); return; }
+    const same = list.length === mentionMenuItems.length && list.every((u, i) => mentionMenuItems[i] && mentionMenuItems[i].id === u.id);
+    if (!same) { mentionMenuItems = list; mentionMenuIndex = 0; }
+    if (mentionMenuIndex >= mentionMenuItems.length) mentionMenuIndex = 0;
+    mentionMenuActive = true;
+    menu.innerHTML = `<div class="slash-menu-head"><i class="fi fi-rr-at"></i> MENTION SOMEONE</div>` + mentionMenuItems.map((u, i) => `<button type="button" class="slash-item ${i === mentionMenuIndex ? 'active' : ''}" onmousedown="event.preventDefault(); pickChatMention(${i})"><code>@${escapeHtml(u.username || 'user')}</code><span>${escapeHtml(u.display_name || '')}</span></button>`).join('');
+    menu.classList.remove('hidden');
+}
+
+function pickChatMention(i) {
+    const item = mentionMenuItems[i];
+    const input = document.getElementById('chat-input');
+    if (!item || !input) return;
+    const val = input.value;
+    const caret = (typeof input.selectionStart === 'number') ? input.selectionStart : val.length;
+    const before = val.slice(0, caret);
+    const after = val.slice(caret);
+    const replaced = before.replace(/@([a-z0-9_]*)$/i, '@' + (item.username || 'user') + ' ');
+    input.value = replaced + after;
+    input.focus();
+    const pos = replaced.length;
+    try { input.setSelectionRange(pos, pos); } catch (_) {}
+    hideChatSlashMenu();
+    if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
+    if (typeof playUiTap === 'function') playUiTap();
 }
 
 function updateChatSlashMenu() {
@@ -1738,6 +1802,12 @@ function updateChatSlashMenu() {
     const menu = document.getElementById('chat-slash-menu');
     if (!input || !menu) return;
     if (!currentUser || !currentUser.id) { hideChatSlashMenu(); return; }
+    if (!/^\//.test(input.value.trimStart())) {
+        const token = currentMentionToken(input);
+        if (token !== null) { updateChatMentionMenu(); return; }
+        hideChatSlashMenu();
+        return;
+    }
     const m = /^\/([a-z0-9]*)$/i.exec(input.value);
     if (!m) { hideChatSlashMenu(); return; }
     const typed = m[1].toLowerCase();
@@ -1763,7 +1833,16 @@ function pickChatSlash(i) {
 
 function handleChatSlashKey(e) {
     const menu = document.getElementById('chat-slash-menu');
-    if (!menu || menu.classList.contains('hidden') || !slashMenuItems.length) return false;
+    if (!menu || menu.classList.contains('hidden')) return false;
+    if (mentionMenuActive) {
+        if (!mentionMenuItems.length) return false;
+        if (e.key === 'ArrowDown') { e.preventDefault(); mentionMenuIndex = (mentionMenuIndex + 1) % mentionMenuItems.length; updateChatMentionMenu(); return true; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); mentionMenuIndex = (mentionMenuIndex - 1 + mentionMenuItems.length) % mentionMenuItems.length; updateChatMentionMenu(); return true; }
+        if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); pickChatMention(mentionMenuIndex); return true; }
+        if (e.key === 'Escape') { e.preventDefault(); hideChatSlashMenu(); return true; }
+        return false;
+    }
+    if (!slashMenuItems.length) return false;
     if (e.key === 'ArrowDown') { e.preventDefault(); slashMenuIndex = (slashMenuIndex + 1) % slashMenuItems.length; updateChatSlashMenu(); return true; }
     if (e.key === 'ArrowUp') { e.preventDefault(); slashMenuIndex = (slashMenuIndex - 1 + slashMenuItems.length) % slashMenuItems.length; updateChatSlashMenu(); return true; }
     if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); pickChatSlash(slashMenuIndex); return true; }
@@ -1773,6 +1852,8 @@ function handleChatSlashKey(e) {
 window.updateChatSlashMenu = updateChatSlashMenu;
 window.handleChatSlashKey = handleChatSlashKey;
 window.pickChatSlash = pickChatSlash;
+window.pickChatMention = pickChatMention;
+window.updateChatMentionMenu = updateChatMentionMenu;
 
 async function handleChatCommand(raw) {
     if (!currentUser || !currentUser.id) return false;
@@ -2671,6 +2752,7 @@ async function handleIncomingChatMessage(newMsg, localEcho) {
     if (isOwn) return;
     const msgAppOpen = !document.getElementById('app-messages').classList.contains('hidden');
     const isReplyToMe = newMsg.reply_to && typeof newMsg.reply_to === 'object' && newMsg.reply_to.user_id === currentUser.id;
+    const mentionedMe = new RegExp('(^|\\s)@' + (currentUser.username || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(newMsg.content || ''));
     if (!msgAppOpen || threadKey !== activeThread) {
         unreadCount++;
         const badge = document.getElementById('msg-badge');
@@ -2678,10 +2760,11 @@ async function handleIncomingChatMessage(newMsg, localEcho) {
             badge.textContent = unreadCount;
             badge.classList.remove('hidden');
         }
-        if (isReplyToMe) triggerNotification(`${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
+        if (mentionedMe) triggerNotification(`${senderLabel} pinged you`, newMsg.content || 'Sent an image', 'messages', true);
+        else if (isReplyToMe) triggerNotification(`${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
         else triggerNotification(senderLabel, newMsg.content || 'Sent an image', 'messages');
-    } else if (isReplyToMe) {
-        triggerNotification(`${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
+    } else if (mentionedMe || isReplyToMe) {
+        triggerNotification(mentionedMe ? `${senderLabel} pinged you` : `${senderLabel} replied to you`, newMsg.content || 'Sent an image', 'messages', true);
     }
 }
 
