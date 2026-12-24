@@ -5229,13 +5229,29 @@ function syncAccountAndSecurityUI() {
         const phoneNum = currentUser.phone_number || 'Assigning...';
         const preset = currentUser.avatar_preset || 'grad-blue';
         const initial = name[0].toUpperCase();
+        const pfp = currentUser.avatar_url || '';
 
         setDisplayName.textContent = name;
         setSubText.textContent = `${zynkMail} • ${phoneNum}`;
-        setAvatar.textContent = initial;
-        acctAvatar.textContent = initial;
+        setAvatar.textContent = pfp ? '' : initial;
+        acctAvatar.textContent = pfp ? '' : initial;
         applyAvatarClass(setAvatar, preset);
         applyAvatarClass(acctAvatar, preset);
+        if (pfp) {
+            setAvatar.style.backgroundImage = 'url(' + pfp + ')';
+            setAvatar.style.backgroundSize = 'cover';
+            setAvatar.style.backgroundPosition = 'center';
+            setAvatar.classList.add('has-pfp');
+            acctAvatar.style.backgroundImage = 'url(' + pfp + ')';
+            acctAvatar.style.backgroundSize = 'cover';
+            acctAvatar.style.backgroundPosition = 'center';
+            acctAvatar.classList.add('has-pfp');
+        } else {
+            setAvatar.style.backgroundImage = '';
+            acctAvatar.style.backgroundImage = '';
+            setAvatar.classList.remove('has-pfp');
+            acctAvatar.classList.remove('has-pfp');
+        }
 
         document.getElementById('acct-name').textContent = name;
         document.getElementById('acct-zynk-email').textContent = zynkMail;
@@ -5285,6 +5301,75 @@ async function selectAvatarPreset(preset) {
     }
     triggerNotification('ZynkOS ID', 'Profile avatar updated', 'settings');
 }
+
+async function handlePfpFileChange(e) {
+    const file = e && e.target && e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!currentUser) { triggerNotification('Sign in first', 'You need an account to upload a picture', 'settings'); e.target.value = ''; return; }
+    if (!file.type || !file.type.startsWith('image/')) { triggerNotification('Invalid file', 'Please choose an image file', 'settings'); e.target.value = ''; return; }
+    if (file.size > 10 * 1024 * 1024) { triggerNotification('Too large', 'Image must be 10 MB or smaller', 'settings'); e.target.value = ''; return; }
+    playUiTap();
+    try {
+        const dataUrl = await readFileAsDataUrl(file);
+        const resized = await resizeDataUrl(dataUrl, 512);
+        currentUser.avatar_url = resized;
+        if (typeof persistProfile === 'function') await persistProfile();
+        else {
+            localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
+            if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
+            if (typeof window.syncProfileSettingsToCloud === 'function') await window.syncProfileSettingsToCloud({ avatar_url: resized });
+        }
+        triggerNotification('ZynkOS ID', 'Profile picture updated', 'settings');
+    } catch (err) {
+        triggerNotification('Upload failed', (err && err.message) ? err.message : 'Could not read image', 'settings');
+    } finally {
+        e.target.value = '';
+    }
+}
+
+function removeProfilePicture() {
+    playUiTap();
+    if (!currentUser) return;
+    currentUser.avatar_url = '';
+    if (typeof persistProfile === 'function') persistProfile();
+    else {
+        localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
+        if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
+        if (typeof window.syncProfileSettingsToCloud === 'function') window.syncProfileSettingsToCloud({ avatar_url: null });
+    }
+    triggerNotification('ZynkOS ID', 'Profile picture removed', 'settings');
+}
+
+function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('Could not read file'));
+        r.readAsDataURL(file);
+    });
+}
+
+function resizeDataUrl(dataUrl, max) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > max || h > max) {
+                const s = max / Math.max(w, h);
+                w = Math.round(w * s); h = Math.round(h * s);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+    });
+}
+window.handlePfpFileChange = handlePfpFileChange;
+window.removeProfilePicture = removeProfilePicture;
 
 function escapeHtml(str) {
     return String(str ?? '')
