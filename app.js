@@ -4349,7 +4349,7 @@ async function startCameraRecording() {
     if (!videoTrack) { camSetStatus('No camera video track is available'); return; }
 
     camAudioStream = null;
-    try { camAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) {}
+    try { camAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { camAudioStream = null; }
 
     let recordStream;
     if (camMode === 'cinematic') {
@@ -4383,7 +4383,7 @@ async function startCameraRecording() {
     camRecFinishPending = false;
     camMediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) camRecChunks.push(ev.data); };
     camMediaRecorder.onstop = () => finishCameraRecording(chosenMime);
-    camMediaRecorder.onerror = () => camSetStatus('Recording stopped due to an error');
+    camMediaRecorder.onerror = () => { camSetStatus('Recording stopped due to an error'); camCleanupRecordingResources(); };
     try { camMediaRecorder.start(1000); } catch (e) {
         camSetStatus('Could not start video recording');
         camCleanupRecordingResources();
