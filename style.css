@@ -215,6 +215,7 @@ body.app-open .home-screen { transform: scale(0.92); opacity: 0.45; }
 .glass-list { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-border); border-radius: 18px; overflow: hidden; margin-bottom: 20px; }
 .profile-banner-row { width: 100%; background: none; border: none; padding: 16px 18px; color: #ffffff; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer; }
 .profile-avatar { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex-shrink: 0; }
+.profile-avatar.has-pfp, .msg-avatar.has-pfp, .av-preview.has-pfp { color: transparent; background-size: cover; background-position: center; background-repeat: no-repeat; }
 .profile-avatar.large { width: 78px; height: 78px; font-size: 32px; }
 .grad-blue { background: linear-gradient(135deg, #3b82f6, #06b6d4); }
 .grad-purple { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
@@ -351,4 +352,3 @@ body.potato-mode .screen-cover { background: #0b0d17; }
 @keyframes waveFloatTop { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(-3%, 4%) scale(1.04); } }
 @keyframes waveFloatBottom { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(4%, -3%) scale(1.03); } }
 @keyframes waveFloatLeft { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(3%, 2%) scale(1.05); } }
-
