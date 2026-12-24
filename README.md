@@ -4,7 +4,7 @@ ZynkOS is an OS that runs in your browser. It has chat, ZynkMail, calls, games, 
 
 ## Main site: zynkos.linkpc.net
 
-# The people beahind it
+# The people behind it
 
 ### ZynkOS is a small team project, and it would not exist without these people:
 
