@@ -232,7 +232,7 @@ window.ZynkUpdates = {
         if (typeof sbClient === 'undefined' || !sbClient) return { ok: false, rows: [], error: 'Sign-in service is not connected.' };
         try {
             const { data, error } = await sbClient.from('site_updates').select('id, title, body, version, date_text, icon, created_at').order('created_at', { ascending: false }).limit(40);
-            if (error) return { ok: false, rows: [], error: error.message || 'Could not load the update log.' };
+            if (error) return { ok: false, rows: [], error: error.message || 'Could not load update log.' };
             return { ok: true, rows: Array.isArray(data) ? data : [], error: '' };
         } catch (e) {
             return { ok: false, rows: [], error: (e && e.message) || 'Could not load the update log.' };
