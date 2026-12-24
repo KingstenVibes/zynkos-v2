@@ -1,10 +1,11 @@
+
 const MAX_LEVEL = 500;
 
 const ROLE_INFO = {
     owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '<i class="fi fi-rr-crown"></i>', style: 'gold' },
     admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '<i class="fi fi-rr-shield"></i>', style: 'gold' },
     mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '<i class="fi fi-rr-sword"></i>', style: '' },
-    jrmod: { label: 'Jr Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '<i class="fi fi-rr-shield-check"></i>', style: '' },
+    jrmod: { label: 'Jr. Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '<i class="fi fi-rr-shield-check"></i>', style: '' },
     beta: { label: 'Beta Tester', cls: 'role-beta', cover: 'cover-beta', badge: 'Beta Tester', ico: '<i class="fi fi-rr-test-tube"></i>', style: 'beta' },
     member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '', style: '' }
 };
@@ -786,6 +787,8 @@ async function persistProfile() {
         z_credits: currentUser.z_credits,
         bio: currentUser.bio,
         frame: currentUser.frame,
+        avatar_preset: currentUser.avatar_preset,
+        avatar_url: currentUser.avatar_url || null,
         name_color: currentUser.name_color,
         text_color: currentUser.text_color,
         owned_items: currentUser.owned_items,
@@ -980,7 +983,12 @@ function showLevelUpOverlay(level, title, lines, sub, styleOverride) {
         p.style.setProperty('--drift', (Math.random() * 220 - 110) + 'px');
         host.appendChild(p);
     }
+    ov.classList.add('hidden');
+    void ov.offsetHeight;
     ov.classList.remove('hidden');
+    ov.style.animation = 'none';
+    void ov.offsetHeight;
+    ov.style.animation = '';
     playLevelUpSound();
     clearTimeout(luTimer);
     luTimer = setTimeout(dismissLevelUp, 7500);
@@ -1179,7 +1187,7 @@ function renderMyProfile() {
             <div class="profile-cover ${role.cover}"></div>
             <div class="profile-hero-body" style="padding-top:0;">
                 <div class="profile-hero-avatar-row">
-                    <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
+                    <div class="profile-avatar profile-hero-avatar ${frame}${u.avatar_url ? ' has-pfp' : ''}"${u.avatar_url ? ' style="background-image:url(' + escapeHtml(u.avatar_url) + ');"' : ''}>${u.avatar_url ? '' : escapeHtml(initial)}</div>
                     <div class="chip-row">${roleChipHtml(u.role)}${isBetaTester() ? '<span class="beta-tester-badge"><i class="fi fi-rr-test-tube"></i> Beta Tester</span>' : ''}${levelChipHtml(u.xp)}</div>
                 </div>
                 <div class="profile-hero-name"><span class="${nameColorClass(u.name_color)}">${escapeHtml(name)}</span></div>
@@ -1396,7 +1404,7 @@ function shopItemHtml(cat, item) {
     const initial = String(currentUser?.display_name || currentUser?.username || 'Z')[0].toUpperCase();
 
     let preview = '';
-    if (cat === 'frame') preview = `<div class="av-preview ${item.id}">${escapeHtml(initial)}</div>`;
+    if (cat === 'frame') preview = `<div class="av-preview ${item.id}"></div>`;
     else if (cat === 'name') preview = `<div class="shop-preview-name ${nameColorClass(item.id)}">Name</div>`;
     else if (cat === 'levelup') preview = `<div class="lu-shop-preview lu-theme-${item.id}"><span class="lu-shop-kicker">LEVEL UP</span><span class="lu-shop-level">12</span></div>`;
     else preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
@@ -1533,7 +1541,7 @@ function featuredItemHtml(cat, item) {
         ? ((typeof localStorage !== 'undefined' && localStorage.getItem('zynkos_wall')) || '') === 'wall-' + item.id
         : Boolean(currentUser && currentUser[def.field] === item.id);
     const owned = isItemOwned(cat, item);
-    if (cat === 'frame') preview = `<div class="av-preview ${item.id}">${escapeHtml(initial)}</div>`;
+    if (cat === 'frame') preview = `<div class="av-preview ${item.id}"></div>`;
     else if (cat === 'name') preview = `<div class="shop-preview-name ${nameColorClass(item.id)}">Name</div>`;
     else if (cat === 'text') preview = `<div class="shop-preview-text ${textColorClass(item.id)}">Hello!</div>`;
     else if (cat === 'levelup') preview = `<div class="lu-shop-preview lu-theme-${item.id}"><span class="lu-shop-kicker">LEVEL UP</span><span class="lu-shop-level">12</span></div>`;
@@ -1560,7 +1568,7 @@ function bundleCardHtml(b) {
         const def = SHOP_CATS[it.cat];
         const item = def ? def.items.find(x => x.id === it.id) : null;
         if (!item) return '';
-        if (it.cat === 'frame') return `<div class="bundle-thumb"><div class="av-preview ${item.id}" style="width:34px;height:34px;font-size:12px;">${escapeHtml(initial)}</div><span>${escapeHtml(item.name)}</span></div>`;
+        if (it.cat === 'frame') return `<div class="bundle-thumb"><div class="av-preview ${item.id}" style="width:34px;height:34px;font-size:12px;"></div><span>${escapeHtml(item.name)}</span></div>`;
         if (it.cat === 'name') return `<div class="bundle-thumb"><div class="bundle-swatch ${nameColorClass(item.id)}">Aa</div><span>${escapeHtml(item.name)}</span></div>`;
         if (it.cat === 'text') return `<div class="bundle-thumb"><div class="bundle-swatch ${textColorClass(item.id)}">Aa</div><span>${escapeHtml(item.name)}</span></div>`;
         if (it.cat === 'wall') return `<div class="bundle-thumb"><div class="wp-preview wp-${item.id}" style="width:42px;height:30px;border-radius:8px;"></div><span>${escapeHtml(item.name)}</span></div>`;
@@ -1982,7 +1990,7 @@ function renderProfileModal() {
         <div class="profile-cover ${role.cover}"></div>
         <div class="profile-hero-body" style="padding-top:0;">
             <div class="profile-hero-avatar-row">
-                <div class="profile-avatar profile-hero-avatar ${frame}">${escapeHtml(initial)}</div>
+                <div class="profile-avatar profile-hero-avatar ${frame}${p.avatar_url ? ' has-pfp' : ''}"${p.avatar_url ? ' style="background-image:url(' + escapeHtml(p.avatar_url) + ');"' : ''}>${p.avatar_url ? '' : escapeHtml(initial)}</div>
                 <div class="chip-row">${roleChipHtml(p.role)}${p.role === 'beta' ? '<span class="beta-tester-badge"><i class="fi fi-rr-test-tube"></i> Beta Tester</span>' : ''}${levelChipHtml(p.xp || 0)}</div>
             </div>
             <div class="profile-hero-name"><span class="${nameColorClass(p.name_color)}">${escapeHtml(name)}</span></div>
@@ -2359,7 +2367,7 @@ function adminUsersListHtml() {
         const selected = u.id === adminSelectedUserId ? 'selected' : '';
         return `<button class="list-row admin-user-row ${selected}" onclick="selectAdminUser('${u.id}')">
             <span class="row-left">
-                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name)[0].toUpperCase())}</span>
+                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}${u.avatar_url ? ' has-pfp' : ''}" style="width:32px;height:32px;font-size:13px;${u.avatar_url ? 'background-image:url(' + escapeHtml(u.avatar_url) + ');' : ''}">${u.avatar_url ? '' : escapeHtml(String(name)[0].toUpperCase())}</span>
                 <span><b>${escapeHtml(name)}</b><br><span class="mini-note">@${escapeHtml(u.username || 'user')} • Lv ${li.level} • ${u.z_credits ?? 0} Z</span></span>
             </span>
             ${roleChipHtml(u.role || 'member')}
@@ -2380,7 +2388,7 @@ function adminUserPanelHtml(u) {
     return `
     <div class="glass-card" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
         <div class="row-left" style="gap:10px;">
-            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:48px;height:48px;font-size:19px;">${escapeHtml(String(name)[0].toUpperCase())}</div>
+            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}${u.avatar_url ? ' has-pfp' : ''}" style="width:48px;height:48px;font-size:19px;${u.avatar_url ? 'background-image:url(' + escapeHtml(u.avatar_url) + ');' : ''}">${u.avatar_url ? '' : escapeHtml(String(name)[0].toUpperCase())}</div>
             <div>
                 <div style="font-weight:800;font-size:16px;">${escapeHtml(name)}</div>
                 <div class="mini-note">@${escapeHtml(u.username || 'user')} • Lv ${li.level} • ${(Number(u.xp) || 0).toLocaleString()} XP • ${u.z_credits ?? 0} Z</div>
@@ -3416,7 +3424,7 @@ function modUsersHtml() {
         const warns = Array.isArray(u.warnings) ? u.warnings.length : 0;
         return `<button class="list-row admin-user-row ${u.id === modSelectedUserId ? 'selected' : ''}" onclick="selectModUser('${u.id}')">
             <span class="row-left">
-                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name)[0].toUpperCase())}</span>
+                <span class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}${u.avatar_url ? ' has-pfp' : ''}" style="width:32px;height:32px;font-size:13px;${u.avatar_url ? 'background-image:url(' + escapeHtml(u.avatar_url) + ');' : ''}">${u.avatar_url ? '' : escapeHtml(String(name)[0].toUpperCase())}</span>
                 <span><b>${escapeHtml(name)}</b><br><span class="mini-note">@${escapeHtml(u.username || 'user')}${banned ? ' • Banned' : ''}${muted ? ' • Muted' : ''}${warns ? ' • ' + warns + ' warning' + (warns === 1 ? '' : 's') : ''}</span></span>
             </span>
             ${roleChipHtml(u.role || 'member')}
@@ -3469,7 +3477,7 @@ function moderationUserPanelHtml(u) {
     return `
     <div class="glass-card mod-panel" style="display:flex;flex-direction:column;gap:10px;text-align:left;">
         <div class="row-left" style="gap:10px;">
-            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}" style="width:48px;height:48px;font-size:19px;">${escapeHtml(String(name)[0].toUpperCase())}</div>
+            <div class="profile-avatar ${safeFrame(u.frame || u.avatar_preset)}${u.avatar_url ? ' has-pfp' : ''}" style="width:48px;height:48px;font-size:19px;${u.avatar_url ? 'background-image:url(' + escapeHtml(u.avatar_url) + ');' : ''}">${u.avatar_url ? '' : escapeHtml(String(name)[0].toUpperCase())}</div>
             <div>
                 <div style="font-weight:800;font-size:16px;">${escapeHtml(name)}</div>
                 <div class="mini-note">@${escapeHtml(u.username || 'user')}</div>
@@ -4339,7 +4347,7 @@ function renderDashboard(force) {
     root.innerHTML = `
         <div class="dash-hero">
             <div class="dash-hero-top">
-                <div class="profile-avatar ${safeFrame(currentUser.frame || currentUser.avatar_preset)}" style="width:54px;height:54px;font-size:22px;">${escapeHtml(initial)}</div>
+                                 <div class="profile-avatar ${safeFrame(currentUser.frame || currentUser.avatar_preset)}${currentUser.avatar_url ? ' has-pfp' : ''}" style="width:54px;height:54px;font-size:22px;${currentUser.avatar_url ? 'background-image:url(' + escapeHtml(currentUser.avatar_url) + ');' : ''}">${currentUser.avatar_url ? '' : escapeHtml(initial)}</div>
                 <div class="dash-hero-text">
                     <div class="dash-greet">${greet}, ${escapeHtml(name)}</div>
                     <div class="dash-sub">Level ${info.level} • ${info.maxed ? 'MAX LEVEL' : info.into + ' / ' + info.need + ' XP to next level'}</div>
