@@ -1622,6 +1622,7 @@ body.auth-locked #reset-password-modal:not(.hidden) { display: flex !important; 
 .chat-compose-wrap { position: relative; flex-shrink: 0; }
 .chat-slash-menu { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% - 26px); width: min(680px, calc(100% - 24px)); max-height: 260px; overflow-y: auto; z-index: 40; padding: 8px; border-radius: 20px; background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(24, 28, 48, 0.72)); border: 1px solid rgba(255, 255, 255, 0.32); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 22px 50px rgba(0, 0, 0, 0.5); backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%); animation: slashIn 0.14s ease; }
 .chat-slash-menu.hidden { display: none !important; }
+.chat-mention { color: #8ab4ff; background: rgba(56, 189, 248, 0.16); border-radius: 6px; padding: 0 4px; font-weight: 700; }
 @keyframes slashIn { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.98); } to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
 .slash-menu-head { display: flex; align-items: center; gap: 6px; padding: 4px 10px 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: rgba(255, 255, 255, 0.62); }
 .slash-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border: none; border-radius: 12px; background: transparent; color: #fff; font: inherit; text-align: left; cursor: pointer; }
@@ -1937,7 +1938,7 @@ body.battery-unavailable .bat-pct, body.battery-unavailable .battery-pill { disp
 .emoji-cell { background: none; border: none; font-size: 24px; line-height: 1; padding: 6px 0; border-radius: 10px; cursor: pointer; }
 .emoji-cell:hover { background: rgba(255, 255, 255, 0.16); }
 .emoji-empty { grid-column: 1 / -1; text-align: center; padding: 18px; font-size: 13px; color: var(--text-secondary); }
-/* ============ ZynkOS 2.9.0: Graffiti & Kingdom sets, shop revamp, credits, release ============ */
+
 .fr-graffiti {
     background-image: linear-gradient(135deg, #0a040d, #050812), radial-gradient(circle at 20% 30%, rgba(255, 45, 149, 0.95), transparent 46%), radial-gradient(circle at 78% 24%, rgba(0, 240, 255, 0.9), transparent 44%), radial-gradient(circle at 52% 82%, rgba(57, 255, 20, 0.85), transparent 48%), radial-gradient(circle at 38% 62%, rgba(255, 230, 0, 0.8), transparent 40%);
     background-origin: border-box; background-clip: padding-box, border-box; background-size: 100% 100%, 140% 140%, 160% 160%, 150% 150%, 130% 130%;
@@ -2037,7 +2038,7 @@ body.wall-holoflow .wallpaper-layer, .wp-preview.wp-holoflow { background: conic
 .levelup-overlay.lu-theme-spray, .lu-shop-preview.lu-theme-spray { --lu-bg-a: rgba(50, 10, 60, 0.94); --lu-bg-b: rgba(6, 4, 14, 0.98); --lu-c1: 255, 79, 216; --lu-c2: 249, 248, 113; --lu-c3: 0, 229, 255; --lu-c4: 188, 255, 92; --lu-kicker: #ffd6f6; --lu-sub: #fff8b0; --lu-reward: #f9f871; --lu-line: rgba(255, 79, 216, 0.5); --lu-level-a: #fff0fb; --lu-level-b: #ff4fd8; --lu-level-c: #f9f871; --lu-level-d: #00e5ff; }
 .levelup-overlay.lu-theme-crownrise, .lu-shop-preview.lu-theme-crownrise { --lu-bg-a: rgba(80, 44, 6, 0.94); --lu-bg-b: rgba(14, 5, 2, 0.98); --lu-c1: 255, 224, 102; --lu-c2: 245, 158, 11; --lu-c3: 239, 68, 68; --lu-c4: 253, 164, 175; --lu-kicker: #fff6c2; --lu-sub: #ffe08a; --lu-reward: #ffe066; --lu-line: rgba(255, 224, 102, 0.5); --lu-level-a: #fffbe8; --lu-level-b: #ffe066; --lu-level-c: #f59e0b; --lu-level-d: #ef4444; }
 
-/* Shop revamp: rarity, featured, bundles */
+
 .shop-hero-v2 { background: linear-gradient(135deg, rgba(255, 45, 149, 0.26), rgba(124, 58, 237, 0.34) 45%, rgba(0, 240, 255, 0.22)); }
 .shop-item { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--rar, #60a5fa) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--rar, #60a5fa) 16%, rgba(255, 255, 255, 0.06)), rgba(255, 255, 255, 0.05)); }
 .shop-item:hover { border-color: var(--rar, #a78bfa); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 18px color-mix(in srgb, var(--rar, #60a5fa) 35%, transparent); }
@@ -2070,7 +2071,7 @@ body.wall-holoflow .wallpaper-layer, .wp-preview.wp-holoflow { background: conic
 .bundle-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shop-btn.big { padding: 10px 16px; font-size: 13px; font-weight: 800; border-radius: 14px; }
 
-/* Credits page + admin */
+
 .credits-hero { padding: 18px 20px; margin-bottom: 14px; border-radius: 24px; background: linear-gradient(135deg, rgba(255, 45, 149, 0.24), rgba(124, 58, 237, 0.32) 50%, rgba(56, 189, 248, 0.22)); border: 1px solid rgba(255, 255, 255, 0.24); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 16px 34px rgba(0, 0, 0, 0.26); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: left; }
 .credits-title { font-size: 21px; font-weight: 800; margin: 3px 0 4px; }
 .credits-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.8); }
@@ -2090,7 +2091,7 @@ body.wall-holoflow .wallpaper-layer, .wp-preview.wp-holoflow { background: conic
 .credit-row-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
 .credit-row-actions .ios-link-btn[disabled] { opacity: 0.3; pointer-events: none; }
 
-/* Release + settings + audit admin */
+
 .release-hero { background: linear-gradient(135deg, rgba(255, 45, 149, 0.16), rgba(56, 189, 248, 0.16)); }
 .release-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .release-meta > div { padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.12); }
@@ -2101,7 +2102,7 @@ body.wall-holoflow .wallpaper-layer, .wp-preview.wp-holoflow { background: conic
 .release-check input { accent-color: #0a84ff; width: 16px; height: 16px; }
 .admin-setting-row .toggle-pill { flex-shrink: 0; }
 
-/* Update available banner */
+
 .update-banner { position: fixed; left: 50%; bottom: calc(98px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 10px; max-width: min(520px, 94vw); padding: 10px 12px; border-radius: 20px; background: linear-gradient(135deg, rgba(30, 34, 64, 0.82), rgba(16, 18, 36, 0.9)); border: 1px solid rgba(255, 255, 255, 0.24); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 24px rgba(96, 165, 250, 0.25); backdrop-filter: blur(26px) saturate(170%); -webkit-backdrop-filter: blur(26px) saturate(170%); animation: updateBannerIn 0.4s var(--spring, cubic-bezier(0.22, 1, 0.36, 1)); }
 .update-banner.hidden { display: none !important; }
 .update-banner-ico { width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #6366f1, #ec4899); color: #fff; flex-shrink: 0; }
@@ -2118,7 +2119,7 @@ body.reduce-glass .update-banner, body.reduce-glass .credit-card, body.reduce-gl
     .release-meta { grid-template-columns: 1fr; }
 }
 
-/* ===== 3.0.0: Dashboard, daily rewards, streak FX, consumables ===== */
+
 .dash-grad { background: linear-gradient(135deg, #7c3aed, #06b6d4); }
 .dashboard-body { display: flex; flex-direction: column; gap: 14px; padding-top: 16px; }
 .dashboard-body > * { flex-shrink: 0; }
@@ -2211,6 +2212,7 @@ body.reduce-glass .update-banner, body.reduce-glass .credit-card, body.reduce-gl
 .dash-quick b { font-size: 11px; font-weight: 700; }
 .dash-quick:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.16); }
 
+
 .daily-fx { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(circle at 50% 44%, rgba(76, 29, 149, 0.9), rgba(5, 5, 14, 0.96) 68%); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); animation: dfxFadeIn 0.28s ease; padding: 20px; }
 @keyframes dfxFadeIn { from { opacity: 0; } to { opacity: 1; } }
 .dfx-rays { position: absolute; left: 50%; top: 46%; width: 220vmax; height: 220vmax; transform: translate(-50%, -50%); background: conic-gradient(from 0deg, rgba(255, 215, 0, 0.16) 0deg, transparent 18deg, rgba(244, 114, 182, 0.14) 36deg, transparent 56deg, rgba(56, 189, 248, 0.14) 76deg, transparent 100deg); animation: dfxSpin 18s linear infinite; pointer-events: none; opacity: 0.85; }
@@ -2232,6 +2234,7 @@ body.reduce-glass .update-banner, body.reduce-glass .credit-card, body.reduce-gl
 .dfx-lines { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 16px; }
 .dfx-line { opacity: 0; animation: luRewardIn 0.45s ease forwards; padding: 7px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16); font-size: 12px; font-weight: 700; color: #fef3c7; line-height: 1.35; }
 body.auth-locked .daily-fx { display: none !important; }
+
 
 .consumable-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .consumable-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: linear-gradient(170deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05)); border: 1px solid color-mix(in srgb, var(--rar, #9ca3af) 55%, rgba(255, 255, 255, 0.2)); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25); }
@@ -2260,6 +2263,7 @@ body.auth-locked .daily-fx { display: none !important; }
 body.reduced-glass .dash-card, body.reduced-glass .dash-hero, body.reduced-glass .consumable-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20, 24, 40, 0.86); }
 body.potato-mode .dash-card, body.potato-mode .dash-hero, body.potato-mode .dash-quick, body.potato-mode .consumable-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255, 255, 255, 0.08); }
 body.potato-mode .dash-claim-btn { animation: none; }
+
 
 .presence-card { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 9px 12px; border-radius: 15px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16); transition: border-color 0.25s ease, background 0.25s ease; }
 .presence-card.pres-online { border-color: rgba(48, 209, 88, 0.36); background: linear-gradient(135deg, rgba(48, 209, 88, 0.15), rgba(255, 255, 255, 0.06)); }
