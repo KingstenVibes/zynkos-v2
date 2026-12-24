@@ -558,7 +558,7 @@
                         <input type="file" accept="image/*" id="chat-file-input" class="hidden" onchange="handleChatImagePick(event)">
                         <button type="button" class="chat-attach-btn" onclick="document.getElementById('chat-file-input').click()" aria-label="Attach Image">+</button>
                         <button type="button" class="chat-attach-btn" onclick="openEmojiPicker('composer')" aria-label="Emoji" title="Emoji">☺</button>
-                        <textarea class="chat-input" id="chat-input" rows="1" placeholder="Message • Shift+Enter = new line • / for commands" autocomplete="off" oninput="autoGrowChatInput()" onkeydown="handleChatKey(event)"></textarea>
+                        <textarea class="chat-input" id="chat-input" rows="1" placeholder="Message • Shift+Enter = new line • / for commands" autocomplete="off" oninput="autoGrowChatInput(); if (typeof updateChatSlashMenu === 'function') updateChatSlashMenu();" onkeydown="handleChatKey(event)"></textarea>
                         <button type="submit" class="chat-send-btn" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z" transform="rotate(-90 12 12)"/></svg></button>
                     </form>
                 </div>
@@ -1459,6 +1459,13 @@
                     <button type="button" class="av-choice grad-cyber" onclick="selectAvatarPreset('grad-cyber')"></button>
                     <button type="button" class="av-choice grad-obsidian" onclick="selectAvatarPreset('grad-obsidian')"></button>
                 </div>
+                <div class="settings-group-title" style="align-self:flex-start;margin:6px 0 0;">PROFILE PICTURE</div>
+                <input type="file" id="pfp-file-input" accept="image/*" style="display:none;" onchange="handlePfpFileChange(event)">
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="button" class="ios-btn" onclick="document.getElementById('pfp-file-input').click()">Upload image (max 10 MB)</button>
+                    <button type="button" class="ios-btn secondary" onclick="removeProfilePicture()">Remove</button>
+                </div>
+                <p class="mini-note" style="margin:6px 0 0;">Anyone can upload a profile picture. Images are resized to fit.</p>
 
                 <input type="text" class="ios-input" id="edit-display-name" placeholder="Display Name">
                 <button class="ios-btn full" onclick="saveProfileDetails()">Save Profile</button>
@@ -1863,7 +1870,7 @@
                 <ul class="changelog-list">
                     <li><i class="fi fi-rr-rocket"></i> Tap <b>Report Broken</b> while a game is open. Check that the report shows in the Staff Desk.</li>
                     <li><i class="fi fi-rr-potato"></i> Turn <b>Potato Mode</b> on and off. Check that the app feels smoother and the frame rate shows.</li>
-                    <li><i class="fi fi-rr-picture"></i> Try the <b>Beta Tester Theme</b> in Settings &gt; Display. It should work for ONLY Beta Testers.</li>
+                    <li><i class="fi fi-rr-picture"></i> Try the <b>Beta Tester Theme</b> in Settings &gt; Display. It should work for Beta Testers only.</li>
                     <li><i class="fi fi-rr-music"></i> Play Pixabay music and confirm it plays on the site, not in a new tab.</li>
                     <li><i class="fi fi-rr-lock"></i> Sign in with a username, @zynkos.me address and email.</li>
                 </ul>
@@ -1885,3 +1892,4 @@
     <script src="zapps.js"></script>
 </body>
 </html>
+
