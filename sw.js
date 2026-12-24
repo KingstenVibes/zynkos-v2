@@ -37,8 +37,8 @@ self.addEventListener('message', (event) => {
                 await cacheShell(CACHE_NAME);
             } catch (_) {}
             try {
-                if (port) port.postMessage({ type: 'zynkos-release-added', version: data.version || '' });
-                else if (event.source && event.source.postMessage) event.source.postMessage({ type: 'zynkos-release-added', version: data.version || '' });
+                if (port) port.postMessage({ type: 'zynkos-release-applied', version: data.version || '' });
+                else if (event.source && event.source.postMessage) event.source.postMessage({ type: 'zynkos-release-applied', version: data.version || '' });
             } catch (_) {}
         })());
         return;
