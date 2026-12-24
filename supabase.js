@@ -458,7 +458,7 @@ async function hydrateSupabaseSessionInner() {
         let prevStoredUser = null;
         try { prevStoredUser = JSON.parse(localStorage.getItem('zynkos_user') || 'null'); } catch (_) { prevStoredUser = null; }
         let profile = null;
-        const fullCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin, xp, z_credits, bio, frame, name_color, text_color, role, quests, owned_items';
+        const fullCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, avatar_url, is_admin, xp, z_credits, bio, frame, name_color, text_color, role, quests, owned_items';
         const oldCols = 'username, display_name, zynk_email, phone_number, wallpaper, avatar_preset, is_admin';
         let res = await sbClient.from('profiles').select(fullCols).eq('id', session.user.id).maybeSingle();
         if (res.error) {
@@ -505,6 +505,7 @@ async function hydrateSupabaseSessionInner() {
             zynk_email: profile?.zynk_email || `${uname.toLowerCase()}@zynkos.me`,
             phone_number: phone,
             avatar_preset: profile?.avatar_preset || 'grad-blue',
+            avatar_url: profile?.avatar_url || '',
             frame: profile?.frame || profile?.avatar_preset || 'grad-blue',
             name_color: profile?.name_color || 'default',
             text_color: profile?.text_color || 'default',
@@ -855,8 +856,12 @@ function cancelChatReply() {
     const bar = document.getElementById('chat-reply-bar');
     if (bar) bar.classList.add('hidden');
 }
+let lastPingTs = 0;
 function pingMessageUser(userId, name, excerpt) {
     if (!currentUser || !userId || userId === currentUser.id) return;
+    const now = Date.now();
+    if (now - lastPingTs < 3000) { triggerNotification('Slowmode Active', 'Wait a moment before pinging again', 'messages'); return; }
+    lastPingTs = now;
     playUiTap();
     sendChatBroadcast('ping', {
         to: userId,
@@ -1052,6 +1057,8 @@ function appendMessageBubble(msg) {
     const textCls = typeof textColorClass === 'function' ? textColorClass(p.text_color) : '';
     const textHtml = msg.content ? `<div class="msg-text ${textCls}">${formatChatText(msg.content)}</div>` : '';
     const frame = typeof safeFrame === 'function' ? safeFrame(p.frame || p.avatar_preset) : 'grad-blue';
+    const pfp = p.avatar_url || (isMine ? (currentUser && currentUser.avatar_url) : '') || '';
+    const avatarHasPfp = !!pfp;
     const nc = typeof nameColorClass === 'function' ? nameColorClass(p.name_color) : '';
     const roleChip = typeof roleChipHtml === 'function' ? roleChipHtml(p.role || 'member') : '';
     const lvChip = typeof levelChipHtml === 'function' ? levelChipHtml(p.xp || 0) : '';
@@ -1067,7 +1074,7 @@ function appendMessageBubble(msg) {
     group._msg = msg;
     group.innerHTML = `
         <div class="msg-row">
-            <div class="msg-avatar profile-avatar ${frame}" onclick="openUserProfile('${uid}')" style="cursor:pointer;" title="View profile">${escapeHtml(initial)}</div>
+            <div class="msg-avatar profile-avatar ${frame}${avatarHasPfp ? ' has-pfp' : ''}" onclick="openUserProfile('${uid}')" style="cursor:pointer;${avatarHasPfp ? 'background-image:url(' + escapeHtml(pfp) + ');' : ''}" title="View profile">${avatarHasPfp ? '' : escapeHtml(initial)}</div>
             <div class="msg-col">
                 <div class="msg-meta">
                     ${!isMine ? `<span class="msg-sender ${nc}" onclick="openUserProfile('${uid}')">${escapeHtml(senderName)}</span>` : ''}
@@ -1124,7 +1131,7 @@ async function loadDmDirectory() {
     const order = { ascending: true };
     let { data } = await sbClient
         .from('profiles')
-        .select('id, username, display_name, phone_number, avatar_preset, frame, name_color, text_color, role, xp, bio')
+        .select('id, username, display_name, phone_number, avatar_preset, avatar_url, frame, name_color, text_color, role, xp, bio')
         .order('username', order)
         .limit(100);
     if (!data) {
@@ -1269,7 +1276,8 @@ function chatThreadRow(threadKey) {
         const nm = displayName || 'User';
         const initial = String(nm || 'U')[0].toUpperCase();
         const frame = typeof safeFrame === 'function' ? safeFrame(u?.frame || u?.avatar_preset) : 'grad-blue';
-        avatarHtml = `<span class="imsg-avatar profile-avatar ${frame}">${escapeHtml(initial)}</span>`;
+        const pfp = (u && u.avatar_url) || '';
+        avatarHtml = `<span class="imsg-avatar profile-avatar ${frame}${pfp ? ' has-pfp' : ''}"${pfp ? ' style="background-image:url(' + escapeHtml(pfp) + ');"' : ''}>${pfp ? '' : escapeHtml(initial)}</span>`;
     }
     const last = chatThreadLast[threadKey] || {};
     const preview = last.preview || (kind === 'channel' ? 'Public channel' : kind === 'group' ? 'Group chat' : 'New conversation');
@@ -1492,7 +1500,7 @@ async function loadThreadMessages(threadKey) {
 
     const cols = (legacy) => legacy
         ? 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)'
-        : 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
+        : 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, avatar_url, frame, name_color, text_color, role, xp)';
 
     const runQuery = (legacy) => {
         const baseQuery = () => sbClient
@@ -1609,14 +1617,12 @@ async function sendChatMessage(e) {
     const isDm = activeThread.startsWith('dm:');
     const isGroup = activeThread.startsWith('grp:');
     const slowMs = isPublic ? 5000 : (isDm ? 1000 : (isGroup ? 2000 : 3000));
-    if (!currentUser.is_admin) {
-        const lastTs = lastChatSendTs[activeThread] || 0;
-        const elapsed = Date.now() - lastTs;
-        if (elapsed < slowMs) {
-            const waitSec = Math.ceil((slowMs - elapsed) / 1000);
-            triggerNotification('Slowmode Active', `Wait ${waitSec}s before sending again`, 'messages');
-            return;
-        }
+    const lastTs = lastChatSendTs[activeThread] || 0;
+    const elapsed = Date.now() - lastTs;
+    if (elapsed < slowMs) {
+        const waitSec = Math.ceil((slowMs - elapsed) / 1000);
+        triggerNotification('Slowmode Active', `Wait ${waitSec}s before sending again`, 'messages');
+        return;
     }
 
     playUiTap();
@@ -1631,7 +1637,7 @@ async function sendChatMessage(e) {
         triggerNotification('zMessages', 'Message blocked by channel rules', 'messages');
         return;
     }
-    if (!currentUser.is_admin) lastChatSendTs[activeThread] = Date.now();
+    lastChatSendTs[activeThread] = Date.now();
     input.value = '';
     if (typeof autoGrowChatInput === 'function') autoGrowChatInput();
     clearChatImage();
@@ -2323,8 +2329,9 @@ function loadPhoneDirectory() {
         const num = escapeHtml(u.phone_number || 'No Number');
         const uid = escapeHtml(u.id);
         const frame = typeof safeFrame === 'function' ? safeFrame(u.frame || u.avatar_preset) : 'grad-blue';
+        const pfp = u.avatar_url || '';
         return `<div class="list-row phone-contact-row" style="justify-content:space-between;gap:8px;">
-            <span class="row-left" style="gap:10px;"><span class="profile-avatar ${frame}" style="width:32px;height:32px;font-size:13px;">${escapeHtml(String(name.trim()[0] || '?'))}</span><span><b>${name}</b><br><span class="mini-note">${num}</span></span></span>
+            <span class="row-left" style="gap:10px;"><span class="profile-avatar ${frame}${pfp ? ' has-pfp' : ''}" style="width:32px;height:32px;font-size:13px;${pfp ? 'background-image:url(' + escapeHtml(pfp) + ');' : ''}">${pfp ? '' : escapeHtml(String(name.trim()[0] || '?'))}</span><span><b>${name}</b><br><span class="mini-note">${num}</span></span></span>
             <span style="display:flex;gap:6px;"><button class="ios-circle-btn" style="width:36px;height:36px;background:linear-gradient(180deg,#34d399,#16a34a)" title="Voice call" onclick="callFromContact('${uid}', false)"><i class="fi fi-rr-phone-call"></i></button><button class="ios-circle-btn" style="width:36px;height:36px;background:linear-gradient(180deg,#38bdf8,#2563eb)" title="FaceTime video call" onclick="callFromContact('${uid}', true)"><i class="fi fi-rr-video-camera"></i></button></span>
         </div>`;
     };
@@ -2713,7 +2720,7 @@ async function handleIncomingChatMessage(newMsg, localEcho) {
     let profile = newMsg.profiles || null;
     if (!profile && !isOwn) {
         try {
-            const modern = await sbClient.from('profiles').select('username, display_name, avatar_preset, frame, name_color, text_color, role, xp').eq('id', newMsg.user_id).maybeSingle();
+            const modern = await sbClient.from('profiles').select('username, display_name, avatar_preset, avatar_url, frame, name_color, text_color, role, xp').eq('id', newMsg.user_id).maybeSingle();
             profile = modern.data || null;
             if (!profile) {
                 const legacy = await sbClient.from('profiles').select('username, display_name').eq('id', newMsg.user_id).maybeSingle();
@@ -2789,7 +2796,7 @@ async function pollActiveThread() {
     if (!key) return;
     chatPollBusy = true;
     try {
-        const modernCols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, frame, name_color, text_color, role, xp)';
+        const modernCols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, reply_to, reactions, profiles!messages_user_id_fkey(username, display_name, avatar_preset, avatar_url, frame, name_color, text_color, role, xp)';
         const legacyCols = 'id, user_id, channel, recipient_id, group_id, content, image_url, created_at, profiles!messages_user_id_fkey(username, display_name)';
         let q = chatPollQuery(modernCols, key);
         if (!q) return;
