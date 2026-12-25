@@ -5299,45 +5299,67 @@ async function selectAvatarPreset(preset) {
             await window.syncProfileSettingsToCloud({ avatar_preset: preset });
         }
     }
+    if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange();
     triggerNotification('ZynkOS ID', 'Profile avatar updated', 'settings');
 }
 
 async function handlePfpFileChange(e) {
-    const file = e && e.target && e.target.files && e.target.files[0];
+    const input = e && e.target;
+    const file = input && input.files && input.files[0];
     if (!file) return;
-    if (!currentUser) { triggerNotification('Sign in first', 'You need an account to upload a picture', 'settings'); e.target.value = ''; return; }
-    if (!file.type || !file.type.startsWith('image/')) { triggerNotification('Invalid file', 'Please choose an image file', 'settings'); e.target.value = ''; return; }
-    if (file.size > 10 * 1024 * 1024) { triggerNotification('Too large', 'Image must be 10 MB or smaller', 'settings'); e.target.value = ''; return; }
+    if (!currentUser) { triggerNotification('Sign in first', 'You need an account to upload a picture', 'settings'); if (input) input.value = ''; return; }
+    if (!file.type || !file.type.startsWith('image/')) { triggerNotification('Invalid file', 'Please choose an image file', 'settings'); if (input) input.value = ''; return; }
+    if (file.size > 10 * 1024 * 1024) { triggerNotification('Too large', 'Image must be 10 MB or smaller', 'settings'); if (input) input.value = ''; return; }
     playUiTap();
+    const previous = currentUser.avatar_url || '';
     try {
         const dataUrl = await readFileAsDataUrl(file);
-        const resized = await resizeDataUrl(dataUrl, 512);
+        const resized = await resizeDataUrl(dataUrl, 256);
         currentUser.avatar_url = resized;
-        if (typeof persistProfile === 'function') await persistProfile();
-        else {
+        let saveErr = null;
+        if (typeof persistProfile === 'function') {
+            saveErr = await persistProfile();
+        } else {
             localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
             if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
-            if (typeof window.syncProfileSettingsToCloud === 'function') await window.syncProfileSettingsToCloud({ avatar_url: resized });
+            if (typeof window.syncProfileSettingsToCloud === 'function') {
+                const r = await window.syncProfileSettingsToCloud({ avatar_url: resized });
+                if (r && r.error) saveErr = r.error;
+            }
         }
-        triggerNotification('ZynkOS ID', 'Profile picture updated', 'settings');
+        if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange();
+        if (saveErr) {
+            triggerNotification('Picture not saved to your account', 'It shows on this device only. Run the latest supabase-setup.sql in Supabase, then upload again.', 'settings');
+        } else {
+            triggerNotification('ZynkOS ID', 'Profile picture updated', 'settings');
+        }
     } catch (err) {
+        currentUser.avatar_url = previous;
+        if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange({ broadcast: false });
         triggerNotification('Upload failed', (err && err.message) ? err.message : 'Could not read image', 'settings');
     } finally {
-        e.target.value = '';
+        if (input) input.value = '';
     }
 }
 
-function removeProfilePicture() {
+async function removeProfilePicture() {
     playUiTap();
     if (!currentUser) return;
     currentUser.avatar_url = '';
-    if (typeof persistProfile === 'function') persistProfile();
-    else {
+    let saveErr = null;
+    if (typeof persistProfile === 'function') {
+        saveErr = await persistProfile();
+    } else {
         localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
         if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
-        if (typeof window.syncProfileSettingsToCloud === 'function') window.syncProfileSettingsToCloud({ avatar_url: null });
+        if (typeof window.syncProfileSettingsToCloud === 'function') {
+            const r = await window.syncProfileSettingsToCloud({ avatar_url: null });
+            if (r && r.error) saveErr = r.error;
+        }
     }
-    triggerNotification('ZynkOS ID', 'Profile picture removed', 'settings');
+    if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange();
+    if (saveErr) triggerNotification('Picture removed on this device only', 'Could not update your account. Run the latest supabase-setup.sql in Supabase.', 'settings');
+    else triggerNotification('ZynkOS ID', 'Profile picture removed', 'settings');
 }
 
 function readFileAsDataUrl(file) {
@@ -5350,21 +5372,32 @@ function readFileAsDataUrl(file) {
 }
 
 function resizeDataUrl(dataUrl, max) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
-            let w = img.width, h = img.height;
-            if (w > max || h > max) {
-                const s = max / Math.max(w, h);
-                w = Math.round(w * s); h = Math.round(h * s);
+            try {
+                let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                if (!w || !h) { reject(new Error('Could not read the image size')); return; }
+                const size = max || 256;
+                if (w > size || h > size) {
+                    const s = size / Math.max(w, h);
+                    w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) { reject(new Error('Could not prepare the image')); return; }
+                ctx.fillStyle = '#0f1220';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const out = canvas.toDataURL('image/jpeg', 0.82);
+                if (!out || out.indexOf('data:image/jpeg') !== 0) { reject(new Error('Could not convert the image')); return; }
+                resolve(out);
+            } catch (_) {
+                reject(new Error('Could not prepare the image'));
             }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.86));
         };
-        img.onerror = () => resolve(dataUrl);
+        img.onerror = () => reject(new Error('This image type is not supported. Try JPG, PNG or WebP.'));
         img.src = dataUrl;
     });
 }
@@ -5808,10 +5841,14 @@ async function saveProfileDetails() {
     currentUser.display_name = newName;
     localStorage.setItem('zynkos_user', JSON.stringify(currentUser));
     syncAccountAndSecurityUI();
+    let saveErr = null;
     if (typeof window.syncProfileSettingsToCloud === 'function') {
-        await window.syncProfileSettingsToCloud({ display_name: newName });
+        const r = await window.syncProfileSettingsToCloud({ display_name: newName });
+        if (r && r.error) saveErr = r.error;
     }
-    triggerNotification('ZynkOS ID', 'Profile saved', 'settings');
+    if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange();
+    if (saveErr) triggerNotification('Name saved on this device only', 'Could not update your account. Check your connection and try again.', 'settings');
+    else triggerNotification('ZynkOS ID', 'Profile saved', 'settings');
 }
 
 async function deleteMyAccount() {
@@ -6092,6 +6129,12 @@ function initPotatoMode() {
     applyPotatoMode(saved);
 }
 initPotatoMode();
+
+function syncPageHiddenClass() {
+    try { document.body.classList.toggle('page-hidden', Boolean(document.hidden)); } catch (_) {}
+}
+document.addEventListener('visibilitychange', syncPageHiddenClass);
+syncPageHiddenClass();
 
 let screenCoverEnabled = true;
 try { screenCoverEnabled = localStorage.getItem('zynkos_cover') !== 'off'; } catch (_) {}
