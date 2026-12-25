@@ -5,7 +5,7 @@ const ROLE_INFO = {
     owner: { label: 'Owner', cls: 'role-owner', cover: 'cover-owner', badge: 'Founder', ico: '<i class="fi fi-rr-crown"></i>', style: 'gold' },
     admin: { label: 'Admin', cls: 'role-admin', cover: 'cover-admin', badge: 'Admin', ico: '<i class="fi fi-rr-shield"></i>', style: 'gold' },
     mod: { label: 'Mod', cls: 'role-mod', cover: 'cover-mod', badge: 'Moderator', ico: '<i class="fi fi-rr-sword"></i>', style: '' },
-    jrmod: { label: 'Jr. Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '<i class="fi fi-rr-shield-check"></i>', style: '' },
+    jrmod: { label: 'Jr Mod', cls: 'role-jrmod', cover: 'cover-jrmod', badge: 'Jr Moderator', ico: '<i class="fi fi-rr-shield-check"></i>', style: '' },
     beta: { label: 'Beta Tester', cls: 'role-beta', cover: 'cover-beta', badge: 'Beta Tester', ico: '<i class="fi fi-rr-test-tube"></i>', style: 'beta' },
     member: { label: 'Member', cls: 'role-member', cover: '', badge: '', ico: '', style: '' }
 };
@@ -775,13 +775,13 @@ function countQuestsClaimed(qState) {
 }
 
 async function persistProfile() {
-    if (!currentUser) return;
+    if (!currentUser) return null;
     ensureProgressionFields(currentUser);
     try { localStorage.setItem('zynkos_user', JSON.stringify(currentUser)); } catch (_) {}
     if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI();
-    if (!currentUser.id) return;
-    if (typeof sbClient === 'undefined' || !sbClient) return;
-    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return;
+    if (!currentUser.id) return null;
+    if (typeof sbClient === 'undefined' || !sbClient) return null;
+    if (typeof zynkCloudConnected !== 'undefined' && !zynkCloudConnected) return null;
     const patch = {
         xp: currentUser.xp,
         z_credits: currentUser.z_credits,
@@ -798,15 +798,18 @@ async function persistProfile() {
         delete patch.xp;
         delete patch.z_credits;
     }
+    let saveError = null;
     try {
-        await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
-    } catch (_) {  }
+        const res = await sbClient.from('profiles').update(patch).eq('id', currentUser.id);
+        if (res && res.error) saveError = res.error;
+    } catch (err) { saveError = err; }
     try {
         await sbClient.from('profiles').update({ levelup_style: currentUser.levelup_style }).eq('id', currentUser.id);
     } catch (_) {  }
     try {
         await sbClient.from('profiles').update({ daily: currentUser.daily }).eq('id', currentUser.id);
     } catch (_) {  }
+    return saveError;
 }
 
 let questSaveTimer = null;
@@ -1076,6 +1079,43 @@ function applyOwnCosmetics() {
     if (lvlChip) lvlChip.textContent = 'Lv ' + levelInfo(currentUser.xp).level;
 }
 function refreshOwnIdentityUI() { applyOwnCosmetics(); }
+
+function refreshAfterAvatarChange(opts) {
+    if (!currentUser || !currentUser.id) return;
+    const identity = {
+        avatar_url: currentUser.avatar_url || '',
+        avatar_preset: currentUser.avatar_preset || '',
+        frame: currentUser.frame || '',
+        display_name: currentUser.display_name || '',
+        username: currentUser.username || '',
+        name_color: currentUser.name_color || '',
+        text_color: currentUser.text_color || ''
+    };
+    const broadcast = !opts || opts.broadcast !== false;
+    try {
+        if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+            const du = directoryUsers.find(u => u.id === currentUser.id);
+            if (du) Object.assign(du, identity);
+        }
+    } catch (_) {}
+    try { if (typeof syncAccountAndSecurityUI === 'function') syncAccountAndSecurityUI(); } catch (_) {}
+    try { refreshOwnIdentityUI(); } catch (_) {}
+    try { if (typeof renderProfileAppIfOpen === 'function') renderProfileAppIfOpen(); } catch (_) {}
+    try { if (typeof renderShopIfOpen === 'function') renderShopIfOpen(); } catch (_) {}
+    try { if (typeof renderDashboardIfOpen === 'function') renderDashboardIfOpen(); } catch (_) {}
+    try {
+        if (typeof profileModalData !== 'undefined' && profileModalData && profileModalData.prof && profileModalData.prof.id === currentUser.id) {
+            Object.assign(profileModalData.prof, identity);
+            if (typeof renderProfileModal === 'function') renderProfileModal();
+        }
+    } catch (_) {}
+    try { if (typeof refreshOwnChatAvatars === 'function') refreshOwnChatAvatars(); } catch (_) {}
+    try { if (typeof refreshChatIdentityForUser === 'function') refreshChatIdentityForUser(currentUser.id, identity); } catch (_) {}
+    try { if (typeof renderChatThreadList === 'function') renderChatThreadList(); } catch (_) {}
+    try { if (typeof loadPhoneDirectory === 'function') loadPhoneDirectory(); } catch (_) {}
+    try { if (broadcast && typeof sendIdentityBroadcast === 'function') sendIdentityBroadcast(); } catch (_) {}
+}
+window.refreshAfterAvatarChange = refreshAfterAvatarChange;
 
 function onProfileLoaded() {
     updatePrivilegedEntries();
@@ -1833,6 +1873,7 @@ async function shopAction(cat, id) {
     persistProfile();
     qEvent('cosmetic', 1);
     refreshOwnIdentityUI();
+    if (typeof refreshAfterAvatarChange === 'function') refreshAfterAvatarChange();
     renderShopIfOpen();
     renderProfileAppIfOpen();
 }
@@ -1863,9 +1904,11 @@ async function openUserProfile(userId) {
     let prof = null;
     if (typeof sbClient !== 'undefined' && sbClient) {
         const colSets = [
-            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, custom_badges, created_at, presence_status, presence_activity, presence_updated_at',
-            'id, username, display_name, bio, avatar_preset, frame, name_color, text_color, role, xp, custom_badges, created_at',
-            'id, username, display_name, bio, avatar_preset, custom_badges, created_at',
+            'id, username, display_name, bio, avatar_preset, avatar_url, frame, name_color, text_color, role, xp, custom_badges, created_at, presence_status, presence_activity, presence_updated_at',
+            'id, username, display_name, bio, avatar_preset, avatar_url, frame, name_color, text_color, role, xp, custom_badges, created_at',
+            'id, username, display_name, bio, avatar_preset, avatar_url, custom_badges, created_at',
+            'id, username, display_name, bio, avatar_preset, avatar_url, created_at',
+            'id, username, display_name, avatar_preset, avatar_url, created_at',
             'id, username, display_name, bio, avatar_preset, created_at',
             'id, username, display_name, avatar_preset, created_at'
         ];
@@ -1908,6 +1951,7 @@ async function openUserProfile(userId) {
                 display_name: prof.display_name || prof.username || 'User',
                 bio: prof.bio || '',
                 avatar_preset: prof.avatar_preset || 'grad-blue',
+                avatar_url: (me && userId === me && typeof currentUser !== 'undefined' && currentUser) ? (currentUser.avatar_url || prof.avatar_url || '') : (prof.avatar_url || ''),
                 frame: prof.frame || prof.avatar_preset || 'grad-blue',
                 name_color: prof.name_color || 'default',
                 text_color: prof.text_color || 'default',
@@ -2305,7 +2349,7 @@ async function loadAdminUsers() {
     if (root) root.innerHTML = '<div class="mini-note">Loading users...</div>';
     let { data, error } = await sbClient
         .from('profiles')
-        .select('id, username, display_name, role, xp, z_credits, owned_items, avatar_preset, frame')
+        .select('id, username, display_name, role, xp, z_credits, owned_items, avatar_preset, frame, avatar_url')
         .order('username', { ascending: true })
         .limit(200);
     if (error) {
@@ -3311,6 +3355,22 @@ window.refreshCachedUserProfile = refreshCachedUserProfile;
 function handleProfileBroadcast(p) {
     if (!p || !currentUser || !currentUser.id) return;
     if (p.from && p.from === currentUser.id) return;
+    if (p.kind === 'identity') {
+        const id = p.from;
+        if (!id) return;
+        const patch = {};
+        ['avatar_url', 'display_name', 'username', 'avatar_preset', 'frame', 'name_color', 'text_color'].forEach(k => { if (p[k] !== undefined) patch[k] = p[k]; });
+        try {
+            if (typeof directoryUsers !== 'undefined' && Array.isArray(directoryUsers)) {
+                const du = directoryUsers.find(u => u.id === id);
+                if (du) Object.assign(du, patch);
+            }
+        } catch (_) {}
+        refreshCachedUserProfile(id, patch);
+        try { if (typeof refreshChatIdentityForUser === 'function') refreshChatIdentityForUser(id, patch); } catch (_) {}
+        try { if (typeof renderChatThreadList === 'function') renderChatThreadList(); } catch (_) {}
+        return;
+    }
     if (p.kind === 'presence') {
         if (p.from && typeof storeRemotePresence === 'function') storeRemotePresence(p.from, p);
         return;
@@ -3343,7 +3403,16 @@ function handleProfileRowUpdate(row) {
     const next = {};
     ['xp', 'z_credits', 'storage_gb', 'custom_badges', 'role', 'levelup_style', 'ban_permanent', 'banned_until', 'banned_reason', 'mute_permanent', 'muted_until', 'mute_reason', 'warnings'].forEach(k => { if (k in row) next[k] = row[k]; });
     if (Array.isArray(row.owned_items)) next.owned_items = row.owned_items;
+    let identityChanged = false;
+    if ('avatar_url' in row && (row.avatar_url || '') !== (currentUser.avatar_url || '')) { currentUser.avatar_url = row.avatar_url || ''; identityChanged = true; }
+    if (row.avatar_preset && row.avatar_preset !== currentUser.avatar_preset) { currentUser.avatar_preset = row.avatar_preset; identityChanged = true; }
+    if (row.frame && row.frame !== currentUser.frame) { currentUser.frame = row.frame; identityChanged = true; }
+    if (row.display_name && row.display_name !== currentUser.display_name) { currentUser.display_name = row.display_name; identityChanged = true; }
     applyProfileDelta(next, { title: 'Account updated' });
+    if (identityChanged) {
+        try { localStorage.setItem('zynkos_user', JSON.stringify(currentUser)); } catch (_) {}
+        refreshAfterAvatarChange({ broadcast: false });
+    }
 }
 
 function applyStoredProfileChanges(prevStored, nextUser) {
@@ -3519,7 +3588,7 @@ async function loadModerationUsers() {
     if (!root) return;
     root.innerHTML = '<div class="mini-note">Loading users...</div>';
     if (typeof sbClient === 'undefined' || !sbClient) { root.innerHTML = '<div class="glass-card"><p class="dim-text">Moderation needs a connection.</p></div>'; return; }
-    let res = await sbClient.from('profiles').select('id, username, display_name, role, frame, avatar_preset, banned_until, ban_permanent, banned_reason, muted_until, mute_permanent, mute_reason, warnings').order('username', { ascending: true }).limit(200);
+    let res = await sbClient.from('profiles').select('id, username, display_name, role, frame, avatar_preset, avatar_url, banned_until, ban_permanent, banned_reason, muted_until, mute_permanent, mute_reason, warnings').order('username', { ascending: true }).limit(200);
     if (res.error) {
         root.innerHTML = '<div class="glass-card"><p class="dim-text">Moderation needs the latest supabase-setup.sql. Run it in Supabase, then open this tab again.</p></div>';
         return;
@@ -3971,7 +4040,6 @@ if (typeof currentUser !== 'undefined' && currentUser) {
     refreshOwnIdentityUI();
 }
 
-/* ===== Dashboard: daily rewards, streaks, boosts and announcements ===== */
 let dashboardAnnouncements = [];
 let dashboardAnnouncementsAt = 0;
 let dashboardAnnouncementsLoading = false;
@@ -4406,7 +4474,6 @@ function renderDashboardIfOpen() {
 }
 window.renderDashboardIfOpen = renderDashboardIfOpen;
 
-/* ===== Presence: online, away and offline with live activity ===== */
 const PRESENCE_IDLE_MS = 5 * 60 * 1000;
 const PRESENCE_STALE_MS = 95 * 1000;
 const PRESENCE_HEARTBEAT_MS = 30 * 1000;
