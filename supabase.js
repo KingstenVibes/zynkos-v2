@@ -255,8 +255,12 @@ window.deleteAccountOnServer = async function() {
 };
 
 window.syncProfileSettingsToCloud = async function(updates) {
-    if (!currentUser || !currentUser.id || !zynkCloudConnected) return;
-    await sbClient.from('profiles').update(updates).eq('id', currentUser.id);
+    if (!currentUser || !currentUser.id || !zynkCloudConnected) return { data: null, error: new Error('Not connected to ZynkOS Cloud') };
+    try {
+        return await sbClient.from('profiles').update(updates).eq('id', currentUser.id);
+    } catch (err) {
+        return { data: null, error: err };
+    }
 };
 
 let hydratePromise = null;
@@ -1032,6 +1036,73 @@ window.openEmojiPicker = openEmojiPicker;
 window.closeEmojiPicker = closeEmojiPicker;
 window.cancelChatReply = cancelChatReply;
 
+function refreshOwnChatAvatars() {
+    if (!currentUser) return;
+    const pfp = currentUser.avatar_url || '';
+    const name = currentUser.display_name || currentUser.username || 'Z';
+    const initial = String(name)[0].toUpperCase();
+    document.querySelectorAll('#chat-stream .msg-group.mine .msg-avatar').forEach(el => {
+        if (pfp) {
+            el.style.backgroundImage = 'url(' + pfp + ')';
+            el.classList.add('has-pfp');
+            el.textContent = '';
+        } else {
+            el.style.backgroundImage = '';
+            el.classList.remove('has-pfp');
+            el.textContent = el.dataset.initial || initial;
+        }
+    });
+}
+window.refreshOwnChatAvatars = refreshOwnChatAvatars;
+
+function refreshChatIdentityForUser(userId, patch) {
+    if (!userId || !patch) return;
+    const safeId = String(userId).replace(/["\\]/g, '');
+    document.querySelectorAll('#chat-stream .msg-group .msg-avatar[data-uid="' + safeId + '"]').forEach(el => {
+        if ('avatar_url' in patch) {
+            const pfp = patch.avatar_url || '';
+            if (pfp) {
+                el.style.backgroundImage = 'url(' + pfp + ')';
+                el.classList.add('has-pfp');
+                el.textContent = '';
+            } else {
+                el.style.backgroundImage = '';
+                el.classList.remove('has-pfp');
+                el.textContent = el.dataset.initial || '?';
+            }
+        }
+        if (patch.frame && typeof safeFrame === 'function') {
+            Array.from(el.classList).forEach(c => { if (c.startsWith('grad-') || c.startsWith('fr-')) el.classList.remove(c); });
+            el.classList.add(safeFrame(patch.frame));
+        }
+    });
+    document.querySelectorAll('#chat-stream .msg-group .msg-sender[data-uid="' + safeId + '"]').forEach(el => {
+        if (patch.display_name) el.textContent = patch.display_name;
+    });
+}
+window.refreshChatIdentityForUser = refreshChatIdentityForUser;
+
+function sendIdentityBroadcast() {
+    if (typeof sbClient === 'undefined' || !sbClient || !currentUser || !currentUser.id) return;
+    try {
+        const ch = setupProfileChannel();
+        if (!ch) return;
+        const msg = {
+            type: 'broadcast',
+            event: 'profile',
+            payload: {
+                kind: 'identity', targetId: '*', from: currentUser.id, at: Date.now(),
+                avatar_url: currentUser.avatar_url || '', avatar_preset: currentUser.avatar_preset || '',
+                frame: currentUser.frame || '', display_name: currentUser.display_name || '',
+                username: currentUser.username || '', name_color: currentUser.name_color || '',
+                text_color: currentUser.text_color || ''
+            }
+        };
+        if (profileChannelReady) ch.send(msg); else profileChannelQueue.push(msg);
+    } catch (_) {}
+}
+window.sendIdentityBroadcast = sendIdentityBroadcast;
+
 function setThreadUnreadDot(threadKey, show) {
     if (show) chatUnreadThreads.add(threadKey); else chatUnreadThreads.delete(threadKey);
     const dot = document.getElementById('dot-' + threadKey);
@@ -1074,10 +1145,10 @@ function appendMessageBubble(msg) {
     group._msg = msg;
     group.innerHTML = `
         <div class="msg-row">
-            <div class="msg-avatar profile-avatar ${frame}${avatarHasPfp ? ' has-pfp' : ''}" onclick="openUserProfile('${uid}')" style="cursor:pointer;${avatarHasPfp ? 'background-image:url(' + escapeHtml(pfp) + ');' : ''}" title="View profile">${avatarHasPfp ? '' : escapeHtml(initial)}</div>
+            <div class="msg-avatar profile-avatar ${frame}${avatarHasPfp ? ' has-pfp' : ''}" data-uid="${uid}" data-initial="${escapeHtml(initial)}" onclick="openUserProfile('${uid}')" style="cursor:pointer;${avatarHasPfp ? 'background-image:url(' + escapeHtml(pfp) + ');' : ''}" title="View profile">${avatarHasPfp ? '' : escapeHtml(initial)}</div>
             <div class="msg-col">
                 <div class="msg-meta">
-                    ${!isMine ? `<span class="msg-sender ${nc}" onclick="openUserProfile('${uid}')">${escapeHtml(senderName)}</span>` : ''}
+                    ${!isMine ? `<span class="msg-sender ${nc}" data-uid="${uid}" onclick="openUserProfile('${uid}')">${escapeHtml(senderName)}</span>` : ''}
                     ${roleChip}${lvChip}
                 </div>
                 <div class="msg-bubble">${replyHtml}${textHtml}${imgHtml}</div>
