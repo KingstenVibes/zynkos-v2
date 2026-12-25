@@ -389,8 +389,8 @@ window.ZynkUpdates = {
         const verRes = await this.setVersion(clean);
         if (!verRes.ok) return { ok: false, message: verRes.message || 'Could not set the version.' };
         zynkosSiteRelease = info;
-        try { localStorage.setItem(ZYNKOS_RELEASE_SEEN_KEY, info.id); } catch (_) {}
-        try { localStorage.removeItem(ZYNKOS_RELEASE_PENDING_KEY); } catch (_) {}
+        try { localStorage.setItem(ZYNKOS_RELEASE_PENDING_KEY, JSON.stringify(info)); } catch (_) {}
+        try { if (typeof showUpdateBanner === 'function') showUpdateBanner(info); } catch (_) {}
         if (o.logEntry !== false) {
             try { await this.addEntry({ title: title, text: notes || title, version: clean, icon: o.icon || 'fi-rr-rocket' }); } catch (_) {}
         }
@@ -1911,11 +1911,46 @@ function initZapps() {
     window.addEventListener('beforeunload', () => { if (osHomeEditing) saveHomeLayout(); });
 }
 
+let reactWallRaf = null;
+let reactWallPoint = null;
+let reactWallTimer = null;
+let reactWallLastAt = 0;
+const REACT_WALL_CLASSES = ['wall-react-aurora', 'wall-react-rainbow', 'wall-react-plasma', 'wall-react-candy', 'wall-react-ember', 'wall-react-ocean', 'wall-react-neon', 'wall-react-galaxy', 'wall-react-sunset'];
+function setReactWallVars(el, x, y) {
+    if (!el) return;
+    el.style.setProperty('--px', x + '%');
+    el.style.setProperty('--py', y + '%');
+}
 document.addEventListener('pointermove', (e) => {
-    const x = Math.round((e.clientX / Math.max(1, window.innerWidth)) * 100);
-    const y = Math.round((e.clientY / Math.max(1, window.innerHeight)) * 100);
-    document.body.style.setProperty('--px', x + '%');
-    document.body.style.setProperty('--py', y + '%');
+    const cl = document.body.classList;
+    const liveWall = REACT_WALL_CLASSES.some(c => cl.contains(c));
+    const target = e.target && e.target.closest ? e.target.closest('.wp-preview') : null;
+    const preview = target && /(^|\s)wp-react-/.test(target.className) ? target : null;
+    if (!liveWall && !preview) return;
+    const nextPoint = {
+        liveWall,
+        preview,
+        body: { x: Math.round((e.clientX / Math.max(1, window.innerWidth)) * 100), y: Math.round((e.clientY / Math.max(1, window.innerHeight)) * 100) }
+    };
+    if (preview) {
+        const r = preview.getBoundingClientRect();
+        nextPoint.x = Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * 100);
+        nextPoint.y = Math.round(((e.clientY - r.top) / Math.max(1, r.height)) * 100);
+    }
+    reactWallPoint = nextPoint;
+    if (reactWallTimer || reactWallRaf) return;
+    const wait = Math.max(0, 80 - (performance.now() - reactWallLastAt));
+    reactWallTimer = setTimeout(() => {
+        reactWallTimer = null;
+        const p = reactWallPoint;
+        if (!p) return;
+        reactWallLastAt = performance.now();
+        reactWallRaf = requestAnimationFrame(() => {
+            reactWallRaf = null;
+            if (p.liveWall) setReactWallVars(document.body, p.body.x, p.body.y);
+            if (p.preview && p.preview.isConnected) setReactWallVars(p.preview, p.x, p.y);
+        });
+    }, wait);
 }, { passive: true });
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initZapps);
